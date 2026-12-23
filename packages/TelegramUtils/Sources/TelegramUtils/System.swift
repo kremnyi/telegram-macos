@@ -30,31 +30,3 @@ public func entryChanges<T, R: Comparable, ID: Hashable>(_ left: [R]?, right: [R
     guard reversed else { return (changes.removed, inserted, updated) }
     return (changes.removed.reversed().map { left.count - $0 - 1 }, Array(inserted.reversed()), Array(updated.reversed()))
 }
-
-#if canImport(AVFoundation)
-import AVFoundation
-import CoreAudio
-public func defaultAudioCaptureDevice() -> AVCaptureDevice? {
-    preferredAudioCaptureDevice(AVCaptureDevice.devices(for: .audio), defaultInputID: defaultAudioInputUniqueID())
-}
-
-func preferredAudioCaptureDevice(_ devices: [AVCaptureDevice], defaultInputID: String?) -> AVCaptureDevice? {
-    devices.first { $0.uniqueID == defaultInputID } ?? devices.first
-}
-
-private func defaultAudioInputUniqueID() -> String? {
-    var address = AudioObjectPropertyAddress(
-        mSelector: kAudioHardwarePropertyDefaultInputDevice,
-        mScope: kAudioObjectPropertyScopeGlobal,
-        mElement: kAudioObjectPropertyElementMaster
-    )
-    var deviceID = AudioDeviceID(kAudioObjectUnknown)
-    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-    guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &deviceID) == noErr, deviceID != kAudioObjectUnknown else { return nil }
-    address.mSelector = kAudioDevicePropertyDeviceUID
-    var uniqueID = "" as CFString
-    size = UInt32(MemoryLayout<CFString>.size)
-    guard AudioObjectGetPropertyData(deviceID, &address, 0, nil, &size, &uniqueID) == noErr else { return nil }
-    return uniqueID as String
-}
-#endif
