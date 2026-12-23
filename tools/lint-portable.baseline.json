@@ -8,7 +8,6 @@
     "LockdownMode": 1,
     "LoomPlugins": 6,
     "QrStudioUI": 1,
-    "RichTextEditorViews": 1,
     "StoriesUI": 2,
     "WebAppUI": 8,
     "WidgetRenderXPC": 5
@@ -30,7 +29,6 @@
     "packages/LoomPlugins/Sources/LoomPlugins/PluginPanels.swift": ["AppKit"],
     "packages/LoomPlugins/Sources/LoomPlugins/PluginSurfaces.swift": ["AppKit"],
     "packages/QrStudioUI/Sources/QrStudioUI/QrStudioBackgroundContent.swift": ["QuartzCore"],
-    "packages/RichTextEditorViews/Sources/RichTextEditorViews/Canvas/DocumentCanvasView.swift": ["AppKit"],
     "packages/StoriesUI/Sources/StoriesUI/StoryCreationSession.swift": ["AppKit"],
     "packages/StoriesUI/Sources/StoriesUI/StoryMorphTransition.swift": ["Cocoa"],
     "packages/WebAppUI/Sources/WebAppUI/InstantViewPage.swift": ["WebKit"],
@@ -47,7 +45,11 @@
     "packages/WidgetRenderXPC/Sources/WidgetRenderXPC/RemoteWidgetRenderer.swift": ["AppKit"],
     "packages/WidgetRenderXPC/Sources/WidgetRenderXPC/RemoteWidgetView.swift": ["AppKit"]
   },
+<<<<<<< origin/loom
   "drawing_total": 198,
+=======
+  "drawing_total": 190,
+>>>>>>> refs/ours/pr2651
   "drawing": {
     "packages/AIAssistantUI/Sources/AIAssistantUI/AIDuckFrost.swift": {"types": 1},
     "packages/AIAssistantUI/Sources/AIAssistantUI/AIDuckRemote.swift": {"CoreGraphics": 1},
@@ -56,7 +58,6 @@
     "packages/BoundedInflate/Sources/BoundedMemory/BoundedMemory.swift": {"types": 2},
     "packages/CallVideoLayer/Sources/CallWindowTransition.swift": {"types": 1},
     "packages/CallVideoLayer/Sources/MetalCallVideoView.swift": {"QuartzCore": 1, "types": 2},
-    "packages/CallsUI/Sources/CallsUI/DesktopCapturerNativePreview.swift": {"types": 1},
     "packages/ChatListUI/Sources/ChatListUI/ChatListFolderLoomSurface.swift": {"types": 5},
     "packages/ChatListUI/Sources/ChatListUI/ChatListLoomRevealIcon.swift": {"types": 1},
     "packages/DocumentXPC/Sources/DocumentServer/DocumentParser.swift": {"types": 3},
@@ -84,7 +85,6 @@
     "packages/MediaRecorder/Sources/MediaRecorder/VideoRecorderPipeline.swift": {"types": 1},
     "packages/ModelPreviewUI/Sources/ModelPreviewImport/ModelPreviewExtractor.swift": {"types": 8},
     "packages/OnDeviceSpeech/Sources/OnDeviceSpeech/TextRecognizing/SubjectLifting.swift": {"types": 1},
-    "packages/PeerInfoUI/Sources/PeerInfoUI/ProfileGiftGlass.swift": {"types": 2},
     "packages/PlatformServices/Sources/PlatformServices/CoreGraphicsValues.swift": {"CoreGraphics": 1},
     "packages/QrStudioUI/Sources/QrStudioUI/QrStudioBackgroundContent.swift": {"QuartzCore": 1, "types": 7},
     "packages/QrStudioUI/Sources/QrStudioUI/QrStudioCodeView.swift": {"types": 1},
@@ -109,14 +109,17 @@
     "packages/TelegramMediaImages/Sources/TelegramMediaImages/VideoEditorThumbs.swift": {"types": 1},
     "packages/TelegramMediaImages/Sources/TelegramMediaImages/VideoImages.swift": {"types": 3},
     "packages/TelegramUtils/Sources/TelegramUtils/StickerImage.swift": {"types": 2},
-    "packages/UniqueGiftRenderer/Sources/UniqueGiftRenderer/UniqueGiftBackgroundRenderer.swift": {"CoreGraphics": 1, "types": 6},
     "packages/WidgetRenderXPC/Sources/WidgetRenderServer/WidgetFrameRing.swift": {"QuartzCore": 1, "types": 2},
     "packages/WidgetRenderXPC/Sources/WidgetRenderServer/WidgetRenderSession.swift": {"types": 3},
     "packages/WidgetRenderXPC/Sources/WidgetRenderServer/WidgetRenderStage.swift": {"types": 5},
     "packages/WidgetRenderXPC/Sources/WidgetRenderXPC/RemoteWidgetRenderer.swift": {"types": 8},
     "packages/WidgetRenderXPC/Sources/WidgetRenderXPC/RemoteWidgetView.swift": {"types": 8}
   },
+<<<<<<< origin/loom
   "objc_total": 71,
+=======
+  "objc_total": 72,
+>>>>>>> refs/ours/pr2651
   "objc": {
     "AIAssistantUI": 1,
     "ChatListUI": 7,
@@ -134,7 +137,6 @@
     "MediaDecodeXPC": 2,
     "MediaPlayerCore": 1,
     "MediaRecorder": 1,
-    "PeerInfoUI": 1,
     "RichTextEditorViews": 1,
     "SettingsUI": 3,
     "StoriesUI": 1,
