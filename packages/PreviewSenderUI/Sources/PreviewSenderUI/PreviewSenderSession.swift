@@ -377,7 +377,7 @@ final class PreviewSenderCaptionControl: LoomHostProvider {
     }
 
     func update(_ element: Element, theme: LoomTheme, animated: Bool) {
-        view.needsLayout = true
+        (view as? LoomView)?.needsLayout = true
     }
 }
 
@@ -1063,23 +1063,13 @@ private final class PreviewSenderSession: LoomAttachmentDraft {
         }
     }
 
-    private func senderOptionsKey(_ urls: [URL]) -> [String] {
-        urls.map { url -> String in
-            var info = stat()
-            guard stat(url.path, &info) == 0 else {
-                return "\(url.path)|missing"
-            }
-            return "\(url.path)|\(info.st_ino)|\(info.st_size)|\(info.st_mtimespec.tv_sec).\(info.st_mtimespec.tv_nsec)|\(info.st_ctimespec.tv_sec).\(info.st_ctimespec.tv_nsec)"
-        }
-    }
-
     private func cachedSenderOptions(_ urls: [URL]) -> [PreviewOptions] {
-        guard let cached = senderOptionsCache, cached.key == senderOptionsKey(urls) else { return [.file] }
+        guard let cached = senderOptionsCache, cached.key == urls.map(PreviewSenderFile.key) else { return [.file] }
         return cached.value
     }
 
     private func prepareSenderOptions(_ urls: [URL], completion: @escaping ([PreviewOptions]) -> Void) {
-        let key = senderOptionsKey(urls)
+        let key = urls.map(PreviewSenderFile.key)
         if let cached = senderOptionsCache, cached.key == key {
             senderOptionsDisposable.set(nil)
             senderOptionsPending = false
@@ -1095,7 +1085,7 @@ private final class PreviewSenderSession: LoomAttachmentDraft {
         } |> runOn(prepareQueue) |> deliverOnMainQueue
         senderOptionsDisposable.set(options.start(next: { [weak self] value in
             guard let self, !self.pendingActions.isClosed, !self.sent, self._urls == urls else { return }
-            guard self.senderOptionsKey(urls) == key else {
+            guard urls.map(PreviewSenderFile.key) == key else {
                 self.prepareSenderOptions(urls, completion: completion)
                 return
             }
@@ -1662,7 +1652,8 @@ private final class PreviewSenderSession: LoomAttachmentDraft {
         guard chatSession.peer != nil, chatSession.slowMode?.hasLocked != true, chatSession.isNormalState else { return }
 
         let triggerEvent: PlatformInputEvent?
-        if let menuEvent = view.menuEvent {
+        let menuEvent: LoomInputEvent? = view.menuEvent
+        if let menuEvent = menuEvent as? PlatformInputEvent {
             triggerEvent = menuEvent
         } else if let current = Platform.current.input.currentEvent, current.hostWindow === view.hostWindow, current.kind == .mouseDown || current.kind == .rightMouseDown {
             triggerEvent = current
@@ -1978,9 +1969,9 @@ private final class PreviewSenderSession: LoomAttachmentDraft {
 
     func returnKey(event: String, call: LoomCall) {
         guard AttachmentComposer.isFrontmost(hostModal),
-              let currentEvent = Platform.current.input.nativeEvent, FastSettings.checkSendingAbility(for: currentEvent),
+              let currentEvent = Platform.current.input.currentEvent, FastSettings.checkSendingAbility(for: currentEvent),
               isReady, !textView.hasMarkedText else { return }
-        call.send(event, [.string(currentEvent.modifierFlags.contains(.command) ? "cmdEnter" : "enter")])
+        call.send(event, [.string(currentEvent.modifiers.contains(.command) ? "cmdEnter" : "enter")])
     }
 
     func closeSent() {
@@ -2163,7 +2154,7 @@ private final class PreviewSenderSession: LoomAttachmentDraft {
                     guard let self, !self.pendingActions.isClosed, !self.sent else { return }
                     insert(paste.state)
                     if !paste.attachments.isEmpty {
-                        self.receivePasteURLs(prepareTextAttachments(paste.attachments.compactMap(\.fileWrapper)), completion: { [weak self] urls in
+                        self.receivePasteURLs(prepareTextAttachments(paste.attachments.map { ($0.filename, $0.data) }), completion: { [weak self] urls in
                             if !urls.isEmpty {
                                 self?.insertAdditionUrls(urls, route: .addPaste)
                             } else {

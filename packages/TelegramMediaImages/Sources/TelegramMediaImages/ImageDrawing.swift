@@ -47,8 +47,7 @@ func blurredImage(_ image: LoomPixelImage, radius: CGFloat, iterations: Int, acc
     return plan.apply(to: bytes, width: width, height: height, rowBytes: rowBytes).flatMap(image.replacing)
 }
 
-#if canImport(Darwin)
-public func prepareTextAttachments(_ attachments: [FileWrapper]) -> Signal<[URL], NoError> {
+public func prepareTextAttachments(_ attachments: [(filename: String, data: Data)]) -> Signal<[URL], NoError> {
     return Signal { subscriber in
         
         let cancelled = Atomic<Bool>(value: false)
@@ -56,7 +55,7 @@ public func prepareTextAttachments(_ attachments: [FileWrapper]) -> Signal<[URL]
         resourcesQueue.async {
             var urls:[URL] = []
 
-            for fileWrapper in attachments {
+            for attachment in attachments {
                 if cancelled.with({ $0 }) {
                     for url in urls {
                         try? FileManager.default.removeItem(at: url)
@@ -64,26 +63,20 @@ public func prepareTextAttachments(_ attachments: [FileWrapper]) -> Signal<[URL]
                     subscriber.putCompletion()
                     return
                 }
-                if fileWrapper.isRegularFile {
-                    if let data = fileWrapper.regularFileContents {
-                        if let fileName = fileWrapper.filename {
-                            let path = NSTemporaryDirectory() + fileName
-                            var newPath = path
-                            var i:Int = 0
-                            let stem = path.nsstring.deletingPathExtension
-                            let pathExt = path.nsstring.pathExtension
-                            while FileManager.default.fileExists(atPath: newPath) {
-                                newPath = pathExt.isEmpty ? "\(stem)\(i)" : "\(stem)\(i).\(pathExt)"
-                                i += 1
-                            }
-                            let url = URL(fileURLWithPath: newPath)
-                            do {
-                                try data.write(to: url)
-                                urls.append(url)
-                            } catch {}
-                        }
-                    }
+                let path = NSTemporaryDirectory() + attachment.filename
+                var newPath = path
+                var i:Int = 0
+                let stem = path.nsstring.deletingPathExtension
+                let pathExt = path.nsstring.pathExtension
+                while FileManager.default.fileExists(atPath: newPath) {
+                    newPath = pathExt.isEmpty ? "\(stem)\(i)" : "\(stem)\(i).\(pathExt)"
+                    i += 1
                 }
+                let url = URL(fileURLWithPath: newPath)
+                do {
+                    try attachment.data.write(to: url)
+                    urls.append(url)
+                } catch {}
             }
             subscriber.putNext(urls)
             subscriber.putCompletion()
@@ -93,5 +86,13 @@ public func prepareTextAttachments(_ attachments: [FileWrapper]) -> Signal<[URL]
             _ = cancelled.swap(true)
         }
     } |> runOn(prepareQueue)
+}
+
+#if canImport(Darwin)
+public func prepareTextAttachments(_ attachments: [FileWrapper]) -> Signal<[URL], NoError> {
+    prepareTextAttachments(attachments.compactMap { file in
+        guard file.isRegularFile, let filename = file.filename, let data = file.regularFileContents else { return nil }
+        return (filename, data)
+    })
 }
 #endif

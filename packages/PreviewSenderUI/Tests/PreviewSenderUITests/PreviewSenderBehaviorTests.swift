@@ -72,7 +72,6 @@ final class PreviewSenderBehaviorTests: XCTestCase {
     }
 
     func testOnlyLocalNonRoundVideosOfferEditing() {
-        UITestBootstrap.install()
         let photo = makeImage()
         let localVideo = makeFile(
             mimeType: "video/mp4",
