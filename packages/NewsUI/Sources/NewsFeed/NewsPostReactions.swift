@@ -1,20 +1,24 @@
 import Foundation
-import LoomUI
 import Postbox
 import SwiftSignalKit
-import TelegramContext
 import TelegramCore
-import TelegramUtils
-import PlatformServices
 
-struct NewsPostReactionChip: Equatable {
-    let id: String
-    let reaction: MessageReaction.Reaction
-    let count: String
-    let chosen: Bool
-    let width: CGFloat
+package struct NewsPostReactionChip: Equatable {
+    package let id: String
+    package let reaction: MessageReaction.Reaction
+    package let count: String
+    package let chosen: Bool
+    package let width: CGFloat
 
-    static func id(_ reaction: MessageReaction.Reaction) -> String {
+    package init(id: String, reaction: MessageReaction.Reaction, count: String, chosen: Bool, width: CGFloat) {
+        self.id = id
+        self.reaction = reaction
+        self.count = count
+        self.chosen = chosen
+        self.width = width
+    }
+
+    package static func id(_ reaction: MessageReaction.Reaction) -> String {
         switch reaction {
         case let .builtin(emoji):
             return "b:" + emoji
@@ -25,7 +29,7 @@ struct NewsPostReactionChip: Equatable {
         }
     }
 
-    static func reaction(_ id: String) -> MessageReaction.Reaction? {
+    package static func reaction(_ id: String) -> MessageReaction.Reaction? {
         if id.hasPrefix("b:") {
             return .builtin(String(id.dropFirst(2)))
         }
@@ -36,110 +40,60 @@ struct NewsPostReactionChip: Equatable {
     }
 }
 
-enum NewsPostStars {
-    static let send = "stars:send"
-    static let sheet = "stars:sheet"
+package func newsOrderedReactions(_ reactions: [MessageReaction]) -> [MessageReaction] {
+    reactions.enumerated().sorted { lhs, rhs in
+        let lhsStars = lhs.element.value == .stars
+        let rhsStars = rhs.element.value == .stars
+        if lhsStars != rhsStars { return lhsStars }
+        if lhs.element.count != rhs.element.count { return lhs.element.count > rhs.element.count }
+        return lhs.offset < rhs.offset
+    }.map(\.element)
+}
 
-    static func handles(_ action: String) -> Bool {
-        action == send || action == sheet
+package func newsUpdatedReactions(_ message: Message, toggling reaction: MessageReaction.Reaction, limit: Int) -> [UpdateMessageReaction] {
+    let selected = (message.effectiveReactions(isTags: false) ?? [])
+        .filter { $0.isSelected && $0.value != .stars }
+        .sorted { ($0.chosenOrder ?? 0) < ($1.chosenOrder ?? 0) }
+        .map(\.value)
+    var values = selected
+    if let index = values.firstIndex(of: reaction) {
+        values.remove(at: index)
+    } else {
+        values.append(reaction)
+        if values.count > max(1, limit) {
+            values.removeFirst(values.count - max(1, limit))
+        }
     }
-
-    static func perform(_ action: String, context: any AccountContextProtocol, messageId: MessageId, sent: @escaping () -> Void) {
-        if action == sheet {
-            AppActions.perform(.newsStarReactionsSheet, context, messageId)
-        } else {
-            Platform.current.haptics.perform(.alignment, performanceTime: .default)
-            AppActions.perform(.newsSendStarsReaction, context, (messageId, sent))
+    return values.compactMap { value in
+        switch value {
+        case let .builtin(emoji):
+            return .builtin(emoji)
+        case let .custom(fileId):
+            let file = message.associatedMedia[MediaId(namespace: Namespaces.Media.CloudFile, id: fileId)] as? TelegramMediaFile
+            return .custom(fileId: fileId, file: file)
+        case .stars:
+            return nil
         }
     }
 }
 
-public func sendNewsStarsReaction(context: any AccountContextProtocol, messageId: MessageId, sent: @escaping () -> Void) {
-    let stars: (EngineMessage?) -> Int32 = { message in
-        message?._asMessage().effectiveReactions(isTags: false)?.first(where: { $0.value == .stars })?.count ?? 0
-    }
-    let item = TelegramEngine.EngineData.Item.Messages.Message(id: messageId)
-    _ = (context.engine.data.get(item) |> deliverOnMainQueue).startStandalone(next: { message in
-        let before = stars(message)
-        context.reactions.sendStarsReaction(messageId, count: 1)
-        let counts: Signal<Int32, NoError> = context.engine.data.subscribe(item) |> map { stars($0) }
-        let raised: Signal<Int32, NoError> = counts |> filter { $0 > before } |> take(1) |> timeout(3.0, queue: .mainQueue(), alternate: .complete())
-        _ = (raised |> deliverOnMainQueue).startStandalone(next: { _ in
-            sent()
-        })
-    })
-}
-
-struct NewsPostReactionsLayout: Equatable {
-    static let iconSize: CGFloat = 20
-    static let insetLeading: CGFloat = 9
-    static let insetInner: CGFloat = 6
-    static let insetTrailing: CGFloat = 11
-
-    let chips: [NewsPostReactionChip]
-    let height: CGFloat
-
-    init?(message: Message, width: CGFloat) {
-        guard let reactions = message.effectiveReactions(isTags: false), !reactions.isEmpty else { return nil }
-        let ordered = reactions.enumerated().sorted { lhs, rhs in
-            let lhsStars = lhs.element.value == .stars
-            let rhsStars = rhs.element.value == .stars
-            if lhsStars != rhsStars { return lhsStars }
-            if lhs.element.count != rhs.element.count { return lhs.element.count > rhs.element.count }
-            return lhs.offset < rhs.offset
-        }.map(\.element)
-        chips = ordered.map { reaction in
-            let count = Int(reaction.count).prettyNumber
-            let textWidth = LoomCoreTextBackend.Label(count, font: .normal(13)).layout(width: 200, lineLimit: 1, alignment: .natural)?.size.width ?? 0
-            let width = NewsPostReactionsLayout.insetLeading + NewsPostReactionsLayout.iconSize + NewsPostReactionsLayout.insetInner + textWidth + NewsPostReactionsLayout.insetTrailing
-            return NewsPostReactionChip(id: NewsPostReactionChip.id(reaction.value), reaction: reaction.value, count: count, chosen: reaction.isSelected, width: ceil(width))
-        }
-        height = NewsRowMeasurement.wrappedHeight(kind: "reactions", widths: chips.map(\.width), width: width)
-    }
-
-    static func updated(_ message: Message, toggling reaction: MessageReaction.Reaction, limit: Int) -> [UpdateMessageReaction] {
-        let selected = (message.effectiveReactions(isTags: false) ?? [])
-            .filter { $0.isSelected && $0.value != .stars }
-            .sorted { ($0.chosenOrder ?? 0) < ($1.chosenOrder ?? 0) }
-            .map(\.value)
-        var values = selected
-        if let index = values.firstIndex(of: reaction) {
-            values.remove(at: index)
-        } else {
-            values.append(reaction)
-            if values.count > max(1, limit) {
-                values.removeFirst(values.count - max(1, limit))
-            }
-        }
-        return values.compactMap { value in
-            switch value {
-            case let .builtin(emoji):
-                return .builtin(emoji)
-            case let .custom(fileId):
-                let file = message.associatedMedia[MediaId(namespace: Namespaces.Media.CloudFile, id: fileId)] as? TelegramMediaFile
-                return .custom(fileId: fileId, file: file)
-            case .stars:
-                return nil
-            }
-        }
-    }
-}
-
-final class NewsReactionAccessCache {
+package final class NewsReactionAccessCache {
     private static var sharedAvailable: [AccountRecordId: AvailableReactions] = [:]
-    private(set) static var iconFiles: [Int64: TelegramMediaFile] = [:]
-    private var allowed: [PeerId: PeerAllowedReactions] = [:]
+    package private(set) static var iconFiles: [Int64: TelegramMediaFile] = [:]
+    package private(set) var allowed: [PeerId: PeerAllowedReactions] = [:]
     private var pending = Set<PeerId>()
-    private var available: AvailableReactions?
+    package private(set) var available: AvailableReactions?
     private var loadingAvailable = false
     private let disposables = DisposableSet()
-    var loaded: () -> Void = {}
+    package var loaded: () -> Void = {}
+
+    package init() {}
 
     deinit {
         disposables.dispose()
     }
 
-    func canReact(engine: TelegramEngine, peerId: PeerId) -> Bool {
+    package func canReact(engine: TelegramEngine, peerId: PeerId) -> Bool {
         loadAvailable(engine)
         if let value = allowed[peerId] {
             if case .empty = value { return false }
@@ -160,7 +114,7 @@ final class NewsReactionAccessCache {
     private var queuedCustom = Set<Int64>()
     private var fetchedIcons = Set<MediaId>()
 
-    func iconFile(_ reaction: MessageReaction.Reaction, message: Message, engine: TelegramEngine) -> TelegramMediaFile? {
+    package func iconFile(_ reaction: MessageReaction.Reaction, message: Message, engine: TelegramEngine) -> TelegramMediaFile? {
         let file: TelegramMediaFile?
         switch reaction {
         case .builtin:
@@ -212,32 +166,6 @@ final class NewsReactionAccessCache {
         disposables.add(fetchedMediaResource(mediaBox: engine.account.postbox.mediaBox, userLocation: .other, userContentType: .sticker, reference: reference).startStrict())
     }
 
-    func contextReactions(message: Message, peerId: PeerId) -> [ContextReaction] {
-        guard let available, let allowed = allowed[peerId] else { return [] }
-        let selected = Set((message.effectiveReactions(isTags: false) ?? []).filter(\.isSelected).map(\.value))
-        let enabled = available.reactions.filter(\.isEnabled)
-        func builtin(_ reaction: AvailableReactions.Reaction) -> ContextReaction {
-            .builtin(value: reaction.value, staticFile: reaction.staticIcon._parse(), selectFile: reaction.selectAnimation._parse(), appearFile: reaction.appearAnimation._parse(), isSelected: selected.contains(reaction.value))
-        }
-        switch allowed {
-        case .all:
-            return enabled.filter { !$0.isPremium }.map(builtin)
-        case let .limited(list):
-            return list.compactMap { value in
-                switch value {
-                case .builtin:
-                    return enabled.first { $0.value == value }.map(builtin)
-                case let .custom(fileId):
-                    return .custom(value: value, fileId: fileId, nil, isSelected: selected.contains(value))
-                case .stars:
-                    return nil
-                }
-            }
-        case .empty:
-            return []
-        }
-    }
-
     private func loadAvailable(_ engine: TelegramEngine) {
         guard available == nil, !loadingAvailable else { return }
         loadingAvailable = true
@@ -256,15 +184,16 @@ final class NewsReactionAccessCache {
     }
 }
 
-struct NewsReactionLandingRequest {
-    let chip: String
-    let reaction: MessageReaction.Reaction
-    let from: NSRect?
-    let deadline: Double
-}
+package struct NewsReactionLandingRequest {
+    package let chip: String
+    package let reaction: MessageReaction.Reaction
+    package let from: NSRect?
+    package let deadline: Double
 
-extension NewsPostRowItem {
-    var chosenReactions: Set<MessageReaction.Reaction> {
-        Set((post.message.effectiveReactions(isTags: false) ?? []).filter(\.isSelected).map(\.value))
+    package init(chip: String, reaction: MessageReaction.Reaction, from: NSRect?, deadline: Double) {
+        self.chip = chip
+        self.reaction = reaction
+        self.from = from
+        self.deadline = deadline
     }
 }

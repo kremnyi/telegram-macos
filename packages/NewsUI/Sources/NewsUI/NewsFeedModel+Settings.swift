@@ -125,36 +125,6 @@ extension NewsFeedModel {
     }
 }
 
-struct NewsTranslationRequest {
-    let settings: EngineFeedSettings
-    let language: String
-    let items: [NewsFeedItem]
-}
-
-func newsShouldTranslateForYouPost(_ settings: EngineFeedSettings, sourceLanguage: String?) -> Bool {
-    guard let targetLanguage = settings.forYouTranslateToLanguage, !targetLanguage.isEmpty else { return false }
-    guard let sourceLanguage, !sourceLanguage.isEmpty else { return true }
-    return !newsLanguagesMatch(sourceLanguage, targetLanguage) && !settings.forYouDoNotTranslateLanguages.contains { newsLanguagesMatch(sourceLanguage, $0) }
-}
-
-private func newsLanguageKey(_ code: String) -> (base: String, script: String?) {
-    let subtags = code.lowercased().replacingOccurrences(of: "_", with: "-").split(separator: "-").map(String.init)
-    guard let base = subtags.first else { return ("", nil) }
-    guard base == "zh" else { return (base, nil) }
-    let rest = subtags.dropFirst()
-    if rest.contains("hant") || rest.contains(where: { ["tw", "hk", "mo"].contains($0) }) { return (base, "hant") }
-    if rest.contains("hans") || rest.contains(where: { ["cn", "sg"].contains($0) }) { return (base, "hans") }
-    return (base, nil)
-}
-
-private func newsLanguagesMatch(_ lhs: String, _ rhs: String) -> Bool {
-    let l = newsLanguageKey(lhs)
-    let r = newsLanguageKey(rhs)
-    guard l.base == r.base else { return false }
-    guard let ls = l.script, let rs = r.script else { return true }
-    return ls == rs
-}
-
 private func newsUnreadCounts(_ args: [Value]) -> Value {
     guard let store = NewsViewedStore.active, let runs = args.first?.asList else { return .list([]) }
     return .list(runs.map { run in

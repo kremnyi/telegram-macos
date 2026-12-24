@@ -1,5 +1,5 @@
 {
-  "total": 264,
+  "total": 265,
   "packages": [
     "ApiCredentials",
     "AppAnalytics",
@@ -118,7 +118,7 @@
     "MediaRecorder": ["AppTooltips", "VideoMessageRules", "VoiceRecording"],
     "ModelPreviewUI": ["ModelPreviewGLTF", "ModelPreviewMessages", "ModelPreviewPolicy"],
     "NeuralActivityViews": ["NeuralActivityMotion", "NeuralActivityViews"],
-    "NewsUI": ["NewsRules"],
+    "NewsUI": ["NewsFeed", "NewsRules"],
     "NumberPluralization": ["NumberPluralization"],
     "OnDeviceSpeech": ["OnDeviceSpeech", "SpeechNative", "TranslationLanguages"],
     "PeerInfoUI": ["PeerInfoHeaderActions", "PeerInfoLayout", "PeerInfoRules"],

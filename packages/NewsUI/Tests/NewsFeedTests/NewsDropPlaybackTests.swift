@@ -1,5 +1,5 @@
 import XCTest
-@testable import NewsUI
+@testable import NewsFeed
 
 final class NewsDropPlaybackTests: XCTestCase {
     let size = CGSize(width: 28, height: 28)

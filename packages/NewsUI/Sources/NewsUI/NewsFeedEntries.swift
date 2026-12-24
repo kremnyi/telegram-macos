@@ -1,6 +1,5 @@
 import Foundation
 import Postbox
-import TelegramCore
 import TelegramTheme
 import TelegramUtils
 import Localization
@@ -9,44 +8,13 @@ import LoomCore
 import NewsRules
 import SwiftSignalKit
 
-struct NewsEntry: Comparable {
-    enum Content: Equatable {
-        case post(post: NewsPost, isActive: Bool, hidesSeparator: Bool, feedback: NewsPostRowFeedback?)
-        case feedback(post: NewsPost, phase: NewsPostFeedbackPhase, fading: Bool, appearTime: Double?)
-        case interests(categories: [EngineInterestCategory], selected: Set<Int32>, touched: Bool)
-        case loading(fills: Bool)
-        case empty(LoomRecord)
+extension Appearance: NewsAppearance {
+    package func isSame(as other: any NewsAppearance) -> Bool {
+        (other as? Appearance).map { self == $0 } ?? false
     }
+}
 
-    static let loadingStableId: AnyHashable = "loading"
-    static let skeleton = [NewsEntry(index: 0, content: .loading(fills: true))]
-
-    let index: Int
-    let content: Content
-
-    var stableId: AnyHashable {
-        switch content {
-        case let .post(post, _, _, _):
-            return post.identity
-        case let .feedback(post, _, _, _):
-            return NewsPostFeedbackPanelId(post: post.identity)
-        case .interests:
-            return "interests"
-        case .loading:
-            return NewsEntry.loadingStableId
-        case .empty:
-            return "empty"
-        }
-    }
-
-    static func ==(lhs: NewsEntry, rhs: NewsEntry) -> Bool {
-        lhs.content == rhs.content
-    }
-
-    static func <(lhs: NewsEntry, rhs: NewsEntry) -> Bool {
-        return lhs.index < rhs.index
-    }
-
+extension NewsEntry {
     func row(_ arguments: NewsArguments, initialSize: NSSize) -> NewsRow {
         switch content {
         case let .post(post, isActive, hidesSeparator, feedback):
@@ -70,6 +38,18 @@ struct NewsEntry: Comparable {
                 { arguments.performEmptyAction(value) }
             })
         }
+    }
+}
+
+extension NewsRow {
+    var feedPost: NewsPost? {
+        if let item = self as? NewsPostRowItem {
+            return item.post
+        }
+        if let panel = self as? NewsPostFeedbackRowItem {
+            return panel.post
+        }
+        return nil
     }
 }
 
@@ -251,80 +231,4 @@ func newsLandingMark(_ tableView: NewsFeedList, stableId: AnyHashable) {
 
 func newsCascadeIn(_ tableView: NewsFeedList) {
     tableView.playCascade(stagger: newsAppearStagger, maxIndex: newsAppearMaxStaggerIndex)
-}
-
-enum NewsScroll {
-    case initial
-    case keep
-    case top
-    case bottom(AnyHashable)
-}
-
-func newsAddedScroll(_ state: NewsState) -> NewsScroll {
-    guard let feed = state.added, feed.state.windowAnchor == .readMark, let post = newsAddedFirstUnreadPost(feed.posts, readMark: state.addedReadMark) else {
-        return .top
-    }
-    return .bottom(post.identity)
-}
-
-func newsBaseIdentity(_ stableId: AnyHashable) -> AnyHashable {
-    if let panelId = stableId.base as? NewsPostFeedbackPanelId {
-        return AnyHashable(panelId.post)
-    }
-    return stableId
-}
-
-func newsFeedScroll(_ scroll: NewsScroll, leftIds: [AnyHashable], rightIds: [AnyHashable], preservesPrepends: Bool) -> NewsFeedScroll {
-    switch scroll {
-    case .initial:
-        return .keep
-    case .top:
-        return .top
-    case let .bottom(stableId):
-        return .bottom(stableId)
-    case .keep:
-        let common = Set(leftIds).intersection(rightIds)
-        let keepsOrder = leftIds.filter { common.contains($0) } == rightIds.filter { common.contains($0) }
-        let prepended = (rightIds.firstIndex(where: { common.contains($0) }) ?? 0) > 0
-        return (!keepsOrder || prepended) && preservesPrepends ? .saveVisible : .keep
-    }
-}
-
-private let newsFarRowScreens: CGFloat = 6
-
-private func newsScrollStartsAtTop(_ scroll: NewsScroll) -> Bool {
-    switch scroll {
-    case .initial, .top:
-        return true
-    case .keep, .bottom:
-        return false
-    }
-}
-
-func prepareTransition(left: [AppearanceWrapperEntry<NewsEntry>], right: [AppearanceWrapperEntry<NewsEntry>], initialSize: NSSize, arguments: NewsArguments, scroll: NewsScroll, preservesPrepends: Bool, releasesFar: Bool = true) -> NewsFeedUpdate {
-    let diff = newsStableDiff(left: left, right: right, id: { $0.entry.stableId })
-    let makeRow: (AppearanceWrapperEntry<NewsEntry>) -> NewsRow = { entry in
-        let row = entry.entry.row(arguments, initialSize: initialSize)
-        _ = row.makeSize(initialSize.width)
-        return row
-    }
-    let releasesFarRows = releasesFar && left.isEmpty && initialSize.height > 0 && newsScrollStartsAtTop(scroll)
-    var rowTop: CGFloat = 0
-    let inserted = diff.inserted.map { entry -> (Int, NewsRow) in
-        let row = makeRow(entry.1)
-        if releasesFarRows, rowTop > initialSize.height * newsFarRowScreens, let post = row as? NewsPostRowItem {
-            post.releasePayload()
-        }
-        rowTop += row.height
-        return (entry.0, row)
-    }
-    let updated = diff.updated.map { ($0.0, makeRow($0.1)) }
-    var leftIds: [AnyHashable] = []
-    var rightIds: [AnyHashable] = []
-    if case .keep = scroll {
-        leftIds = left.map { newsBaseIdentity($0.entry.stableId) }
-        rightIds = right.map { newsBaseIdentity($0.entry.stableId) }
-    }
-    let feedScroll = newsFeedScroll(scroll, leftIds: leftIds, rightIds: rightIds, preservesPrepends: preservesPrepends)
-    return NewsFeedUpdate(deleted: diff.deleted, inserted: inserted, updated: updated, scroll: feedScroll)
 }

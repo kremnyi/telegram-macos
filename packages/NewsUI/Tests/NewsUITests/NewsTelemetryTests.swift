@@ -74,18 +74,4 @@ final class NewsTelemetryTests: XCTestCase {
         slot.updateNow()
         XCTAssertNil(slot.element(id: "news_post_native_5"))
     }
-
-    func testAlbumMemberRangesUseOnlyVisibleParts() {
-        let viewport = CGRect(x: 0, y: 75, width: 200, height: 100)
-        var first = NewsAlbumReadGeometry()
-        first.add(fullHeight: 120, frame: CGRect(x: 0, y: 40, width: 100, height: 50), viewport: viewport)
-        first.add(fullHeight: 250, frame: CGRect(x: 0, y: 100, width: 100, height: 250), viewport: viewport)
-        XCTAssertEqual(first.fullHeight, 370)
-        XCTAssertEqual(first.visibleRanges, [35..<50, 120..<195])
-
-        var second = NewsAlbumReadGeometry()
-        second.add(fullHeight: 250, frame: CGRect(x: 220, y: 100, width: 100, height: 250), viewport: viewport)
-        XCTAssertEqual(second.fullHeight, 250)
-        XCTAssertFalse(second.isVisible)
-    }
 }

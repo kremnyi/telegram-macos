@@ -1,5 +1,5 @@
 import XCTest
-@testable import NewsUI
+@testable import NewsFeed
 
 final class NewsReactionGeometryTests: XCTestCase {
     let source = CGRect(x: 10, y: 30, width: 20, height: 12)

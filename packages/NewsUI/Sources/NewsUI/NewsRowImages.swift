@@ -575,3 +575,13 @@ final class NewsRowImages: LoomImageSource {
         }
     }
 }
+
+extension NewsPostFile {
+    static let thumbSide: CGFloat = 40
+
+    func thumbnail(account: Account) -> (name: String, spec: NewsRowImages.Spec)? {
+        guard !isVoice, !isMusic, !file.previewRepresentations.isEmpty else { return nil }
+        let size = CGSize(width: NewsPostFile.thumbSide, height: NewsPostFile.thumbSide)
+        return NewsRowImages.image(account: account, message: message, media: NewsRowImages.poster(file), size: size)
+    }
+}

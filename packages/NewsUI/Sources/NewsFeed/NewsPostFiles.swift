@@ -3,24 +3,24 @@ import Postbox
 import TelegramCore
 import LoomCore
 
-struct NewsPostFile {
-    let message: Message
-    let file: TelegramMediaFile
-    let isVoice: Bool
-    let isMusic: Bool
-    let duration: Int
+package struct NewsPostFile {
+    package let message: Message
+    package let file: TelegramMediaFile
+    package let isVoice: Bool
+    package let isMusic: Bool
+    package let duration: Int
     let sizeText: String
-    let fileName: String
-    let title: String
+    package let fileName: String
+    package let title: String
     let performer: String
 
     static func shows(_ file: TelegramMediaFile) -> Bool {
         !file.isVideo && !file.isAnimated && !file.isInstantVideo && !file.isSticker && !file.isAnimatedSticker && !file.isVideoSticker
     }
 
-    static let limit = 10
+    package static let limit = 10
 
-    static func items(_ post: NewsPost) -> [NewsPostFile] {
+    package static func items(_ post: NewsPost) -> [NewsPostFile] {
         let files = (post.albumMessages.isEmpty ? [post.message] : post.albumMessages).flatMap { message -> [NewsPostFile] in
             guard !message.containsSecretMedia else { return [] }
             return message.media.compactMap { media in
@@ -31,7 +31,7 @@ struct NewsPostFile {
         return Array(files.prefix(limit))
     }
 
-    init(message: Message, file: TelegramMediaFile) {
+    package init(message: Message, file: TelegramMediaFile) {
         self.message = message
         self.file = file
         sizeText = file.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? ""
@@ -49,15 +49,7 @@ struct NewsPostFile {
         performer = audio?.performer ?? ""
     }
 
-    static let thumbSide: CGFloat = 40
-
-    func thumbnail(account: Account) -> (name: String, spec: NewsRowImages.Spec)? {
-        guard !isVoice, !isMusic, !file.previewRepresentations.isEmpty else { return nil }
-        let size = CGSize(width: NewsPostFile.thumbSide, height: NewsPostFile.thumbSide)
-        return NewsRowImages.image(account: account, message: message, media: NewsRowImages.poster(file), size: size)
-    }
-
-    func value(id: Int, thumb: String = "") -> Value {
+    package func value(id: Int, thumb: String = "") -> Value {
         .record(LoomRecord([
             "id": .int(id),
             "isVoice": .bool(isVoice),

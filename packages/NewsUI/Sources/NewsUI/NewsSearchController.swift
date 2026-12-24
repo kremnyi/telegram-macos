@@ -1,45 +1,8 @@
 import Foundation
 import FoundationUtils
 import SwiftSignalKit
-import TelegramCore
 import TelegramTheme
 import TelegramUtils
-
-enum NewsSearchResults: Equatable {
-    case posts(query: String, posts: [NewsPost])
-    case failed(query: String)
-
-    var query: String {
-        switch self {
-        case let .posts(query, _), let .failed(query):
-            return query
-        }
-    }
-}
-
-func newsSearchResults(service: any NewsFeedService, query: String, limit: Int32, delay interval: Double) -> Signal<NewsSearchResults, NoError> {
-    return (Signal<[EngineFeedEntry]?, NoError>.complete()
-    |> delay(interval, queue: .mainQueue())
-    |> then(service.search(query: query, limit: limit)))
-    |> mapToSignal { entries -> Signal<NewsSearchResults, NoError> in
-        guard let entries else {
-            return .single(.failed(query: query))
-        }
-        if entries.isEmpty {
-            return .single(.posts(query: query, posts: []))
-        }
-        return newsSearchPosts(service: service, entries: entries)
-        |> map { .posts(query: query, posts: $0) }
-    }
-}
-
-struct NewsSearchPresentation: Equatable {
-    var mode: NewsDisplayMode = .saved
-    var rowModes: [String: NewsDisplayMode] = [:]
-    var expandedText = Set<String>()
-    var scope = 2
-    var locksDisplayMode = false
-}
 
 struct NewsSearchItems {
     let items: [NewsRow]

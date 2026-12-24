@@ -36,11 +36,11 @@ public func newsFeedAvailability(appConfiguration: AppConfiguration, isPremium: 
     }
 }
 
-func isNewsFeedEnabled(appConfiguration: AppConfiguration, isPremium: Bool, apiIsAvailable: Bool = newsFeedApiIsAvailable) -> Bool {
+package func isNewsFeedEnabled(appConfiguration: AppConfiguration, isPremium: Bool, apiIsAvailable: Bool = newsFeedApiIsAvailable) -> Bool {
     return newsFeedAvailability(appConfiguration: appConfiguration, isPremium: isPremium, apiIsAvailable: apiIsAvailable) == .available
 }
 
-func newsFeedEnabled(engine: TelegramEngine, peerId: EnginePeer.Id) -> Signal<Bool, NoError> {
+package func newsFeedEnabled(engine: TelegramEngine, peerId: EnginePeer.Id) -> Signal<Bool, NoError> {
     let premium = engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
     |> map { $0?.isPremium ?? false }
     |> distinctUntilChanged
@@ -96,21 +96,27 @@ struct NewsFeedAccessGate {
     }
 }
 
-struct NewsFeedAccessEffects {
-    let startFeeds: () -> Void
-    let retryForYou: () -> Void
-    let retryAdded: () -> Void
+package struct NewsFeedAccessEffects {
+    package let startFeeds: () -> Void
+    package let retryForYou: () -> Void
+    package let retryAdded: () -> Void
+
+    package init(startFeeds: @escaping () -> Void, retryForYou: @escaping () -> Void, retryAdded: @escaping () -> Void) {
+        self.startFeeds = startFeeds
+        self.retryForYou = retryForYou
+        self.retryAdded = retryAdded
+    }
 }
 
-final class NewsFeedAccessCoordinator {
+package final class NewsFeedAccessCoordinator {
     private var gate = NewsFeedAccessGate()
     private let effects: NewsFeedAccessEffects
 
-    init(effects: NewsFeedAccessEffects) {
+    package init(effects: NewsFeedAccessEffects) {
         self.effects = effects
     }
 
-    func update(_ isEnabled: Bool, forYouFailed: Bool, addedFailed: Bool) {
+    package func update(_ isEnabled: Bool, forYouFailed: Bool, addedFailed: Bool) {
         for action in gate.update(isEnabled, forYouFailed: forYouFailed, addedFailed: addedFailed) {
             switch action {
             case .preload:
@@ -123,7 +129,7 @@ final class NewsFeedAccessCoordinator {
         }
     }
 
-    func preload(fallback: () -> Bool) {
+    package func preload(fallback: () -> Bool) {
         if gate.beginPreload(fallback: fallback) {
             effects.startFeeds()
         }

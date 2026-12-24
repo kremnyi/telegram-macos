@@ -170,14 +170,6 @@ final class NewsDrawnPostRegistration {
 final class NewsPostContentCache {
     static let slowContent: CFTimeInterval = 0.004
 
-    static func translated(_ message: Message, to language: String?) -> Message {
-        guard let language, let translation = message.attributes.first(where: { ($0 as? TranslationMessageAttribute)?.toLang == language }) as? TranslationMessageAttribute, !translation.text.isEmpty else {
-            return message
-        }
-        let attributes = message.attributes.filter { !($0 is TextEntitiesMessageAttribute) } + [TextEntitiesMessageAttribute(entities: translation.entities)]
-        return message.withUpdatedText(translation.text).withUpdatedAttributes(attributes)
-    }
-
     private final class Entry {
         let post: NewsPost
         let appearance = appAppearance
@@ -229,7 +221,7 @@ final class NewsPostContentCache {
             return (entry.body, entry.preview, entry)
         }
         let pages = post.message.media.filter { $0 is TelegramMediaWebpage }
-        let message = NewsPostContentCache.bodyMessage(NewsPostContentCache.translated(post.message, to: post.translateTo))
+        let message = NewsPostContentCache.bodyMessage(newsTranslatedMessage(post.message, to: post.translateTo))
         let report: (MessageId, EngineFeedAction) -> Void = { [service = self.service] id, action in
             post.report(action, service: service, messageId: id)
         }

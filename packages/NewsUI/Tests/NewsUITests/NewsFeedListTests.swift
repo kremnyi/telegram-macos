@@ -1,5 +1,6 @@
 import AppKit
 import XCTest
+@testable import NewsFeed
 @testable import NewsUI
 
 final class NewsFeedListTests: XCTestCase {
@@ -53,29 +54,6 @@ final class NewsFeedListTests: XCTestCase {
         XCTAssertTrue(newsEntries(state, tab: .recommended).isEmpty)
         state.addedJumping = true
         XCTAssertTrue(newsEntries(state, tab: .added, reader: true).isEmpty)
-    }
-
-    func testEntriesAreEqualByContentAndOrderedByIndex() {
-        XCTAssertEqual(NewsEntry(index: 0, content: .loading(fills: true)), NewsEntry(index: 4, content: .loading(fills: true)))
-        XCTAssertNotEqual(NewsEntry(index: 0, content: .loading(fills: true)), NewsEntry(index: 0, content: .loading(fills: false)))
-        XCTAssertTrue(NewsEntry(index: 0, content: .loading(fills: false)) < NewsEntry(index: 1, content: .empty(["text": .string("No posts")])))
-        XCTAssertEqual(NewsEntry(index: 0, content: .loading(fills: false)).stableId, NewsEntry.loadingStableId)
-        XCTAssertEqual(NewsEntry(index: 3, content: .empty(["text": .string("No posts"), "action": .string("retryAdded"), "actionTitle": .string("Retry")])).stableId, AnyHashable("empty"))
-    }
-
-    func testScrollFollowsTheRequestedAnchor() {
-        let ids: [AnyHashable] = ["a", "b", "c"]
-        XCTAssertEqual(describe(newsFeedScroll(.initial, leftIds: [], rightIds: ids, preservesPrepends: true)), "keep")
-        XCTAssertEqual(describe(newsFeedScroll(.top, leftIds: ids, rightIds: ids, preservesPrepends: true)), "top")
-        XCTAssertEqual(describe(newsFeedScroll(.bottom("b"), leftIds: ids, rightIds: ids, preservesPrepends: true)), "bottom b")
-    }
-
-    func testKeepingTheScrollSavesTheVisibleRowsOnlyWhenRowsArePrependedOrReordered() {
-        let old: [AnyHashable] = ["a", "b", "c"]
-        XCTAssertEqual(describe(newsFeedScroll(.keep, leftIds: old, rightIds: old + ["d"], preservesPrepends: true)), "keep")
-        XCTAssertEqual(describe(newsFeedScroll(.keep, leftIds: old, rightIds: ["n"] + old, preservesPrepends: true)), "saveVisible")
-        XCTAssertEqual(describe(newsFeedScroll(.keep, leftIds: old, rightIds: ["c", "b", "a"], preservesPrepends: true)), "saveVisible")
-        XCTAssertEqual(describe(newsFeedScroll(.keep, leftIds: old, rightIds: ["n"] + old, preservesPrepends: false)), "keep")
     }
 
     func testMergeAppliesDeletesInsertsAndUpdatesInOrderAndNumbersTheRows() {
@@ -158,18 +136,5 @@ final class NewsFeedListTests: XCTestCase {
         stops.removeValue(forKey: "refresh")?()
         page.setRefresh(.idle)
         XCTAssertEqual(deliveries["refresh"], 2)
-    }
-
-    private func describe(_ scroll: NewsFeedScroll) -> String {
-        switch scroll {
-        case .keep:
-            return "keep"
-        case .saveVisible:
-            return "saveVisible"
-        case .top:
-            return "top"
-        case let .bottom(id):
-            return "bottom \(id)"
-        }
     }
 }

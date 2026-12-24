@@ -13,11 +13,6 @@ import SwiftSignalKit
 import TelegramMedia
 
 final class NewsFeedRows {
-    struct Visible {
-        let viewport: CGRect
-        let rows: [(item: NewsRow, frame: CGRect)]
-    }
-
     private struct RowEphemeral {
         var feedbackTimes: NewsFeedbackTimes?
         var interestToggles: [Int32: NewsInterestToggle]?
@@ -1099,21 +1094,21 @@ final class NewsFeedRows {
         return view.rect(of: row).minY - view.rect(of: scroll).minY
     }
 
-    func visible() -> Visible? {
+    func visible() -> NewsVisiblePosts? {
         guard let view, let scroll = view.scrollElement(id: scrollId) else { return nil }
         let viewport = view.rect(of: scroll)
         lock.lock()
         let keyed = order.compactMap { key in items[key].map { (key, $0) } }
         lock.unlock()
-        var rows: [(item: NewsRow, frame: CGRect)] = []
+        var posts: [(row: any NewsPostRow, frame: CGRect)] = []
         for (key, item) in keyed {
-            guard let element = element(Self.elementId(key)) else { continue }
+            guard let post = item as? NewsPostRowItem, let element = element(Self.elementId(key)) else { continue }
             let frame = view.rect(of: element)
             guard frame.intersects(viewport) else { continue }
-            if let post = item as? NewsPostRowItem { syncGalleryOffset(post) }
-            rows.append((item, frame))
+            syncGalleryOffset(post)
+            posts.append((post, frame))
         }
-        return Visible(viewport: viewport, rows: rows)
+        return NewsVisiblePosts(viewport: viewport, posts: posts)
     }
 
     func syncGalleryOffset(_ item: NewsPostRowItem) {

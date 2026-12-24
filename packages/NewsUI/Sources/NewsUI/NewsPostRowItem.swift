@@ -13,181 +13,16 @@ import LoomUI
 import LoomCore
 import InputDataUI
 
-private let newsCompactTextLimit = 1000
-
-private func newsCompactCut(_ text: String) -> (text: String, length: Int) {
-    let string = text as NSString
-    guard string.length > newsCompactTextLimit else { return (text, string.length) }
-    let end = string.rangeOfComposedCharacterSequence(at: newsCompactTextLimit).location
-    return (string.substring(to: end) + "…", end)
-}
-
-private let newsSearchMatchOptions: NSString.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-
-func newsSearchSnippetStart(_ text: String, query: String) -> Int {
-    let string = text as NSString
-    let match = string.range(of: query, options: newsSearchMatchOptions)
-    guard match.location != NSNotFound, match.location > 24 else { return 0 }
-    var start = 0
-    string.enumerateSubstrings(in: NSRange(location: 0, length: match.location), options: [.byWords, .reverse]) { _, range, _, stop in
-        if match.location - range.location > 12 || range.location == 0 {
-            start = range.location
-            stop.pointee = true
-        }
-    }
-    return start
-}
-
-private func newsSearchMatches(_ text: String, query: String) -> [NSRange] {
-    let string = text as NSString
-    var matches: [NSRange] = []
-    var searchRange = NSRange(location: 0, length: string.length)
-    while searchRange.length > 0 {
-        let found = string.range(of: query, options: newsSearchMatchOptions, range: searchRange)
-        guard found.location != NSNotFound, found.length > 0 else { break }
-        matches.append(found)
-        let next = found.location + found.length
-        searchRange = NSRange(location: next, length: string.length - next)
-    }
-    return matches
-}
-
-struct NewsCompactText: Equatable {
-    let text: String
-    let entities: [MessageTextEntity]
-    let matches: [NSRange]
-
-    static let empty = NewsCompactText(text: "", entities: [], matches: [])
-
-    var length: Int { (text as NSString).length }
-
+extension NewsCompactText {
     var value: Value {
         .record(["text": .string(text), "entities": LoomInputRichText.displayRecords(entities),
                  "matches": .list(matches.map { .record(["offset": .int($0.location), "length": .int($0.length)]) })])
     }
-
-    var spoken: String {
-        let spoilers = entities.compactMap { entity -> Range<Int>? in
-            if case .Spoiler = entity.type { return entity.range }
-            return nil
-        }
-        let emoji = entities.compactMap { entity -> Range<Int>? in
-            guard case .CustomEmoji = entity.type, !spoilers.contains(where: { $0.overlaps(entity.range) }) else { return nil }
-            return entity.range
-        }
-        guard !emoji.isEmpty else { return text.trimmingCharacters(in: .whitespacesAndNewlines) }
-        let result = NSMutableString(string: text)
-        for range in emoji.sorted(by: { $0.lowerBound > $1.lowerBound }) where range.upperBound <= result.length {
-            result.replaceCharacters(in: NSRange(location: range.lowerBound, length: range.count), with: "")
-        }
-        var spoken = result as String
-        spoken = spoken.replacingOccurrences(of: "[ \u{2009}\u{200A}\u{202F}]{2,}", with: " ", options: .regularExpression)
-        spoken = spoken.replacingOccurrences(of: " *\n *", with: "\n", options: .regularExpression)
-        return spoken.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
-private func newsShift(_ range: Range<Int>, replacing replaced: Range<Int>, delta: Int) -> Range<Int>? {
-    if range.lowerBound >= replaced.upperBound { return (range.lowerBound + delta) ..< (range.upperBound + delta) }
-    if range.upperBound <= replaced.lowerBound { return range }
-    if range.lowerBound <= replaced.lowerBound, range.upperBound >= replaced.upperBound {
-        let upper = range.upperBound + delta
-        return upper > range.lowerBound ? range.lowerBound ..< upper : nil
-    }
-    return nil
-}
-
-private func newsPostText(_ post: NewsPost) -> NewsCompactText {
-    let message = NewsPostContentCache.translated(post.message, to: post.translateTo)
-    guard !message.text.isEmpty else {
-        if !NewsPostFile.items(post).isEmpty {
-            return .empty
-        }
-        let text = pullText(from: message, mediaViewType: .text).string as String
-        return NewsCompactText(text: text.replacingOccurrences(of: "\n", with: " "), entities: [], matches: [])
-    }
-    let query = post.searchQuery?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    let fullText = message.text.replacingOccurrences(of: "\n", with: " ")
-    let snippetStart = query.isEmpty ? 0 : newsSearchSnippetStart(fullText, query: query)
-    let ellipsis = "…"
-    let shift = snippetStart > 0 ? (ellipsis as NSString).length - snippetStart : 0
-    let cut = newsCompactCut(snippetStart > 0 ? ellipsis + (fullText as NSString).substring(from: snippetStart) : fullText)
-    let firstKept = snippetStart > 0 ? (ellipsis as NSString).length : 0
-
-    var entities: [MessageTextEntity] = []
-    for attribute in message.attributes {
-        if let attribute = attribute as? TextEntitiesMessageAttribute {
-            entities = attribute.entities.compactMap { entity -> MessageTextEntity? in
-                switch entity.type {
-                case .Spoiler, .CustomEmoji, .FormattedDate, .Strikethrough, .Underline:
-                    break
-                default:
-                    return nil
-                }
-                var lower = entity.range.lowerBound + shift
-                let upper = entity.range.upperBound + shift
-                guard upper > firstKept, upper <= cut.length else { return nil }
-                if lower < firstKept {
-                    switch entity.type {
-                    case .CustomEmoji, .FormattedDate:
-                        return nil
-                    default:
-                        lower = firstKept
-                    }
-                }
-                return MessageTextEntity(range: lower ..< upper, type: entity.type)
-            }
-        }
-    }
-
-    let text = NSMutableString(string: cut.text)
-    let relativeDates = entities.compactMap { entity -> (range: Range<Int>, text: String)? in
-        guard case let .FormattedDate(format, date) = entity.type, case .relative = format else { return nil }
-        return (entity.range, formatDateTimeEntity(format: format ?? .full(timeFormat: .long, dateFormat: .long, dayOfWeek: false), date: date))
-    }
-    for date in relativeDates.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) where date.range.upperBound <= text.length {
-        text.replaceCharacters(in: NSRange(location: date.range.lowerBound, length: date.range.count), with: date.text)
-        let delta = (date.text as NSString).length - date.range.count
-        entities = entities.compactMap { entity in
-            newsShift(entity.range, replacing: date.range, delta: delta).map { MessageTextEntity(range: $0, type: entity.type) }
-        }
-    }
-    let final = text as String
-    return NewsCompactText(text: final, entities: entities, matches: query.isEmpty ? [] : newsSearchMatches(final, query: query))
 }
 
 enum NewsPostSwipeAction {
     case interesting
     case notInterested
-}
-
-struct NewsPostRowFeedback: Equatable {
-    let swipes: Bool
-    let fading: Bool
-    let appearTime: Double?
-    var liked = false
-}
-
-struct NewsAlbumReadGeometry {
-    private(set) var fullHeight: CGFloat = 0
-    private(set) var visibleRanges: [Range<CGFloat>] = []
-    var unmeasuredVisible = false
-
-    var isVisible: Bool {
-        return unmeasuredVisible || !visibleRanges.isEmpty
-    }
-
-    mutating func add(fullHeight: CGFloat, frame: CGRect?, viewport: CGRect) {
-        defer { self.fullHeight += fullHeight }
-        guard let frame else { return }
-        let visible = frame.intersection(viewport)
-        guard !visible.isEmpty, fullHeight > 0 else { return }
-        let start = visible.minY - frame.minY
-        let end = min(fullHeight, visible.maxY - frame.minY)
-        if start < end {
-            self.visibleRanges.append((self.fullHeight + start)..<(self.fullHeight + end))
-        }
-    }
 }
 
 private final class NewsReadMetricsLayout {
@@ -198,7 +33,7 @@ private final class NewsReadMetricsLayout {
     }
 }
 
-final class NewsPostRowItem: NewsRow {
+final class NewsPostRowItem: NewsRow, NewsPostRow {
     static let freshDuration: Double = 5.6
     static let landingDuration: Double = 1.4
     static let avatarSize: CGFloat = 18
@@ -289,7 +124,7 @@ final class NewsPostRowItem: NewsRow {
     }
 
     private static func makeCompactBody(_ post: NewsPost) -> NewsCompactBodyContent {
-        NewsCompactBodyContent(text: newsPostText(post))
+        NewsCompactBodyContent(text: newsCompactText(post, serviceText: { pullText(from: $0, mediaViewType: .text).string as String }, dateText: { formatDateTimeEntity(format: $0, date: $1) }))
     }
 
     private static func usesSelectedForeground(isActive: Bool, post: NewsPost) -> Bool {
@@ -340,7 +175,7 @@ final class NewsPostRowItem: NewsRow {
         if NewsFeedTrace.enabled, Thread.isMainThread {
             NewsFeedTrace.log("row measure main \(post.identity) from \(measuredWidth.map { "\($0)" } ?? "none") to \(width) reader \(isReader) expanded \(isExpanded)")
         }
-        attachPayload(makePayload(width: width))
+        preparePayload(width: width)
         return true
     }
 
@@ -392,6 +227,10 @@ final class NewsPostRowItem: NewsRow {
         measuredReadLayout = nil
         payloadLock.unlock()
         _ = super.makeSize(measure.width)
+    }
+
+    func preparePayload(width: CGFloat) {
+        attachPayload(makePayload(width: width))
     }
 
     @discardableResult
@@ -568,7 +407,7 @@ final class NewsPostRowItem: NewsRow {
     func toggleReaction(_ reaction: MessageReaction.Reaction) {
         guard isReader, reaction != .stars else { return }
         Platform.current.haptics.perform(.alignment, performanceTime: .default)
-        let values = NewsPostReactionsLayout.updated(post.message, toggling: reaction, limit: context.isPremium ? 3 : 1)
+        let values = newsUpdatedReactions(post.message, toggling: reaction, limit: context.isPremium ? 3 : 1)
         _ = updateMessageReactionsInteractively(account: context.account, messageIds: [post.message.id], reactions: values, isLarge: false, storeAsRecentlyUsed: true).startStandalone()
     }
 

@@ -267,8 +267,8 @@ final class NewsFeedModel {
         guard let forYou = forYouFeed, let added = addedFeed else { return }
         feedsSuspended = false
         let set = DisposableSet()
-        set.add((newsForYouFeed(service: feedService, feed: forYou, firstRead: stateValue.with { $0.forYou == nil }) |> deliverOnMainQueue).startStrict(next: { [weak self] in self?.applyForYouFeed($0) }))
-        set.add((newsAddedFeed(service: feedService, feed: added) |> deliverOnMainQueue).startStrict(next: { [weak self] in self?.applyAddedFeed($0) }))
+        set.add((newsForYouFeed(service: feedService, state: forYou.state, firstRead: stateValue.with { $0.forYou == nil }) |> deliverOnMainQueue).startStrict(next: { [weak self] in self?.applyForYouFeed($0) }))
+        set.add((newsAddedFeed(service: feedService, state: added.state) |> deliverOnMainQueue).startStrict(next: { [weak self] in self?.applyAddedFeed($0) }))
         feedsDisposable.set(set)
     }
 
@@ -675,15 +675,15 @@ final class NewsFeedModel {
     }
 
     private func makeTransition(tab: NewsTab, initialSize: Atomic<NSSize>, arguments: NewsArguments, restoring: Bool, releasesFar: Bool,
-                                plan: @escaping (NewsState, [AppearanceWrapperEntry<NewsEntry>]?, Bool) -> (scroll: NewsScroll, preservesPrepends: Bool)) -> Signal<(NewsFeedUpdate, NewsModeStage?), NoError> {
-        let previous = Atomic<[AppearanceWrapperEntry<NewsEntry>]?>(value: nil)
+                                plan: @escaping (NewsState, [NewsAppearanceEntry]?, Bool) -> (scroll: NewsScroll, preservesPrepends: Bool)) -> Signal<(NewsFeedUpdate, NewsModeStage?), NoError> {
+        let previous = Atomic<[NewsAppearanceEntry]?>(value: nil)
         let isRestoring = Atomic<Bool>(value: restoring)
         return combineLatest(queue: prepareQueue, statePromise.get(), appearanceSignal)
         |> map { [standalone] state, appearance in
-            let entries = newsEntries(state, tab: tab, sidebar: standalone).map { AppearanceWrapperEntry(entry: $0, appearance: appearance) }
+            let entries = newsEntries(state, tab: tab, sidebar: standalone).map { NewsAppearanceEntry(entry: $0, appearance: appearance) }
             let left = previous.swap(entries)
             let p = plan(state, left, isRestoring.swap(false))
-            let update = prepareTransition(left: left ?? [], right: entries, initialSize: initialSize.with { $0 }, arguments: arguments, scroll: p.scroll, preservesPrepends: p.preservesPrepends, releasesFar: releasesFar)
+            let update = newsTransition(left: left ?? [], right: entries, initialSize: initialSize.with { $0 }, makeRow: { $0.row(arguments, initialSize: $1) }, scroll: p.scroll, preservesPrepends: p.preservesPrepends, releasesFar: releasesFar)
             return (update, state.modeStage)
         }
         |> deliverOnMainQueue
@@ -706,7 +706,7 @@ final class NewsFeedModel {
             let prevReposition = addedPreviousReposition.swap(state.addedReposition)
             let skeleton = state.addedJumping || state.reloading == .added
             let showsSkeleton = skeleton && !addedPreviousSkeleton.swap(skeleton)
-            let scroll: NewsScroll = restores ? .keep : (left?.isEmpty != false || prevReposition != state.addedReposition ? newsAddedScroll(state) : (showsSkeleton ? .top : .keep))
+            let scroll: NewsScroll = restores ? .keep : (left?.isEmpty != false || prevReposition != state.addedReposition ? newsAddedScroll(state.added, readMark: state.addedReadMark) : (showsSkeleton ? .top : .keep))
             return (scroll, true)
         }
         let set = DisposableSet()

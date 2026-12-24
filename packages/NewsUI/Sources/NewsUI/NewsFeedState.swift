@@ -45,45 +45,6 @@ final class NewsArguments {
     }
 }
 
-enum NewsTab: Equatable {
-    case recommended
-    case added
-
-    var index: Int { self == .recommended ? 0 : 1 }
-}
-
-struct NewsScopedPost: Equatable {
-    let scope: Int
-    let identity: String
-}
-
-struct NewsModeStage: Equatable {
-    enum Phase: Equatable {
-        case visible
-        case remaining
-    }
-
-    let id: Int
-    let tab: NewsTab
-    let visiblePostIds: Set<String>
-    let anchor: AnyHashable?
-    let previousMode: NewsDisplayMode
-    let previousOverrides: [Int: [String: NewsDisplayMode]]
-    let displayedModes: [Int: [String: NewsDisplayMode]]
-    var readyPostIds: [Int: Set<String>]
-    var remainingPosts: [NewsScopedPost]
-    var phase: Phase = .visible
-
-    mutating func advance() {
-        phase = .remaining
-        let count = min(24, remainingPosts.count)
-        for post in remainingPosts.prefix(count) {
-            readyPostIds[post.scope, default: []].insert(post.identity)
-        }
-        remainingPosts.removeFirst(count)
-    }
-}
-
 struct NewsState: Equatable {
     var tab = NewsTab.recommended
     var shown = false

@@ -41,18 +41,32 @@ let deps: [(String, String)] = [
     ("OnDeviceSpeech", "../OnDeviceSpeech"),
 ]
 
-let rules: [Target] = [
-    .target(name: "NewsRules"),
-    .testTarget(name: "NewsRulesTests", dependencies: ["NewsRules"]),
-]
-
 #if os(macOS)
 let portableOnly = Context.environment["LOOM_PORTABLE"] == "1"
 #else
 let portableOnly = true
 #endif
+let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
 
-let package = portableOnly ? Package(name: "NewsUI", targets: rules) : Package(
+let core: [Target.Dependency] = portableOnly
+    ? [.product(name: "FoundationUtils", package: "FoundationUtils")] + ["Postbox", "SwiftSignalKit", "TelegramCore"].map { .product(name: $0, package: "TelegramEngine") }
+    : [.product(name: "SharedCore", package: "SharedCore")]
+let feed: [Target.Dependency] = ["NewsRules", .product(name: "LoomCore", package: "Loom"), .product(name: "PlatformServices", package: "PlatformServices")] + core
+let rules: [Target] = [
+    .target(name: "NewsRules"),
+    .testTarget(name: "NewsRulesTests", dependencies: ["NewsRules"]),
+] + (portableOnly && engine.isEmpty ? [] : [
+    .target(name: "NewsFeed", dependencies: feed),
+    .testTarget(name: "NewsFeedTests", dependencies: ["NewsFeed"] + feed),
+])
+
+let package = portableOnly ? Package(
+    name: "NewsUI",
+    dependencies: engine.isEmpty ? [] : [
+        .package(name: "TelegramEngine", path: engine), .package(path: "../FoundationUtils"), .package(path: "../Loom"), .package(path: "../PlatformServices"),
+    ],
+    targets: rules
+) : Package(
     name: "NewsUI",
     platforms: [.macOS(.v10_13)],
     products: [
@@ -67,7 +81,7 @@ let package = portableOnly ? Package(name: "NewsUI", targets: rules) : Package(
     targets: rules + [
         .target(
             name: "NewsUI",
-            dependencies: ["NewsRules", .product(name: "PlatformServices", package: "PlatformServices"),
+            dependencies: ["NewsFeed", "NewsRules", .product(name: "PlatformServices", package: "PlatformServices"),
                 .product(name: "LockdownDialogs", package: "LockdownMode"),
                 .product(name: "LoomCore", package: "Loom"),
                 .product(name: "LoomUI", package: "Loom"),
@@ -78,8 +92,7 @@ let package = portableOnly ? Package(name: "NewsUI", targets: rules) : Package(
             name: "NewsUITests",
             dependencies: [
                 "NewsUI",
-                "NewsRules",
-                .product(name: "PlatformServices", package: "PlatformServices"),
+                "NewsFeed",
                 .product(name: "InputDataUI", package: "InputDataUI"),
                 .product(name: "LoomCompiler", package: "Loom"),
                 .product(name: "LoomCore", package: "Loom"),

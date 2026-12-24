@@ -22,6 +22,16 @@
                ReferencedContainer = "container:packages/NewsUI">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "NewsFeedTests"
+               BuildableName = "NewsFeedTests"
+               BlueprintName = "NewsFeedTests"
+               ReferencedContainer = "container:packages/NewsUI">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

@@ -1,8 +1,6 @@
 import TelegramCore
 import XCTest
-#if canImport(NewsUI)
-@testable import NewsUI
-#endif
+@testable import NewsFeed
 
 final class NewsFeedConfigurationTests: XCTestCase {
     func testNewsNeedsAKnownNewsFeedValue() {

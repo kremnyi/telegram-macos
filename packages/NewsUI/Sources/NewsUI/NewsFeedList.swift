@@ -791,15 +791,16 @@ final class NewsFeedList {
         for item in visibleItems(inset: inset) where !f(item) { return }
     }
 
-    func visible() -> NewsFeedRows.Visible? {
+    func visible() -> NewsVisiblePosts? {
         guard view != nil else { return nil }
         let inset = insets.top
         let viewport = CGRect(x: 0, y: documentOffset.y + inset, width: frame.width, height: max(0, frame.height - inset))
-        let shown = visibleItems().map { item -> (item: NewsRow, frame: CGRect) in
-            if let post = item as? NewsPostRowItem { rows.syncGalleryOffset(post) }
-            return (item, rectOf(item: item))
+        let shown = visibleItems().compactMap { item -> (row: any NewsPostRow, frame: CGRect)? in
+            guard let post = item as? NewsPostRowItem else { return nil }
+            rows.syncGalleryOffset(post)
+            return (post, rectOf(item: item))
         }
-        return NewsFeedRows.Visible(viewport: viewport, rows: shown)
+        return NewsVisiblePosts(viewport: viewport, posts: shown)
     }
 
     func addScroll(_ listener: @escaping () -> Void) { scrollListeners.append(listener) }

@@ -1,17 +1,19 @@
 import Foundation
 
-struct NewsDropPlayback<Tint: Equatable> {
-    struct Request: Equatable {
-        let size: CGSize
-        let scale: Int
-        let tint: Tint
-        var heldFrame: Int32?
+package struct NewsDropPlayback<Tint: Equatable> {
+    package struct Request: Equatable {
+        package let size: CGSize
+        package let scale: Int
+        package let tint: Tint
+        package var heldFrame: Int32?
     }
 
     private var configured: Request?
-    private(set) var current: Request?
+    package private(set) var current: Request?
 
-    mutating func configure(size: CGSize, scale: CGFloat, tint: Tint) {
+    package init() {}
+
+    package mutating func configure(size: CGSize, scale: CGFloat, tint: Tint) {
         guard size.width > 0, size.height > 0, size.width.isFinite, size.height.isFinite,
               scale > 0, let backing = Int(exactly: scale.rounded(.down)) else {
             configured = nil
@@ -20,7 +22,7 @@ struct NewsDropPlayback<Tint: Equatable> {
         configured = Request(size: size, scale: max(1, backing), tint: tint)
     }
 
-    mutating func update(visible: Bool, frame: Int32? = nil) -> Bool {
+    package mutating func update(visible: Bool, frame: Int32? = nil) -> Bool {
         var next = configured
         if !visible {
             guard let current else { return false }
@@ -31,5 +33,5 @@ struct NewsDropPlayback<Tint: Equatable> {
         return true
     }
 
-    mutating func reset() { current = nil }
+    package mutating func reset() { current = nil }
 }

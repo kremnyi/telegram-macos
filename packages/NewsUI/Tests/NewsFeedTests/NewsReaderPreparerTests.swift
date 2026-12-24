@@ -2,9 +2,8 @@ import Foundation
 import Postbox
 import SwiftSignalKit
 import TelegramCore
-import TelegramTheme
 import XCTest
-@testable import NewsUI
+@testable import NewsFeed
 
 final class NewsReaderPreparerTests: XCTestCase {
     private final class FixedRow: NewsRow {
@@ -20,28 +19,16 @@ final class NewsReaderPreparerTests: XCTestCase {
         }
     }
 
+    private let appearance = NewsTestAppearance()
     private var made: [AnyHashable] = []
 
     override func setUp() {
         super.setUp()
-        NewsTestTheme.install()
         made = []
     }
 
-    private static let channel = TelegramChannel(id: PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(7)), accessHash: nil, title: "Channel", username: nil, photo: [], creationDate: 0, version: 0, participationStatus: .member, info: .broadcast(.init(flags: [])), flags: [], restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)
-
-    private static func post(_ id: Int32) -> NewsPost {
-        let peer = channel
-        let messageId = MessageId(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: id)
-        let message = Message(stableId: UInt32(id), stableVersion: 0, id: messageId, globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 1_700_000_000 - id, flags: [.Incoming], tags: [], globalTags: [], localTags: [], customTags: [], forwardInfo: nil, author: peer, text: "Post \(id)", attributes: [], media: [], peers: SimpleDictionary(), associatedMessages: SimpleDictionary(), associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
-        var post = NewsPost(identity: "post\(id)", position: EngineFeedPosition(date: 1_700_000_000 - id, peerId: peer.id, id: id), messageId: messageId, message: message, mediaMessage: nil, media: nil, peer: peer)
-        post.displayMode = .expanded
-        post.locksDisplayMode = true
-        return post
-    }
-
     private static func entries(_ count: Int) -> [NewsEntry] {
-        (0 ..< count).map { NewsEntry(index: $0, content: .post(post: post(Int32($0 + 1)), isActive: false, hidesSeparator: false, feedback: nil)) }
+        (0 ..< count).map { NewsEntry(index: $0, content: .post(post: NewsFeedFixtures.post(Int32($0 + 1)), isActive: false, hidesSeparator: false, feedback: nil)) }
     }
 
     private func preparer() -> NewsReaderPreparer {
@@ -54,10 +41,10 @@ final class NewsReaderPreparerTests: XCTestCase {
     private static let size = CGSize(width: 500, height: 0)
 
     func testPostEntryEqualityUsesContentButIgnoresIndex() {
-        let post = Self.post(1)
+        let post = NewsFeedFixtures.post(1)
         let entry = NewsEntry(index: 0, content: .post(post: post, isActive: false, hidesSeparator: false, feedback: nil))
         XCTAssertEqual(entry, NewsEntry(index: 4, content: .post(post: post, isActive: false, hidesSeparator: false, feedback: nil)))
-        XCTAssertNotEqual(entry, NewsEntry(index: 0, content: .post(post: Self.post(2), isActive: false, hidesSeparator: false, feedback: nil)))
+        XCTAssertNotEqual(entry, NewsEntry(index: 0, content: .post(post: NewsFeedFixtures.post(2), isActive: false, hidesSeparator: false, feedback: nil)))
         XCTAssertNotEqual(entry, NewsEntry(index: 0, content: .post(post: post, isActive: true, hidesSeparator: false, feedback: nil)))
         XCTAssertNotEqual(entry, NewsEntry(index: 0, content: .post(post: post, isActive: false, hidesSeparator: true, feedback: nil)))
         XCTAssertNotEqual(entry, NewsEntry(index: 0, content: .post(post: post, isActive: false, hidesSeparator: false, feedback: NewsPostRowFeedback(swipes: false, fading: false, appearTime: nil))))
@@ -78,7 +65,7 @@ final class NewsReaderPreparerTests: XCTestCase {
 
     func testTheFirstPassBuildsOnlyTheWindowAroundTheTopAndLeavesTheRestPending() throws {
         let preparer = preparer()
-        let prepared = try XCTUnwrap(preparer.prepare(NewsReaderPreparerTests.entries(40), appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
+        let prepared = try XCTUnwrap(preparer.prepare(NewsReaderPreparerTests.entries(40), appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
         XCTAssertEqual(prepared.update.inserted.count, NewsReaderPreparer.firstWindow)
         XCTAssertEqual(prepared.pending, 40 - NewsReaderPreparer.firstWindow)
         XCTAssertEqual(made.count, NewsReaderPreparer.firstWindow)
@@ -88,9 +75,9 @@ final class NewsReaderPreparerTests: XCTestCase {
     func testLaterPassesInsertTheRestNearestTheAnchorFirstAsFullRows() throws {
         let preparer = preparer()
         let entries = NewsReaderPreparerTests.entries(40)
-        _ = try XCTUnwrap(preparer.prepare(entries, appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
+        _ = try XCTUnwrap(preparer.prepare(entries, appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
         made = []
-        let prepared = try XCTUnwrap(preparer.prepare(entries, appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
+        let prepared = try XCTUnwrap(preparer.prepare(entries, appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
         XCTAssertEqual(prepared.update.inserted.count, 40 - NewsReaderPreparer.firstWindow)
         XCTAssertTrue(prepared.update.inserted.allSatisfy { $0.1 is FixedRow && $0.1.height == 100 })
         XCTAssertTrue(prepared.update.updated.isEmpty)
@@ -101,10 +88,10 @@ final class NewsReaderPreparerTests: XCTestCase {
     func testAnUnchangedPassReusesEveryRowAndChangesNothing() throws {
         let preparer = preparer()
         let entries = NewsReaderPreparerTests.entries(20)
-        _ = try XCTUnwrap(preparer.prepare(entries, appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
-        _ = try XCTUnwrap(preparer.prepare(entries, appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
+        _ = try XCTUnwrap(preparer.prepare(entries, appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
+        _ = try XCTUnwrap(preparer.prepare(entries, appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
         made = []
-        let prepared = try XCTUnwrap(preparer.prepare(entries, appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
+        let prepared = try XCTUnwrap(preparer.prepare(entries, appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
         XCTAssertTrue(prepared.update.inserted.isEmpty && prepared.update.updated.isEmpty && prepared.update.deleted.isEmpty)
         XCTAssertTrue(made.isEmpty)
     }
@@ -112,7 +99,7 @@ final class NewsReaderPreparerTests: XCTestCase {
     func testShadowPreparationResumesAfterItsMinimumBudgetBatch() throws {
         let preparer = preparer()
         let band = NewsReaderBand(anchor: "post4", visible: [], screen: 800)
-        _ = try XCTUnwrap(preparer.prepare(Self.entries(8), appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: band, initialSize: Self.size))
+        _ = try XCTUnwrap(preparer.prepare(Self.entries(8), appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: band, initialSize: Self.size))
         preparer.noteMerged(.expanded)
         let first = preparer.prepareOtherMode(band: band, budget: 0, initialSize: Self.size)
         XCTAssertEqual([first.measured, first.pending, first.rows], [4, 4, 4])
@@ -128,57 +115,83 @@ final class NewsReaderPreparerTests: XCTestCase {
             _ = generation.modify { $0 + 1 }
             return FixedRow(size, stableId: entry.stableId, height: 100)
         })
-        XCTAssertNil(preparer.prepare(NewsReaderPreparerTests.entries(20), appearance: appAppearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
+        XCTAssertNil(preparer.prepare(NewsReaderPreparerTests.entries(20), appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: NewsReaderPreparerTests.size))
     }
 
-    func testSearchReusesRowsAcrossReordersAndResetsOnNewResults() throws {
-        let results = ValuePromise<NewsSearchResults?>(nil, ignoreRepeated: true)
-        let presentation = ValuePromise(NewsSearchPresentation(mode: .expanded), ignoreRepeated: true)
-        let prepared = Atomic<[NewsPost]>(value: [])
-        var latest: NewsSearchItems?
-        var ready = expectation(description: "initial")
-        let stream = newsSearchItems(results: results.get(), presentation: presentation.get(), initialSize: Atomic(value: Self.size)) { entry, size in
-            guard case let .post(post, false, false, nil) = entry.content else {
-                XCTFail("Expected an unselected search post")
-                return NewsRow(size, stableId: entry.stableId)
-            }
-            _ = prepared.modify { $0 + [post] }
-            return NewsRow(size, stableId: entry.stableId)
-        }
-        let subscription = stream.start(next: {
-            latest = $0
-            ready.fulfill()
-        })
-        defer { subscription.dispose() }
-        wait(for: [ready], timeout: 5)
-        XCTAssertEqual(latest?.items.count, 0)
-        XCTAssertEqual(latest?.scrollsToTop, false)
+    func testAChangedPostGetsANewRow() throws {
+        let preparer = preparer()
+        var entries = Self.entries(10)
+        _ = try prepare(preparer, entries)
+        made = []
+        var post = NewsFeedFixtures.post(3)
+        post.isTextExpanded = true
+        entries[2] = NewsEntry(index: 2, content: .post(post: post, isActive: false, hidesSeparator: false, feedback: nil))
+        let prepared = try prepare(preparer, entries)
+        XCTAssertEqual(made, ["post3"])
+        XCTAssertEqual(prepared.update.updated.map(\.0), [2])
+        XCTAssertTrue(prepared.update.onlyUpdates)
+    }
 
-        func receive(_ result: NewsSearchResults) throws -> NewsSearchItems {
-            ready = expectation(description: result.query)
-            results.set(result)
-            wait(for: [ready], timeout: 5)
-            return try XCTUnwrap(latest)
-        }
+    func testAModeSwitchKeepsTheRowsAndBuildsOnlyTheBand() throws {
+        let (preparer, rows) = postRows()
+        XCTAssertFalse(try prepare(preparer, Self.posts(.expanded), band: Self.band).switchesMode)
+        XCTAssertEqual(rows.with { $0.count }, 12)
+        let compact = try prepare(preparer, Self.posts(.compact), band: Self.band)
+        XCTAssertTrue(compact.switchesMode)
+        XCTAssertEqual(compact.update.updated.count, 12)
+        XCTAssertEqual(rows.with { $0.map(\.siblings) }, Array(repeating: 1, count: 12))
+        XCTAssertEqual(built(compact), (2 ... 9).map { "post\($0)" })
+        XCTAssertTrue(compact.update.updated.allSatisfy { ($0.1 as? NewsTestPostRow)?.post.displayMode == .compact })
+        let back = try prepare(preparer, Self.posts(.expanded), band: Self.band)
+        XCTAssertEqual([back.created, back.reused], [0, 12])
+        XCTAssertTrue(back.update.updated.allSatisfy { row in rows.with { $0.contains { $0 === row.1 } } })
+        XCTAssertEqual(preparer.dropOtherMode(), 12)
+        XCTAssertEqual(preparer.releasePayloads(keeping: ["post5"]), 11)
+        XCTAssertEqual(rows.with { $0.filter(\.hasPayload).map(\.post.identity) }, ["post5"])
+    }
 
-        let first = Self.post(1)
-        let second = Self.post(2)
-        let found = try receive(.posts(query: "one", posts: [first, second]))
-        XCTAssertTrue(found.scrollsToTop)
-        let items = found.items
-        let posts = prepared.with { $0 }
-        XCTAssertEqual(posts.map(\.searchQuery), ["one", "one"])
-        XCTAssertEqual(posts.map(\.surface), [.search, .search])
-        XCTAssertEqual(posts.map(\.presentationScope), [2, 2])
-        let reordered = try receive(.posts(query: "one", posts: [second, first]))
-        XCTAssertFalse(reordered.scrollsToTop)
-        XCTAssertTrue(reordered.items[0] === items[1] && reordered.items[1] === items[0])
-        let failed = try receive(.failed(query: "two"))
-        XCTAssertTrue(failed.items.isEmpty)
-        XCTAssertFalse(failed.scrollsToTop)
-        let new = try receive(.posts(query: "three", posts: [first]))
-        XCTAssertTrue(new.scrollsToTop)
-        XCTAssertFalse(new.items[0] === items[0])
-        XCTAssertEqual(prepared.with { $0.last?.searchQuery }, "three")
+    func testAModeSwitchInAnotherWidthMeasuresTheRowsAgain() throws {
+        let (preparer, _) = postRows()
+        for mode in [NewsDisplayMode.expanded, .compact, .expanded] {
+            _ = try prepare(preparer, Self.posts(mode), band: Self.band)
+        }
+        let wide = try prepare(preparer, Self.posts(.compact), band: Self.band, width: 600)
+        XCTAssertEqual([wide.created, wide.reused], [0, 12])
+        XCTAssertTrue(wide.update.updated.allSatisfy { $0.1.width == 600 })
+        XCTAssertEqual(built(wide), (4 ... 6).map { "post\($0)" })
+    }
+
+    func testAnotherFeedStartsAtItsAnchorFromTheTop() throws {
+        let preparer = preparer()
+        _ = try XCTUnwrap(preparer.prepare(Self.entries(20), appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: NewsReaderBand(), initialSize: Self.size))
+        made = []
+        let prepared = try XCTUnwrap(preparer.prepare(Self.entries(40), appearance: appearance, feed: 1, priority: NewsReaderPriority(anchor: "post21"), band: NewsReaderBand(), initialSize: Self.size))
+        guard case .top = prepared.update.scroll else { return XCTFail("Expected the top") }
+        XCTAssertEqual(made, (18 ..< 18 + NewsReaderPreparer.firstWindow).map { AnyHashable("post\($0)") })
+        XCTAssertEqual(prepared.update.deleted.count, 15)
+    }
+
+    private static let band = NewsReaderBand(anchor: "post5", visible: ["post5"], screen: 200)
+
+    private static func posts(_ mode: NewsDisplayMode) -> [NewsEntry] {
+        (1 ... 12).map { NewsEntry(index: $0 - 1, content: .post(post: NewsFeedFixtures.post(Int32($0), mode: mode), isActive: false, hidesSeparator: false, feedback: nil)) }
+    }
+
+    private func postRows() -> (NewsReaderPreparer, Atomic<[NewsTestPostRow]>) {
+        let rows = Atomic<[NewsTestPostRow]>(value: [])
+        return (NewsReaderPreparer(generation: Atomic(value: 0), makeRow: { entry, size in
+            guard case let .post(post, _, _, _) = entry.content else { return NewsRow(size, stableId: entry.stableId) }
+            let row = NewsTestPostRow(post, size: size, height: 200)
+            _ = rows.modify { $0 + [row] }
+            return row
+        }), rows)
+    }
+
+    private func prepare(_ preparer: NewsReaderPreparer, _ entries: [NewsEntry], band: NewsReaderBand = NewsReaderBand(), width: CGFloat = 500) throws -> NewsReaderPrepared {
+        try XCTUnwrap(preparer.prepare(entries, appearance: appearance, feed: 0, priority: NewsReaderPriority(), band: band, initialSize: CGSize(width: width, height: 0)))
+    }
+
+    private func built(_ prepared: NewsReaderPrepared) -> [String] {
+        prepared.update.updated.compactMap { $0.1 as? NewsTestPostRow }.filter(\.hasPayload).map(\.post.identity)
     }
 }

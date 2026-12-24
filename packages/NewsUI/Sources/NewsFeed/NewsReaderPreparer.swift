@@ -1,44 +1,56 @@
 import Foundation
 import NewsRules
 import SwiftSignalKit
-import TelegramTheme
 
-let newsReaderQueue = Queue(name: "NewsReaderPrepare", qos: .userInitiated)
+package let newsReaderQueue = Queue(name: "NewsReaderPrepare", qos: .userInitiated)
 
-struct NewsReaderPriority {
-    var identities = Set<String>()
-    var anchor: String?
-    var near: String?
-    var restoresAll = false
+package struct NewsReaderPriority {
+    package var identities = Set<String>()
+    package var anchor: String?
+    package var near: String?
+    package var restoresAll = false
+
+    package init(identities: Set<String> = [], anchor: String? = nil, near: String? = nil, restoresAll: Bool = false) {
+        self.identities = identities
+        self.anchor = anchor
+        self.near = near
+        self.restoresAll = restoresAll
+    }
 }
 
-struct NewsReaderPrepared {
-    let update: NewsFeedUpdate
-    let feed: Int
-    let pending: Int
-    let created: Int
-    let reused: Int
-    let windowed: Bool
-    let background: Set<AnyHashable>
-    let switchesMode: Bool
+package struct NewsReaderPrepared {
+    package let update: NewsFeedUpdate
+    package let feed: Int
+    package let pending: Int
+    package let created: Int
+    package let reused: Int
+    package let windowed: Bool
+    package let background: Set<AnyHashable>
+    package let switchesMode: Bool
 }
 
-struct NewsReaderBand {
-    var anchor: String?
-    var visible = Set<String>()
-    var screen: CGFloat = 0
+package struct NewsReaderBand {
+    package var anchor: String?
+    package var visible = Set<String>()
+    package var screen: CGFloat = 0
+
+    package init(anchor: String? = nil, visible: Set<String> = [], screen: CGFloat = 0) {
+        self.anchor = anchor
+        self.visible = visible
+        self.screen = screen
+    }
 }
 
-struct NewsReaderShadow {
-    let pending: Int
-    let measured: Int
-    let rows: Int
-    let payloads: Int
-    let ms: Double
+package struct NewsReaderShadow {
+    package let pending: Int
+    package let measured: Int
+    package let rows: Int
+    package let payloads: Int
+    package let ms: Double
 }
 
-final class NewsReaderPreparer {
-    typealias Wrapped = AppearanceWrapperEntry<NewsEntry>
+package final class NewsReaderPreparer {
+    private typealias Wrapped = NewsAppearanceEntry
 
     private struct Key: Hashable {
         let feed: Int
@@ -49,6 +61,7 @@ final class NewsReaderPreparer {
     private struct Cached {
         let entry: Wrapped
         let row: NewsRow
+        let post: (any NewsPostRow)?
         var stamp: Int
     }
 
@@ -81,7 +94,7 @@ final class NewsReaderPreparer {
     private static let shadowMinimum = 4
     private var stamp = 0
 
-    init(generation: Atomic<Int>, cacheLimit: Int = NewsReaderPreparer.defaultCacheLimit, makeRow: @escaping (NewsEntry, NSSize) -> NewsRow) {
+    package init(generation: Atomic<Int>, cacheLimit: Int = NewsReaderPreparer.defaultCacheLimit, makeRow: @escaping (NewsEntry, NSSize) -> NewsRow) {
         self.generation = generation
         self.cacheLimit = cacheLimit
         self.makeRow = makeRow
@@ -114,25 +127,25 @@ final class NewsReaderPreparer {
         return Wrapped(entry: NewsEntry(index: entry.entry.index, content: .post(post: shownPost, isActive: isActive, hidesSeparator: hidesSeparator, feedback: feedback)), appearance: entry.appearance)
     }
 
-    func dropCachedRows() {
+    package func dropCachedRows() {
         cache.removeAll()
     }
 
-    func noteMerged(_ mode: NewsDisplayMode) {
+    package func noteMerged(_ mode: NewsDisplayMode) {
         mergedMode = mode
     }
 
-    func releasePayloads(keeping kept: Set<AnyHashable>) -> Int {
+    package func releasePayloads(keeping kept: Set<AnyHashable>) -> Int {
         var released = 0
         for value in cache.values {
-            guard let post = value.row as? NewsPostRowItem, post.hasPayload, !kept.contains(post.stableId) else { continue }
+            guard let post = value.post, post.hasPayload, !kept.contains(post.stableId) else { continue }
             post.releasePayload()
             released += 1
         }
         return released
     }
 
-    func dropOtherMode() -> Int {
+    package func dropOtherMode() -> Int {
         guard let mode = shownMode else { return 0 }
         let before = cache.count
         cache = cache.filter { $0.key.mode == mode.rawValue }
@@ -140,25 +153,25 @@ final class NewsReaderPreparer {
         return before - cache.count
     }
 
-    func forgetShown() {
+    package func forgetShown() {
         shown = []
         shownFeed = nil
         shownMode = nil
         mergedMode = nil
     }
 
-    private func cached(_ entry: Wrapped, feed: Int) -> NewsRow? {
+    private func cached(_ entry: Wrapped, feed: Int) -> Cached? {
         let key = NewsReaderPreparer.key(entry, feed: feed)
-        guard var found = cache[key], found.entry.isValueEqual(to: entry) else { return nil }
+        guard var found = cache[key], found.entry == entry else { return nil }
         stamp += 1
         found.stamp = stamp
         cache[key] = found
-        return found.row
+        return found
     }
 
-    private func store(_ entry: Wrapped, row: NewsRow, feed: Int) {
+    private func store(_ entry: Wrapped, row: NewsRow, post: (any NewsPostRow)?, feed: Int) {
         stamp += 1
-        cache[NewsReaderPreparer.key(entry, feed: feed)] = Cached(entry: entry, row: row, stamp: stamp)
+        cache[NewsReaderPreparer.key(entry, feed: feed)] = Cached(entry: entry, row: row, post: post, stamp: stamp)
     }
 
     private func evict(keeping shown: [Wrapped], feed: Int) {
@@ -205,7 +218,7 @@ final class NewsReaderPreparer {
         return identities
     }
 
-    func prepare(_ entries: [NewsEntry], appearance: Appearance, feed: Int, priority: NewsReaderPriority, band request: NewsReaderBand, initialSize: NSSize) -> NewsReaderPrepared? {
+    package func prepare(_ entries: [NewsEntry], appearance: any NewsAppearance, feed: Int, priority: NewsReaderPriority, band request: NewsReaderBand, initialSize: NSSize) -> NewsReaderPrepared? {
         shadowAttempted.removeAll()
         let startedGeneration = generation.with { $0 }
         let feedChanged = shownFeed != feed
@@ -225,7 +238,7 @@ final class NewsReaderPreparer {
         var later: [Int] = []
         for (position, entry) in target.enumerated() {
             let old = shownById[entry.entry.stableId]
-            if old?.isValueEqual(to: entry) == true || cache[NewsReaderPreparer.key(entry, feed: feed)]?.entry.isValueEqual(to: entry) == true {
+            if old == entry || cache[NewsReaderPreparer.key(entry, feed: feed)]?.entry == entry {
                 plans.append(.ready)
                 continue
             }
@@ -295,32 +308,33 @@ final class NewsReaderPreparer {
         func row(_ entry: Wrapped) -> NewsRow? {
             if let found = cached(entry, feed: feed) {
                 reused += 1
-                if switching, let post = found as? NewsPostRowItem {
+                if switching, let post = found.post {
                     if post.width != width {
                         _ = post.makeSize(width)
                         if !inBand(entry) { post.releasePayload() }
                     } else if !post.hasPayload, inBand(entry) {
-                        post.attachPayload(post.makePayload(width: width))
+                        post.preparePayload(width: width)
                     }
                 }
-                return found
+                return found.row
             }
             if generation.with({ $0 }) != startedGeneration {
                 aborted = true
                 return nil
             }
             let made: NewsRow
-            if switching, let targetMode, let old = shownById[entry.entry.stableId], NewsReaderPreparer.displaying(old, targetMode)?.isValueEqual(to: entry) == true,
-               let shownRow = cache[NewsReaderPreparer.key(old, feed: feed)]?.row as? NewsPostRowItem {
+            if switching, let targetMode, let old = shownById[entry.entry.stableId], NewsReaderPreparer.displaying(old, targetMode) == entry,
+               let shownRow = cache[NewsReaderPreparer.key(old, feed: feed)]?.post {
                 made = shownRow.sibling(displaying: targetMode)
             } else {
                 made = makeRow(entry.entry, initialSize)
             }
             _ = made.makeSize(width)
-            if let post = made as? NewsPostRowItem, switching ? !inBand(entry) : released.contains(entry.entry.stableId) {
+            let post = made as? any NewsPostRow
+            if let post, switching ? !inBand(entry) : released.contains(entry.entry.stableId) {
                 post.releasePayload()
             }
-            store(entry, row: made, feed: feed)
+            store(entry, row: made, post: post, feed: feed)
             created += 1
             return made
         }
@@ -350,7 +364,7 @@ final class NewsReaderPreparer {
         return NewsReaderPrepared(update: NewsFeedUpdate(deleted: diff.deleted, inserted: inserted, updated: updated, scroll: scroll), feed: feed, pending: pending, created: created, reused: reused, windowed: windowed, background: background, switchesMode: switching)
     }
 
-    func prepareOtherMode(band request: NewsReaderBand, budget: TimeInterval, initialSize: NSSize) -> NewsReaderShadow {
+    package func prepareOtherMode(band request: NewsReaderBand, budget: TimeInterval, initialSize: NSSize) -> NewsReaderShadow {
         let started = ProcessInfo.processInfo.systemUptime
         guard let feed = shownFeed, let mode = shownMode, mergedMode == mode, !shown.isEmpty, initialSize.width > 0 else {
             return NewsReaderShadow(pending: 0, measured: 0, rows: 0, payloads: 0, ms: 0)
@@ -382,13 +396,13 @@ final class NewsReaderPreparer {
             let inBand = wanted.contains(identity)
             let key = NewsReaderPreparer.key(flipped, feed: feed)
             let overBudget = measured >= NewsReaderPreparer.shadowMinimum && ProcessInfo.processInfo.systemUptime - started >= budget
-            if let found = cache[key], found.entry.isValueEqual(to: flipped), let post = found.row as? NewsPostRowItem {
+            if let found = cache[key], found.entry == flipped, let post = found.post {
                 if post.width != width || (inBand && !post.hasPayload) {
                     guard claim(key, overBudget: overBudget) else { continue }
                     if post.width != width {
                         _ = post.makeSize(width)
                     } else {
-                        post.attachPayload(post.makePayload(width: width))
+                        post.preparePayload(width: width)
                     }
                     measured += 1
                 }
@@ -399,20 +413,21 @@ final class NewsReaderPreparer {
             }
             guard claim(key, overBudget: overBudget) else { continue }
             let made: NewsRow
-            if let shownRow = cache[NewsReaderPreparer.key(entry, feed: feed)]?.row as? NewsPostRowItem, shownRow.stableId == entry.entry.stableId {
+            if let shownRow = cache[NewsReaderPreparer.key(entry, feed: feed)]?.post, shownRow.stableId == entry.entry.stableId {
                 made = shownRow.sibling(displaying: other)
             } else {
                 made = makeRow(flipped.entry, initialSize)
             }
             _ = made.makeSize(width)
-            if !inBand, let post = made as? NewsPostRowItem {
+            let post = made as? any NewsPostRow
+            if !inBand, let post {
                 post.releasePayload()
             }
-            store(flipped, row: made, feed: feed)
+            store(flipped, row: made, post: post, feed: feed)
             measured += 1
         }
         let others = cache.lazy.filter { $0.key.feed == feed && $0.key.mode == other.rawValue }
-        let payloads = others.filter { ($0.value.row as? NewsPostRowItem)?.hasPayload == true }.count
+        let payloads = others.filter { $0.value.post?.hasPayload == true }.count
         return NewsReaderShadow(pending: pending, measured: measured, rows: others.count, payloads: payloads, ms: (ProcessInfo.processInfo.systemUptime - started) * 1000)
     }
 }

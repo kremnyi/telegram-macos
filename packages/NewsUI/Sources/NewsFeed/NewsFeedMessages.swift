@@ -2,10 +2,16 @@ import Postbox
 import SwiftSignalKit
 import TelegramCore
 
-struct NewsResolvedMessages {
-    let ids: [MessageId]
-    let messages: [MessageId: Message]
-    let peers: [PeerId: Peer]
+package struct NewsResolvedMessages {
+    package let ids: [MessageId]
+    package let messages: [MessageId: Message]
+    package let peers: [PeerId: Peer]
+
+    package init(ids: [MessageId], messages: [MessageId: Message], peers: [PeerId: Peer]) {
+        self.ids = ids
+        self.messages = messages
+        self.peers = peers
+    }
 }
 
 func newsFeedMessages(engine: TelegramEngine, ids: [MessageId]) -> Signal<NewsResolvedMessages, NoError> {

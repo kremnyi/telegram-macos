@@ -3,7 +3,43 @@ import Postbox
 import SwiftSignalKit
 import TelegramCore
 
-final class NewsReadTracking {
+package struct NewsAlbumReadGeometry {
+    package private(set) var fullHeight: CGFloat = 0
+    package private(set) var visibleRanges: [Range<CGFloat>] = []
+    package var unmeasuredVisible = false
+
+    package init(unmeasuredVisible: Bool = false) {
+        self.unmeasuredVisible = unmeasuredVisible
+    }
+
+    package var isVisible: Bool {
+        return unmeasuredVisible || !visibleRanges.isEmpty
+    }
+
+    package mutating func add(fullHeight: CGFloat, frame: CGRect?, viewport: CGRect) {
+        defer { self.fullHeight += fullHeight }
+        guard let frame else { return }
+        let visible = frame.intersection(viewport)
+        guard !visible.isEmpty, fullHeight > 0 else { return }
+        let start = visible.minY - frame.minY
+        let end = min(fullHeight, visible.maxY - frame.minY)
+        if start < end {
+            self.visibleRanges.append((self.fullHeight + start)..<(self.fullHeight + end))
+        }
+    }
+}
+
+package struct NewsVisiblePosts {
+    package let viewport: CGRect
+    package let posts: [(row: any NewsPostRow, frame: CGRect)]
+
+    package init(viewport: CGRect, posts: [(row: any NewsPostRow, frame: CGRect)]) {
+        self.viewport = viewport
+        self.posts = posts
+    }
+}
+
+package final class NewsReadTracking {
     private let window: NewsWindowActivity
     private let service: any NewsFeedService
     private let tracker: MessageReadMetricsTracker
@@ -11,7 +47,7 @@ final class NewsReadTracking {
     private var pending: [TelegramMessageReadMetric] = []
     private var timer: SwiftSignalKit.Timer?
 
-    init(window: NewsWindowActivity, service: any NewsFeedService, surface: EngineFeedSurface) {
+    package init(window: NewsWindowActivity, service: any NewsFeedService, surface: EngineFeedSurface) {
         self.window = window
         self.service = service
         self.tracker = MessageReadMetricsTracker(surface: surface)
@@ -33,7 +69,7 @@ final class NewsReadTracking {
         self.timer?.invalidate()
     }
 
-    func finish() {
+    package func finish() {
         self.tracker.finalizeAll()
         self.flush()
     }
@@ -48,7 +84,7 @@ final class NewsReadTracking {
         }
     }
 
-    func update(visible: (() -> NewsFeedRows.Visible?)?, activity: Bool = false) {
+    package func update(visible: (() -> NewsVisiblePosts?)?, activity: Bool = false) {
         let active = visible != nil && self.window.isReading
         self.tracker.setIsActive(active)
         guard active, let current = visible?() else { return }
@@ -57,7 +93,7 @@ final class NewsReadTracking {
         }
         let viewport = current.viewport
         var entries: [MessageReadMetricsTracker.VisibleMessageEntry] = []
-        func add(_ id: MessageId, of row: NewsPostRowItem, top: CGFloat, bottom: CGFloat, height: CGFloat, ranges: [Range<CGFloat>]) {
+        func add(_ id: MessageId, of row: any NewsPostRow, top: CGFloat, bottom: CGFloat, height: CGFloat, ranges: [Range<CGFloat>]) {
             entries.append(.init(
                 messageId: id,
                 visibleTopPx: top,
@@ -68,8 +104,8 @@ final class NewsReadTracking {
                 visibleRanges: ranges
             ))
         }
-        for (item, frame) in current.rows {
-            guard let row = item as? NewsPostRowItem, !row.isLeaving else { continue }
+        for (row, frame) in current.posts {
+            guard !row.isLeaving else { continue }
             let visible = frame.intersection(viewport)
             guard !visible.isNull, visible.height > 0 else { continue }
             let top = max(0, visible.minY - frame.minY)
