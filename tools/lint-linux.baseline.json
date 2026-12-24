@@ -1,5 +1,5 @@
 {
-  "total": 312,
+  "total": 313,
   "packages": [
     "ApiCredentials",
     "AppAnalytics",
@@ -29,6 +29,7 @@
     "InputDataUI",
     "InputView",
     "InstantPageRendering",
+    "InstantPageUI",
     "InviteLinksUI",
     "LiveCaptions",
     "LocalAnimations",
@@ -125,7 +126,7 @@
     "InputTextView": ["CaptionText", "MessageSelection", "RichTextPasteCore"],
     "InputView": ["ChatInputText", "InputView"],
     "InstantPageRendering": ["InstantPageCore", "InstantPageRendering"],
-    "InstantPageUI": ["InstantPageDocument", "InstantPageState"],
+    "InstantPageUI": ["InstantPageDocument", "InstantPageState", "InstantPageUI"],
     "InviteLinksUI": ["InviteLinksUI"],
     "LiveCaptions": ["LiveCaptions", "LiveCaptionsContract", "LiveCaptionsCore", "LiveCaptionsServer", "LiveCaptionsServiceRunner", "LiveCaptionsStreams", "TinyASR"],
     "LocalAnimations": ["LocalAnimations", "LocalAnimationsCore"],
