@@ -4,7 +4,7 @@ import PackageDescription
 
 let hostLibrary = Context.environment["LOOM_HOST_LIBRARY"] ?? Context.packageDirectory + "/../Loom/Devkit/gpui/target/release"
 let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
-let packages = ["ApiCredentials", "AppWiring", "AuthUI", "CallsUI", "FeatureNavigation", "InputDataUI", "LocalAnimations", "LockdownMode", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "MediaDecodeXPC", "PeerInfoUI", "SettingsUI", "SharedCore", "TelegramCallsCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
+let packages = ["ApiCredentials", "AppWiring", "AuthUI", "CallsUI", "FeatureNavigation", "InputDataUI", "InputTextView", "LocalAnimations", "LockdownMode", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "MediaDecodeXPC", "PeerInfoUI", "SettingsUI", "SharedCore", "TelegramCallsCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
 
 let shared = ["AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatInputPanel", "ChatListUI", "ChatModeTypes", "ChatUI", "EntertainmentUI", "FeatureScreensUI", "MediaRecorder", "ModelPreviewUI"]
 
@@ -99,6 +99,7 @@ let package = Package(
             .product(name: "EncryptionProvider", package: "TelegramEngine"),
             .product(name: "FeatureNavigation", package: "FeatureNavigation"),
             .product(name: "InputDataUI", package: "InputDataUI"),
+            .product(name: "InputTextView", package: "InputTextView"),
             .product(name: "LockdownDialogs", package: "LockdownMode"),
             .product(name: "LoomCore", package: "Loom"),
             .product(name: "LoomNavigation", package: "Loom"),
@@ -140,6 +141,7 @@ let package = Package(
             .product(name: "FeatureNavigation", package: "FeatureNavigation"),
             .product(name: "FeatureScreensUI", package: "FeatureScreensUI"),
             .product(name: "InputDataUI", package: "InputDataUI"),
+            .product(name: "InputTextView", package: "InputTextView"),
             .product(name: "LocalAnimations", package: "LocalAnimations"),
             .product(name: "LoomCompiler", package: "Loom"),
             .product(name: "LoomCore", package: "Loom"),

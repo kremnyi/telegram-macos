@@ -242,7 +242,7 @@ func telegramLoomContext(_ selected: TelegramPresentationTheme, tracksTheme: Boo
         let (copy, rtf) = ChatAttributedTextValue.legacy(text) { LinkHooks.shared.copiedLinkURL(loomNativeLink($0)) }
         return copyToClipboard(copy.state, rtf: rtf)
     }
-    context.nativeControls = [.textField]
+    context.hostTextFields()
     context.makeGlass = { Platform.current.glass.loomSurface($0, palette: tracksTheme ? { presentation.colors } : { selected.colors }) }
     context.makeGlassGroup = { Platform.current.glass.loomGroup(spacing: $0) }
     LoomSegmentsLens.enabled = { System.liquidGlass && !Platform.current.accessibility.reduceTransparency }
@@ -254,15 +254,6 @@ func telegramLoomContext(_ selected: TelegramPresentationTheme, tracksTheme: Boo
         #endif
         if loomDownloadedString(key) != nil { return nil }
         return Value.localized(key, args)
-    }
-    context.makeNativeControl = { element, changed in
-        switch element.kind {
-        case .textField: return LoomRichInputControl.isRich(element) ? LoomRichInputControl(element, changed: changed) : LoomInputControl(element, changed: changed)
-        default: return nil
-        }
-    }
-    context.measureNativeControl = { element, width in
-        element.kind == .textField ? (LoomRichInputControl.isRich(element) ? LoomRichInputControl.measure(element, maxWidth: width) : LoomInputControl.measure(element, maxWidth: width)) : nil
     }
     telegramLoomRetheme(&context, selected)
     return context

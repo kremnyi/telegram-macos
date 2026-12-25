@@ -3,6 +3,7 @@ import AuthUI
 import FeatureScreensUI
 import Foundation
 import InputDataUI
+import InputTextView
 import Localization
 import LockdownDialogs
 import LoomCore
@@ -82,7 +83,7 @@ final class StartLibraries {
         var context = LoomUIContext(theme: AppTheme.loomTheme(theme), localize: _NSLocalizedString)
         context.libraries = libraries
         context.locale = SystemLanguage.formats
-        context.nativeControls = [.textField]
+        context.hostTextFields()
         context.copyText = { Platform.current.pasteboard.copy($0) }
         context.format = { Value.localized($0, $1) }
         return context

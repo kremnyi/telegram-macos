@@ -1,6 +1,7 @@
 import AppWiring
 import FoundationUtils
 import InputDataUI
+import InputTextView
 import LoomCompiler
 import LoomCore
 import LoomUI
@@ -44,6 +45,16 @@ final class StartLibrariesTests: XCTestCase {
         let runtime = LoomRuntime(document: document, environment: StartLibraries.context(libraries).makeEnvironment(), trust: .app), time = 1_766_574_000
         XCTAssertTrue(runtime.handle("written", [.int(time)]))
         XCTAssertEqual(runtime.value(of: "date")?.asString, DateSelectorUtil.chatFullDateFormatter.string(from: Date(timeIntervalSince1970: TimeInterval(time))))
+    }
+
+    func testAnEmojiReachesTheFieldNextToItsSmiley() throws {
+        StartTheme.install { .standart }
+        let document = try LoomCompiler.compile("state title = \"ab\"\nTextField(\"Name\", text: $title).rich([\"transforms\": false]).id(\"title\")", trust: .app)
+        let view = LoomView(document: document, context: StartLibraries.context(libraries), frame: CGRect(x: 0, y: 0, width: 300, height: 40), trust: .app)
+        view.updateNow()
+        let input = try XCTUnwrap(LoomRichInputControl.find(in: view, id: "title"))
+        input.insert(.init(string: "🙂"), at: 1)
+        XCTAssertEqual(view.runtime.value(of: "title"), .string("a🙂b"))
     }
 
     func testADateMomentHasATitleAndATime() {
