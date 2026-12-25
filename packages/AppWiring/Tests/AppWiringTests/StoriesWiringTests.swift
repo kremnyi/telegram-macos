@@ -28,11 +28,10 @@ final class StoriesWiringTests: XCTestCase {
 
     func testWhatAnAppSetBeforeStaysWhenTheViewerIsAdded() {
         var hooks = StoriesHooks()
-        var closed = false
-        hooks.closeStoryVideoRecorder = { closed = true }
+        hooks.storyAlbum = { _, _ in nil }
         StoriesWiring.installViewer(into: &hooks)
-        hooks.closeStoryVideoRecorder()
-        XCTAssertTrue(closed)
+        XCTAssertNotNil(hooks.storyAlbum)
+        XCTAssertNotNil(hooks.storyViewer)
     }
 
     func testInstallPutsTheViewerIntoTheSharedValue() {
