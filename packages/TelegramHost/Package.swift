@@ -71,6 +71,7 @@ let helperTests: [Target.Dependency] = [
     .product(name: "InputTextView", package: "InputTextView"),
     .product(name: "IsolatedProcess", package: "PlatformIsolation"),
     .product(name: "LoomDesktopHost", package: "LoomDesktop"),
+    .product(name: "LoomTelegramAPI", package: "LoomTelegramAPI"),
     .product(name: "MediaRecorder", package: "MediaRecorder"),
     .product(name: "ModelPreviewGLTF", package: "ModelPreviewUI"),
     .product(name: "OnDeviceSpeech", package: "OnDeviceSpeech"),

@@ -28,6 +28,7 @@ let package = Package(
         .library(name: "TelegramWalletBackend", targets: ["TelegramWalletBackend"]),
     ],
     dependencies: [
+        .package(name: "ChatModeTypes", path: "../ChatModeTypes"),
         .package(name: "DocumentXPC", path: "../DocumentXPC"),
         .package(name: "EmojiCatalog", path: "../EmojiCatalog"),
         .package(name: "InputDataUI", path: "../InputDataUI"),
@@ -35,6 +36,7 @@ let package = Package(
         .package(name: "Loom", path: "../Loom"),
         .package(name: "LoomTelegram", path: "../LoomTelegram"),
         .package(name: "LoomTelegramAPI", path: "../LoomTelegramAPI"),
+        .package(name: "OnDeviceSpeech", path: "../OnDeviceSpeech"),
         .package(name: "PlatformServices", path: "../PlatformServices"),
         .package(name: "SharedCore", path: "../SharedCore"),
         .package(name: "TelegramCallsCore", path: "../TelegramCallsCore"),
@@ -51,10 +53,12 @@ let package = Package(
                 .product(name: "LoomTelegramAPI", package: "LoomTelegramAPI"),
                 .product(name: "TextDetection", package: "LoomTelegramAPI"),
                 .product(name: "CallDeviceRouting", package: "TelegramCallsCore"),
+                .product(name: "ChatPermissions", package: "ChatModeTypes"),
                 .product(name: "EmojiCatalog", package: "EmojiCatalog"),
                 .product(name: "PeerDisplayName", package: "TelegramUtils"),
                 .product(name: "PlatformServices", package: "PlatformServices"),
                 .product(name: "SharedCore", package: "SharedCore"),
+                .product(name: "TranslationLanguages", package: "OnDeviceSpeech"),
             ]
         ),
         .target(name: "TelegramScreenBackend", dependencies: ["TelegramEngineBackend"] + screenDependencies),
@@ -102,17 +106,19 @@ let package = Package(
 )
 
 let engineModules = ["NetworkPrimitives", "Postbox", "SwiftSignalKit", "TelegramCore"]
-let portableModules = ["FoundationUtils", "InAppSettings", "PlatformServices", "Strings", "TelegramMediaResources", "ThemeSettings"]
+let portableModules = ["FoundationUtils", "InAppSettings", "Localization", "PlatformServices", "Strings", "TelegramMediaResources", "ThemeSettings"]
 let portableDependencies: [Target.Dependency] = engineModules.map { .product(name: $0, package: "TelegramEngine") }
     + portableModules.map { .product(name: $0, package: $0) }
     + [
         .product(name: "CallDeviceRouting", package: "TelegramCallsCore"),
+        .product(name: "ChatPermissions", package: "ChatModeTypes"),
         .product(name: "Colors", package: "Strings"),
         .product(name: "EmojiCatalog", package: "EmojiCatalog"),
         .product(name: "LoomCore", package: "Loom"),
         .product(name: "LoomTelegramAPI", package: "LoomTelegramAPI"),
         .product(name: "PeerDisplayName", package: "TelegramUtils"),
         .product(name: "TextDetection", package: "LoomTelegramAPI"),
+        .product(name: "TranslationLanguages", package: "OnDeviceSpeech"),
     ]
 #if os(Linux)
 let securityKeys: [Target.Dependency] = ["PlatformLinux", "SecurityKeyFixtures"].map { .product(name: $0, package: "PlatformServices") }
@@ -123,7 +129,7 @@ let securityKeys: [Target.Dependency] = []
 #endif
 let screenPackages = screenModules.filter { !portableModules.contains($0) && $0 != "LoomTelegramAPI" }
 let linuxPackages: [Package.Dependency] = [.package(name: "TelegramEngine", path: engine)]
-    + (portableModules + screenPackages + ["EmojiCatalog", "Loom", "LoomTelegramAPI", "TelegramCallsCore"]).map { .package(name: $0, path: "../" + $0) }
+    + (portableModules + screenPackages + ["ChatModeTypes", "EmojiCatalog", "Loom", "LoomTelegramAPI", "OnDeviceSpeech", "TelegramCallsCore"]).map { .package(name: $0, path: "../" + $0) }
 if portableOnly {
     package.products = ["TelegramEngineBackend", "TelegramScreenBackend"].map { .library(name: $0, targets: [$0]) }
     package.dependencies = linuxPackages
@@ -135,7 +141,7 @@ if portableOnly {
             .product(name: "EncryptionProvider", package: "TelegramEngine"),
             .product(name: "LoomUI", package: "Loom"),
         ] + securityKeys + portableDependencies),
-        .testTarget(name: "TelegramScreenBackendTests", dependencies: ["TelegramScreenBackend"] + screenDependencies
+        .testTarget(name: "TelegramScreenBackendTests", dependencies: ["TelegramEngineBackend", "TelegramScreenBackend"] + screenDependencies
             + ["Postbox", "TelegramCore"].map { .product(name: $0, package: "TelegramEngine") }
             + ["InAppSettings", "Strings", "ThemeSettings"].map { .product(name: $0, package: $0) }),
     ]
