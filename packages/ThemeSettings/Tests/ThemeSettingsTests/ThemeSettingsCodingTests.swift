@@ -1,4 +1,5 @@
 import XCTest
+import InAppSettings
 import Postbox
 import ColorPalette
 import PlatformServices
@@ -132,5 +133,26 @@ final class ThemeSettingsCodingTests: XCTestCase {
         XCTAssertEqual(try legacy(true).contentFilter, .monochrome)
         XCTAssertEqual(try legacy(false).contentFilter, ContentFilter.none)
         XCTAssertEqual(try legacy(true).fontFamily, .system)
+    }
+
+    func testANightModeUpdateStartsWithTheDefaultAndKeepsTheOtherParts() {
+        initializeAccountManagement()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { Postbox.sharedQueue.sync { try? FileManager.default.removeItem(at: folder) } }
+        let accounts = AccountManager<TelegramAccountManagerTypes>(basePath: folder.path, isTemporary: true, isReadOnly: false, useCaches: true, removeDatabaseOnError: true, accessChallenge: AccountManagerAccessChallenge(prepare: { _ in }, resolve: { value, _ in value }, finishInitialization: {}))
+        let initial = AutoNightThemePreferences.defaultSettings
+        let night = initial.withUpdatedSchedule(.timeSensitive(from: 21, to: 8))
+        let steps: [((AutoNightThemePreferences) -> AutoNightThemePreferences, AutoNightThemePreferences)] = [
+            ({ $0 }, initial), ({ $0.withUpdatedSchedule(night.schedule) }, night), ({ $0.withUpdatedSystemBased(false) }, night.withUpdatedSystemBased(false)),
+        ]
+        for (change, expected) in steps {
+            _ = updateAutoNightSettingsInteractively(accountManager: accounts, change).start()
+            let read = expectation(description: "read")
+            var stored: PreferencesEntry?
+            let request = accounts.transaction { $0.getSharedData(ApplicationSharedPreferencesKeys.autoNight) }.start(next: { stored = $0 }, completed: { read.fulfill() })
+            wait(for: [read], timeout: 10)
+            request.dispose()
+            XCTAssertEqual(stored, PreferencesEntry(expected))
+        }
     }
 }
