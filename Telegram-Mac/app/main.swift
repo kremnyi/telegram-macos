@@ -106,7 +106,6 @@ let hookInstallers: [() -> Void] = [
             ImageDecodeClient.shared.prewarm()
         }
     },
-    installLockdownChatNavigation,
     installMessageTextUtilsHooks,
     installCallUIHooks,
     installStarsUIHooks,

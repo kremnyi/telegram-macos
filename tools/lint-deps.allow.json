@@ -84,6 +84,7 @@
   "GroupCallScreenUI -> ChatModeTypes": "Read available reactions from the shared account provider in the group call session",
   "TelegramCoreBackend -> LocalAgent": "Serve local AI assistant access, pairing, agents, routines, shortcuts, tasks, settings and Dictator status through the shared app-data backend",
   "PlatformLoom -> LoomGlassHosting": "Owner 2026-12-20: the Loom glass bridge moves into PlatformLoom with liquid glass and hosts glass through Loom's glass hosting interfaces",
+  "LockdownDialogs -> ChatModeTypes": "Finds an open chat among the pages through ChatPane, so that Lockdown Mode asks only for a chat that is not open",
   "LockdownMode -> PlatformServices": "Apply the image allowlist and web policy without importing ImageIO or WebKit in LockdownMode",
   "ImageDecodeXPC -> Colors": "Linux and Windows turn decoded rasters into LoomPixelImage; the Mac build does not link it",
   "ImageDecodeXPC -> LoomCore": "Linux and Windows return decoded images as LoomPixelImage; the Mac build does not link it",

@@ -1,3 +1,4 @@
+import AppAnalytics
 import AppWiring
 import ChatModeTypes
 import FeatureNavigation
@@ -12,6 +13,16 @@ import Postbox
 import TelegramContext
 import TelegramCore
 import XCTest
+
+private final class OpenChatPage: LoomPageContent, ChatPane {
+    let chatLocation: ChatLocation, mode = ChatMode.history
+    var openChat: any ChatInteractionProtocol { fatalError() }
+
+    init(_ id: PeerId) { chatLocation = .peer(id) }
+
+    func inheritAnalyticsContext(_ context: AnalyticsContext) {}
+    func pageLoaded() {}
+}
 
 final class LibraryWiringTests: WiringTestCase {
     private func act(_ name: String, _ args: [Value] = [], from context: WiredAccount?) throws { libraries.callAction(name, args, try call(from: context)) }
@@ -129,6 +140,42 @@ final class LibraryWiringTests: WiringTestCase {
         LockdownMode.isEnabled = false
         confirm { LoomCall(trust: .app, token: $0) { _, _ in } }
         waitUntil("An action without a window is refused") { answers == [.bool(true), .bool(false), .bool(false)] }
+    }
+
+    func testTheLockdownLetsAPersonBackToAnOpenChatOnly() throws {
+        let enabled = LockdownMode.isEnabled, rule = LockdownMode.rule(for: .nonContactChats)
+        var chats: [PeerId] = []
+        AppActions.register(.chatOpen) { chats.append($1.location.peerId) }
+        defer {
+            AppActions.unregister(.chatOpen)
+            LockdownMode.setRule(rule, for: .nonContactChats)
+            LockdownMode.isEnabled = enabled
+        }
+        LockdownMode.isEnabled = true
+        LockdownMode.setRule(.never, for: .nonContactChats)
+        let context = try account(), open = PeerId(42), other = PeerId(43)
+        func page(_ session: LoomPageContent?) throws -> LoomScreenController {
+            let page = try LoomScreenController(.source("Rect()"), environment: environment)
+            page.account = context
+            page.pageSession = session
+            return page
+        }
+        func go(to id: PeerId) throws { try act("navigate.chat", [.string(String(id.toInt64()))], from: context) }
+        let second = WiredAccount(try OfflineAccount.open(at: folder().path, in: self), window: window, environment: environment, navigation: navigation)
+        let foreign = try page(OpenChatPage(other))
+        foreign.account = second
+        navigation.push(foreign, false)
+        navigation.push(try page(OpenChatPage(open)), false)
+        navigation.push(try page(nil), false)
+        try go(to: other)
+        waitUntil("A page from another account does not count") { notices == 1 }
+        XCTAssertEqual(chats, [])
+        try go(to: open)
+        XCTAssertEqual(chats, [open])
+        withExtendedLifetime(second) { navigation.to(index: 0) }
+        try go(to: open)
+        waitUntil("A chat that was closed is refused again") { notices == 2 }
+        XCTAssertEqual(chats, [open])
     }
 
     func testTheDatePickerStartsAtTheGivenDateAndSendsWhatIsPicked() throws {
