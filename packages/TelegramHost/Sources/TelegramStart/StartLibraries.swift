@@ -58,10 +58,12 @@ final class StartLibraries {
 
     init(_ accounts: AccountManager<TelegramAccountManagerTypes>, window: PortableWindow) {
         self.window = window
+        let channel = "portable"
         AppHooks.install()
+        AppHooks.installCrashReportCard(channel: channel)
         data = LoomAppDataAppBackend(accountManager: accounts, hooks: LoomAppDataAppHooks(
             theme: AppData.theme, locale: AppData.locale,
-            info: { LoomAppInfo(name: "Telegram", channel: "portable", liquidGlass: false) },
+            info: { LoomAppInfo(name: "Telegram", channel: channel, liquidGlass: false) },
             copy: { AppData.copy($0, toast: $1, call: $2) }, liteModeChanged: AppData.liteModeChanged, features: .single(["assistantTab": false, "plugins": false, "loomDeveloper": false]), speech: AppData.speech, speechCommand: AppData.speechCommand), hostObject: { _, _ in nil })
     }
 
