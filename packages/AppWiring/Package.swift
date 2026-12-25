@@ -24,7 +24,7 @@ let deps: [(String, String)] = [
     ("TelegramTheme", "../TelegramTheme"), ("TelegramUtils", "../TelegramUtils"), ("UniqueGiftBackground", "../UniqueGiftBackground"),
 ]
 
-let testDependencies: [Target.Dependency] = ["ChatCore", "ChatHistoryModel", "ChatModeTypes", "EntertainmentUI", "FeatureNavigation", "FeatureScreensUI", "GroupCallScreenUI", "HiddenChats", "ImageCanvasUI", "InlineStickerLayer", "InputDataUI", "InstantPageRendering", "LocalAnimations", "LoomTelegram", "LottiePlayer", "PeerInfoUI", "PeerMediaUI", "PlatformServices", "PreviewSenderUI", "QrStudioUI", "SceneEffects", "SettingsUI", "SharedCore", "StarsUI", "StoriesUI", "TelegramContext", "TelegramHelpers", "TelegramTheme", "TelegramUtils"].map { .product(name: $0, package: $0) }
+let testDependencies: [Target.Dependency] = ["AppAnalytics", "ChatCore", "ChatHistoryModel", "ChatModeTypes", "ChatUI", "EntertainmentUI", "FeatureNavigation", "FeatureScreensUI", "GroupCallScreenUI", "HiddenChats", "ImageCanvasUI", "InlineStickerLayer", "InputDataUI", "InstantPageRendering", "LocalAnimations", "LoomTelegram", "LottiePlayer", "PeerInfoUI", "PeerMediaUI", "PlatformServices", "PreviewSenderUI", "QrStudioUI", "SceneEffects", "SettingsUI", "SharedCore", "StarsUI", "StoriesUI", "TelegramContext", "TelegramHelpers", "TelegramTheme", "TelegramUtils"].map { .product(name: $0, package: $0) }
 
 let package = Package(
     name: "AppWiring",
@@ -42,7 +42,7 @@ let package = Package(
     ] + (portableOnly ? [
         .testTarget(name: "AppWiringTests", dependencies: [
             "AppWiring",
-            .product(name: "InlineStickers", package: "InlineStickerLayer"), .product(name: "LockdownDialogs", package: "LockdownMode"), .product(name: "LockdownMode", package: "LockdownMode"), .product(name: "LoomCompiler", package: "Loom"), .product(name: "LoomCore", package: "Loom"), .product(name: "LoomNavigation", package: "Loom"),
+            .product(name: "ChatInputText", package: "InputView"), .product(name: "InlineStickers", package: "InlineStickerLayer"), .product(name: "LockdownDialogs", package: "LockdownMode"), .product(name: "LockdownMode", package: "LockdownMode"), .product(name: "LoomCompiler", package: "Loom"), .product(name: "LoomCore", package: "Loom"), .product(name: "LoomNavigation", package: "Loom"),
             .product(name: "LoomUI", package: "Loom"), .product(name: "TelegramEngineBackend", package: "TelegramCoreBackend"),
         ] + testDependencies),
     ] : [])

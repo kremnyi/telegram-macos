@@ -11,27 +11,22 @@ final class StartStoriesTests: XCTestCase {
     override func tearDown() {
         AppActions.unregister(.featureShowStories)
         AppActions.unregister(.featurePreloadStoryMedia)
+        AppActions.unregister(.featureShowStoryCreator)
+        AppActions.unregister(.featurePushArchivedStories)
         super.tearDown()
     }
 
-    func testTheRingOfAStoryIsAnsweredAndThePostingActionsAreNot() {
+    func testTheRingTheComposeMenuAndTheArchiveOfStoriesAreAnswered() {
         AppActions.unregister(.featureShowStories)
         XCTAssertFalse(AppActions.isRegistered(.featureShowStories))
         StartStories.install()
         XCTAssertTrue(AppActions.isRegistered(.featureShowStories))
         XCTAssertTrue(AppActions.isRegistered(.featurePreloadStoryMedia))
-        XCTAssertFalse(AppActions.isRegistered(.featureShowStoryCreator), "posting comes after the viewer")
-        XCTAssertFalse(AppActions.isRegistered(.featurePushArchivedStories))
-    }
-
-    func testTheViewerHooksAreInstalledAndTheMacOnlyOnesAnswerNothing() {
-        StartStories.install()
-        let hooks = StoriesHooks.shared
-        XCTAssertNotNil(hooks.storyViewer)
-        XCTAssertNotNil(hooks.resolveStory)
-        XCTAssertNotNil(hooks.storyViewers)
-        XCTAssertNil(hooks.storyPost)
-        XCTAssertNil(hooks.storyEditor, "posting stays with the Mac until the viewer is through")
+        XCTAssertTrue(AppActions.isRegistered(.featureShowStoryCreator))
+        XCTAssertTrue(AppActions.isRegistered(.featurePushArchivedStories))
+        XCTAssertNotNil(StoriesHooks.shared.storyViewer)
+        XCTAssertNotNil(StoriesHooks.shared.storyPost)
+        XCTAssertNotNil(StoriesHooks.shared.storyEditor)
     }
 }
 
@@ -103,5 +98,11 @@ final class StoriesInTheProgramTests: XCTestCase {
     func testAFilmStoryOpensWithItsCaption() throws {
         let page = try texts(["--story", "7770101", "--wait", "6"])
         XCTAssertTrue(page.contains("A film from the lab"), "\(page)")
+    }
+
+    func testMyStoriesShowTheirTilesAndATileOpensItsStory() throws {
+        let grid = try run(["tg://settings/my-stories"])
+        XCTAssertEqual(grid.status, 0, grid.log)
+        XCTAssertTrue(grid.texts.contains("3 stories") && grid.texts.contains("00:03"), "\(grid.texts)")
     }
 }

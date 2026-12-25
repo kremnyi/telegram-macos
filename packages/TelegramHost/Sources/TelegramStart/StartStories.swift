@@ -6,7 +6,6 @@ import TelegramContext
 enum StartStories {
     static func install() {
         StoriesWiring.install()
-        StoriesLoomScreens.registerViewer()
     }
 
     static func open(_ peerId: PeerId, context: any AccountContextProtocol) {

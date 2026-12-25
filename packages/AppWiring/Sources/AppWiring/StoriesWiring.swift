@@ -1,12 +1,17 @@
+import ChatHistoryModel
 import ChatMessageContent
 import Foundation
+import InputDataUI
+import LoomCore
 import Postbox
 import StoriesUI
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
 import TelegramHelpers
+import TelegramTheme
 import TelegramUtils
+import WebAppUI
 
 public enum StoriesWiring {
     public static func installViewer(into hooks: inout StoriesHooks) {
@@ -23,6 +28,14 @@ public enum StoriesWiring {
     public static func install() {
         var hooks = StoriesHooks()
         installViewer(into: &hooks)
+        installScreens(into: &hooks)
         StoriesHooks.install(hooks)
+        StoriesLoomScreens.register()
+        AppActions.register(.browserUploadStory) { context, input in
+            let (source, botPeer, text, window) = input
+            _ = (Sender.generateMedia(for: .init(path: source), account: context.account, isSecretRelated: false, isUniquelyReferencedTemporaryFile: false) |> deliverOnMainQueue).startStandalone(next: { media, _ in
+                LoomScreens.present("stories.privacy", context: context, state: ["caption": .string(text ?? "")], native: ["post": StoryPostMedia(context: context, presentation: theme, reason: .upload(media, .init(botPeer)))], window: window)
+            })
+        }
     }
 }
