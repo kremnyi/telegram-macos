@@ -1,0 +1,289 @@
+name: try
+run-name: ${{ fromJSON(github.event.head_commit.message).tag }}
+on: { push: { branches: ['job/**'] } }
+permissions: { contents: read }
+env:
+  IMAGE: swift:6.4.4-noble@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64
+jobs:
+  engine: # the staged engine and its native library, kept for the next runs
+    if: fromJSON(github.event.head_commit.message).engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs: { key: '${{ steps.key.outputs.key }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ fromJSON(github.event.head_commit.message).sha }}', persist-credentials: false }
+      - id: key
+        run: |
+          pin=$(git ls-remote https://github.com/TelegramMessenger/Telegram-iOS.git refs/heads/loom-macos-pin | cut -c1-12)
+          find packages -type l -print0 | xargs -0 -n1 readlink | sed -n 's#^\(\.\./\)*submodules/telegram-ios/##p' | sort -u > "$RUNNER_TEMP/links"
+          echo "key=engine1-$pin-$(git rev-parse HEAD:tools/engine | cut -c1-12)-$(sha256sum < "$RUNNER_TEMP/links" | cut -c1-12)" | tee -a "$GITHUB_OUTPUT"
+          echo "made=made1-$pin-$(git rev-parse HEAD:tools/engine/generated.py | cut -c1-12)" | tee -a "$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/engine.tgz', key: '${{ steps.key.outputs.key }}' }
+      - if: steps.kept.outputs.cache-hit != 'true' # the sources that Lean generates in eight minutes
+        uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/made', key: '${{ steps.key.outputs.made }}' }
+      - name: stage
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          sudo apt-get update -qq; sudo apt-get install -yqq libasound2-dev > /dev/null
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          rm -rf submodules/telegram-ios
+          git clone -q --filter=blob:none --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+          git -C submodules/telegram-ios submodule update -q --init --depth 1 -- third-party/mtproto-engine
+          [ ! -d "$RUNNER_TEMP/made" ] || { mkdir -p "$RUNNER_TEMP/engine"; cp -a "$RUNNER_TEMP/made" "$RUNNER_TEMP/engine/cache"; }
+          python3 -B tools/engine/stage.py "$RUNNER_TEMP/engine"
+          rm -rf "$RUNNER_TEMP/made"; mkdir "$RUNNER_TEMP/made"; mv "$RUNNER_TEMP"/engine/cache/generated{,.stamp} "$RUNNER_TEMP/made/"; rm -rf "$RUNNER_TEMP/engine/cache"
+          cd "$RUNNER_TEMP/engine"; cargo build -q --release --manifest-path native/Cargo.toml; rm -rf native/target/release/{deps,build,incremental,.fingerprint}
+          mkdir -p "$RUNNER_TEMP/ios"; cd "$GITHUB_WORKSPACE/submodules/telegram-ios"
+          [ ! -s "$RUNNER_TEMP/links" ] || tar -c -T "$RUNNER_TEMP/links" | tar -x -C "$RUNNER_TEMP/ios"
+          tar -czf "$RUNNER_TEMP/engine.tgz" -C "$RUNNER_TEMP" engine ios; ls -la "$RUNNER_TEMP/engine.tgz"
+  hostlib: # the drawing library of LoomDesktop, for packages that link the app
+    if: fromJSON(github.event.head_commit.message).host
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs: { key: '${{ steps.key.outputs.key }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ fromJSON(github.event.head_commit.message).sha }}', persist-credentials: false }
+      - id: key
+        run: echo "key=hostlib1-$(git rev-parse HEAD:packages/Loom)" | tee -a "$GITHUB_OUTPUT"
+      - id: kept
+        uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/hostlib', key: '${{ steps.key.outputs.key }}' }
+      - name: build
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          set -e
+          sudo apt-get update -qq; sudo apt-get install -yqq libasound2-dev libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb-randr0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev pkg-config cmake > /dev/null
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update -q --init --depth 1 -- packages/Loom
+          cd packages/Loom/Devkit/gpui
+          cargo rustc -q --locked --release --lib --crate-type cdylib --features capture -- -C link-arg=-Wl,-soname,libloom_gpui.so
+          mkdir -p "$RUNNER_TEMP/hostlib"; cp target/release/libloom_gpui.so "$RUNNER_TEMP/hostlib/"
+  helpers: # the locked-down programs that decode pictures, animations and documents, for the program itself and its pictures
+    if: fromJSON(github.event.head_commit.message).shots == true || fromJSON(github.event.head_commit.message).host == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(github.event.head_commit.message).app == true && 120 || 60 }}
+    outputs: { pictures: '${{ steps.key.outputs.pictures }}', lottie: '${{ steps.key.outputs.lottie }}', documents: '${{ steps.key.outputs.documents }}', loom: '${{ steps.key.outputs.loom }}', apps: '${{ steps.key.outputs.apps }}', media: '${{ steps.key.outputs.media }}', preview: '${{ steps.key.outputs.preview }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ fromJSON(github.event.head_commit.message).sha }}', persist-credentials: false }
+      - id: key # one stored folder for each group, so a new helper costs only its own build
+        run: |
+          k() { n=$1; shift; echo "$n=helper-$n-$(for f in "$@"; do git rev-parse -q --verify "HEAD:$f" || echo "no $f"; done | sha256sum | cut -c1-16)" | tee -a "$GITHUB_OUTPUT"; }
+          k pictures core-xprojects/loom-media packages/ImageDecodeXPC packages/PlatformIsolation
+          k lottie core-xprojects/tlottie submodules/tlottie submodules/libprisma packages/TelegramXPC packages/PlatformIsolation
+          k documents packages/DocumentXPC packages/PlatformIsolation
+          k loom packages/LoomCompilerXPC packages/PlatformIsolation packages/Loom
+          k media core-xprojects/ffmpeg core-xprojects/calls/calls.py packages/MediaDecodeXPC packages/HLSPlayback packages/BoundedInflate packages/PlatformIsolation
+          k preview packages/ModelPreviewUI packages/PlatformIsolation packages/Loom
+          k apps packages/LoomApps packages/LoomTelegramAPI packages/LoomCompilerXPC packages/PlatformIsolation packages/Loom
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/helpers/pictures', key: '${{ steps.key.outputs.pictures }}' }
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/helpers/lottie', key: '${{ steps.key.outputs.lottie }}' }
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/helpers/documents', key: '${{ steps.key.outputs.documents }}' }
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/helpers/loom', key: '${{ steps.key.outputs.loom }}' }
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/helpers/apps', key: '${{ steps.key.outputs.apps }}' }
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/helpers/media', key: '${{ steps.key.outputs.media }}' }
+      - uses: actions/cache@v4
+        with: { path: '${{ runner.temp }}/helpers/preview', key: '${{ steps.key.outputs.preview }}' }
+      - name: build
+        run: |
+          set -e; todo=
+          [ -d "$RUNNER_TEMP/helpers/pictures" ] || todo="$todo pictures:ImageDecodeXPC:ImageDecodeService"
+          [ -d "$RUNNER_TEMP/helpers/lottie" ] || todo="$todo lottie:TelegramXPC:LottieRenderService$(grep -q CodeHighlightService packages/TelegramHost/build.py && echo " lottie:TelegramXPC:CodeHighlightService" || true)"
+          [ -d "$RUNNER_TEMP/helpers/documents" ] || todo="$todo documents:DocumentXPC:DocumentService documents:DocumentXPC:DocumentFastService"
+          [ -d "$RUNNER_TEMP/helpers/loom" ] || todo="$todo loom:LoomCompilerXPC:LoomAssetService loom:LoomCompilerXPC:LoomCompileService"
+          [ -d "$RUNNER_TEMP/helpers/apps" ] || ! grep -q loom-app-host packages/TelegramHost/build.py || todo="$todo apps:LoomApps:loom-app-host"
+          [ -d "$RUNNER_TEMP/helpers/media" ] || ! grep -q MediaDecodeStandbyService packages/TelegramHost/build.py || todo="$todo media:MediaDecodeXPC:MediaDecodeService media:MediaDecodeXPC:MediaDecodeStandbyService"
+          [ -d "$RUNNER_TEMP/helpers/preview" ] || ! grep -q ModelPreviewService packages/TelegramHost/build.py || todo="$todo preview:ModelPreviewUI:ModelPreviewService"
+          [ -n "$todo" ] || exit 0; echo "SUM helpers to build:$todo"
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          for m in packages/Loom submodules/tlottie submodules/libprisma third-party/widget-sandbox; do git submodule update -q --init --depth 1 -- $m; done
+          case "$todo" in *pictures:*) bash core-xprojects/loom-media/build.sh;; esac
+          case "$todo" in *lottie:*) sh core-xprojects/tlottie/build.sh;; esac
+          case "$todo" in *media:*) # FFmpeg and its codecs, as core-xprojects/calls/README.md says
+            (set -e; sudo apt-get update -qq; sudo apt-get install -yqq --no-install-recommends clang-18 lld-18 llvm-18 ninja-build meson nasm make perl pkg-config > /dev/null
+            rm -rf submodules/telegram-ios
+            git clone -q --filter=blob:none --sparse --depth 1 --single-branch --branch loom-macos-pin https://github.com/TelegramMessenger/Telegram-iOS.git submodules/telegram-ios
+            git -C submodules/telegram-ios sparse-checkout set submodules/ffmpeg third-party/mozjpeg third-party/opus
+            python3 -B core-xprojects/calls/calls.py core-xprojects/ffmpeg/build --ffmpeg --jobs 4 > "$RUNNER_TEMP/ffmpeg.log" 2>&1) || { echo "SUM FFmpeg FAILED"; tail -40 "$RUNNER_TEMP/ffmpeg.log"; } ;; esac
+          cat > "$RUNNER_TEMP/helpers.sh" <<'IN'
+          { apt-get update -qq && apt-get install -yqq --no-install-recommends python3 git libasound2-dev; } > /tmp/apt.log 2>&1
+          git config --global --add safe.directory '*'
+          for x in $TODO; do
+            IFS=: read -r g p n <<< "$x"
+            (cd packages/$p && swift build --product $n --configuration release > /tmp/log 2>&1 && mkdir -p "$T/helpers/$g" && cp .build/release/$n "$T/helpers/$g/" && echo "SUM helper $n built") || { echo "SUM helper $n FAILED"; grep -E "error:|undefined" /tmp/log | sort -u | head -20; tail -20 /tmp/log; touch /tmp/bad.$g; }
+          done
+          for b in /tmp/bad.*; do [ ! -e $b ] || rm -rf "$T/helpers/${b#/tmp/bad.}"; done # a group is stored only when it is whole
+          IN
+          docker run --rm -e T="$RUNNER_TEMP" -e TODO="$todo" -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$GITHUB_WORKSPACE" "$IMAGE" bash "$RUNNER_TEMP/helpers.sh"
+          ls -la "$RUNNER_TEMP"/helpers/* || true
+  build:
+    needs: [engine, hostlib, helpers]
+    if: ${{ !cancelled() && needs.engine.result != 'failure' && needs.hostlib.result != 'failure' && (fromJSON(github.event.head_commit.message).app != true || needs.helpers.result == 'success') }}
+    name: ${{ matrix.package }} ${{ matrix.system }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        package: ${{ fromJSON(github.event.head_commit.message).packages }}
+        system: ${{ fromJSON(github.event.head_commit.message).systems }}
+    env:
+      P: ${{ matrix.package }}
+      SYSTEM: ${{ matrix.system }}
+      F: ${{ fromJSON(github.event.head_commit.message).filter }}
+      HOST: ${{ fromJSON(github.event.head_commit.message).host }}
+      SHOTS: ${{ fromJSON(github.event.head_commit.message).shots }}
+      APP: ${{ fromJSON(github.event.head_commit.message).app }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ fromJSON(github.event.head_commit.message).sha }}', persist-credentials: false }
+      - run: mkdir -p "$RUNNER_TEMP/job"; curl -fsSL --retry 5 "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xz --strip-components=1 -C "$RUNNER_TEMP/job"
+      - if: needs.engine.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/engine.tgz', key: '${{ needs.engine.outputs.key }}', fail-on-cache-miss: true }
+      - if: needs.hostlib.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/hostlib', key: '${{ needs.hostlib.outputs.key }}', fail-on-cache-miss: true }
+      - if: needs.helpers.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/helpers/pictures', key: '${{ needs.helpers.outputs.pictures }}' }
+      - if: needs.helpers.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/helpers/lottie', key: '${{ needs.helpers.outputs.lottie }}' }
+      - if: needs.helpers.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/helpers/documents', key: '${{ needs.helpers.outputs.documents }}' }
+      - if: needs.helpers.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/helpers/loom', key: '${{ needs.helpers.outputs.loom }}' }
+      - if: needs.helpers.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/helpers/apps', key: '${{ needs.helpers.outputs.apps }}' }
+      - if: needs.helpers.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/helpers/media', key: '${{ needs.helpers.outputs.media }}' }
+      - if: needs.helpers.result == 'success'
+        uses: actions/cache/restore@v4
+        with: { path: '${{ runner.temp }}/helpers/preview', key: '${{ needs.helpers.outputs.preview }}' }
+      - name: sources
+        run: |
+          (sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc &) # room on the disk
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          for m in packages/Loom submodules/tlottie submodules/libprisma third-party/widget-sandbox; do for i in 1 2 3; do git submodule update -q --init --depth 1 -- $m && break; sleep 5; done; done
+          if [ -f "$RUNNER_TEMP/engine.tgz" ]; then tar -xzf "$RUNNER_TEMP/engine.tgz" -C "$RUNNER_TEMP"; rm "$RUNNER_TEMP/engine.tgz"; rm -rf submodules/telegram-ios; mv "$RUNNER_TEMP/ios" submodules/telegram-ios; fi
+          python3 "$RUNNER_TEMP/job/times.py" . packages/Loom submodules/tlottie submodules/libprisma third-party/widget-sandbox
+          docker pull -q "$IMAGE"
+      - if: matrix.system == 'native' # the build folder of an earlier run: only changed modules compile again
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/b
+          key: b1-${{ matrix.package }}-${{ needs.engine.outputs.key }}-${{ github.run_id }}
+          restore-keys: |
+            b1-${{ matrix.package }}-${{ needs.engine.outputs.key }}-
+            ${{ needs.engine.result == 'success' && format('b1-TelegramHost-{0}-', needs.engine.outputs.key) || 'none' }}
+      - name: build and test
+        run: |
+          cat > "$RUNNER_TEMP/in.sh" <<'IN'
+          more=; [ "$HOST" != true ] || more="libfontconfig-dev libfreetype-dev libwayland-dev libx11-xcb-dev libxcb-randr0-dev libxcb-xfixes0-dev libxkbcommon-dev libxkbcommon-x11-dev mesa-vulkan-drivers pkg-config fonts-dejavu-core"
+          { apt-get update -qq && apt-get install -yqq --no-install-recommends python3 git time libasound2-dev $more; } > /tmp/apt.log 2>&1 || tail -5 /tmp/apt.log
+          git config --global --add safe.directory '*'
+          [ ! -d "$T/engine" ] || export TELEGRAM_ENGINE=$T/engine
+          [ ! -d "$T/hostlib" ] || export LOOM_HOST_LIBRARY=$T/hostlib LD_LIBRARY_PATH=$T/hostlib
+          h=packages/TelegramCallsCore/Sources/CCallEngine/include
+          if [ "$P" != TelegramCallsCore ] && [ -f $h/call_engine.h ] && [ -f $T/job/calls_stub.py ]; then # an empty call library, the real one needs WebRTC
+            mkdir -p $T/calls; python3 $T/job/calls_stub.py $h/call_engine.h $T/calls/calls.c && clang -shared -fPIC -w -I $h -Wl,-soname,libcall_engine.so -o $T/calls/libcall_engine.so $T/calls/calls.c || echo "SUM the empty call library FAILED"
+            export CLIENT_CALLS_LIBRARY=$T/calls LD_LIBRARY_PATH=$T/calls${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+          fi
+          export SWIFT_BACKTRACE=enable=no
+          [ ! -d $T/b ] || echo "SUM build folder of an earlier run: $(du -sh $T/b | cut -f1)"
+          O="--package-path packages/$P --scratch-path $T/b --cache-path $T/b/cache -debug-info-format none --no-color-diagnostics --build-system $SYSTEM"
+          echo "SUM $(swift --version 2>/dev/null | head -1)"; s=$SECONDS
+          [ ! -d $T/b ] || find $T/b -maxdepth 3 -name '*.resources' -prune -exec rm -rf {} + # pages that another branch left there
+          /usr/bin/time -f 'most memory of one process %M KB' -o /tmp/time swift build $O --build-tests > $T/build.log 2>&1; c=$?
+          echo "SUM build: $([ $c = 0 ] && echo passed || echo "FAILED ($c)"), $((SECONDS - s)) s, $(tail -1 /tmp/time)"
+          [ $SYSTEM != native ] || [ $((SECONDS - s)) -lt 150 ] || touch $T/keep # also after an error: the finished modules are worth it
+          [ $c = 0 ] || { grep -E "error:|undefined" $T/build.log | sort -u | cut -c1-500 | head -60 | sed 's/^/SUM /'; tail -40 $T/build.log; exit 1; }
+          if [ "$P" = TelegramHost ]; then # the texts and pictures that build.py puts next to the program
+          python3 - "$(swift build $O --show-bin-path)" <<'PY' || exit 1
+          import plistlib, re, sys; from pathlib import Path
+          ROOT, output = Path.cwd(), Path(sys.argv[1]); sys.path.insert(0, str(ROOT / "tools/package-app"))
+          names = re.search(r'^    resources = (\[.*\])$', Path("packages/TelegramHost/build.py").read_text(), re.M)
+          if names: found = eval(names[1])
+          else: # since 26 Dec build.py has functions for this
+              import subprocess; sys.dont_write_bytecode = True; sys.path.insert(0, str(ROOT / "packages/TelegramHost")); import build
+              if subprocess.run([sys.executable, "-I", build.OFFICIAL_SKINS.with_name("pack.py"), "--official"], cwd=ROOT).returncode: print("SUM the official skins are NOT packed")
+              found = [*build.resources(), build.GRAMMARS]; build.copy_plane(output)
+          for file in [ROOT / "Telegram-Mac/en.lproj", *found]:
+              if not (output / file.name).exists(): (output / file.name).symlink_to(file, target_is_directory=file.is_dir())
+          try:
+              from package import app_information
+              (output / "Info.plist").write_bytes(plistlib.dumps(app_information(ROOT / "packages/TelegramHost", "Debug")))
+          except Exception as e: print("SUM no Info.plist:", e)
+          PY
+          [ ! -d $T/helpers ] || cp $T/helpers/*/* "$(swift build $O --show-bin-path)/" # 12 tests need these programs
+          fi
+          if [ "$APP" = true ]; then # the finished program with everything it needs, to run it on another machine (ghapp.sh, live.sh)
+            o=$(swift build $O --show-bin-path); A=$T/pack/app; mkdir -p $A/lib
+            for i in "$o"/*; do n=${i##*/}
+              if [ -L "$i" ] || [[ $n == *.bundle || $n == *.resources || $n == *.xcassets || $n == Info.plist ]]; then cp -rL "$i" $A/
+              elif [ -f "$i" ] && [[ $n != *.xctest && $n != *-tool && $n != *-test-runner ]] && [ "$(head -c4 "$i" | tail -c3)" = ELF ]; then cp "$i" $A/; strip --strip-debug $A/$n 2>/dev/null || true; fi; done
+            for helper in ImageDecodeService LottieRenderService DocumentService DocumentFastService LoomAssetService LoomCompileService loom-app-host MediaDecodeService MediaDecodeStandbyService ModelPreviewService CodeHighlightService; do
+              grep -q "$helper" packages/TelegramHost/build.py || continue
+              [ -x "$A/$helper" ] && [ -x "$T"/helpers/*/"$helper" ] || { echo "SUM missing helper $helper"; exit 1; }
+            done
+            for i in "$A"/*.resources; do
+              [ ! -d "$i" ] || [ -e "${i%.resources}.bundle" ] || ln -s "${i##*/}" "${i%.resources}.bundle"
+            done
+            cp -L $T/hostlib/*.so* $T/calls/*.so $A/lib/ 2>/dev/null
+            for i in $A/* $A/lib/*; do [ ! -f "$i" ] || LD_LIBRARY_PATH=$A/lib:$T/hostlib:$T/calls:/usr/lib/swift/linux ldd "$i" 2>/dev/null; done | awk '$3 ~ /^\//{print $3}' | sort -u | grep -vE '/(libc|libm|libdl|libpthread|librt|libresolv|libutil|ld-linux[^/]*)\.so' | while read -r i; do [ -e "$A/lib/${i##*/}" ] || cp -L "$i" $A/lib/; done
+            echo "SUM package: $(du -sh $A | cut -f1), $(ls $A | wc -l) files, program $(du -h $A/Telegram | cut -f1)"; tar -C $T/pack -czf $T/app.tgz app; ls -la $T/app.tgz; chmod a+rw $T/app.tgz; exit 0
+          fi
+          if [ "$SHOTS" = true ]; then
+            apt-get install -yqq --no-install-recommends fonts-noto-color-emoji fonts-noto-core > /tmp/apt.log 2>&1
+            o=$(swift build $O --show-bin-path); [ ! -d $T/helpers ] || cp $T/helpers/*/* "$o/"
+            python3 $T/job/shots.py "$o" $T/shots $T/job/extra; chmod -R a+rwX $T/shots; exit 0
+          fi
+          if [ $SYSTEM = native ]; then python3 $T/job/parts.py "${F:-.}" $O; c=$?; [ $c = 65 ] || exit $c; fi # 65: the package has no XCTest test
+          s=$SECONDS; timeout 1800 swift test $O --skip-build ${F:+--filter "$F"} > $T/test.log 2>&1; c=$?; cat $T/test.log
+          python3 $T/job/sum.py $T/test.log $c $((SECONDS - s))
+          IN
+          docker run --rm $([ "$SHOTS" != true ] || echo --privileged) -e P -e F -e HOST -e SYSTEM -e SHOTS -e APP -e T="$RUNNER_TEMP" -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" -v "$RUNNER_TEMP:$RUNNER_TEMP" -w "$GITHUB_WORKSPACE" "$IMAGE" bash "$RUNNER_TEMP/in.sh"
+      - if: ${{ !cancelled() && env.SHOTS == 'true' }}
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: '${{ runner.temp }}/shots', if-no-files-found: ignore, retention-days: 3 }
+      - if: ${{ !cancelled() && env.APP == 'true' }}
+        uses: actions/upload-artifact@v4
+        with: { name: app, path: '${{ runner.temp }}/app.tgz', if-no-files-found: ignore, retention-days: 2, compression-level: 0 }
+      - id: keep
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/keep" ] && [ -d "$RUNNER_TEMP/b" ]; then
+            sudo chown -R "$(id -u)" "$RUNNER_TEMP/b"
+            find "$RUNNER_TEMP/b" -maxdepth 3 -name '*.resources' -prune -exec rm -rf {} + 2>/dev/null || true
+            mb=$(du -sm "$RUNNER_TEMP/b" | cut -f1)
+            # Avoid 10 GB repo cache eviction: only save >1.5 GB caches for anchor packages (TelegramHost/AppWiring); smaller standalone packages always save.
+            if [ "$P" = TelegramHost ] || [ "$P" = AppWiring ] || [ "${mb:-9999}" -le 1500 ]; then
+              bucket="$(date -u +%Y%m%d)-$(printf '%02d' $(( 10#$(date -u +%H) / 2 * 2 )))"
+              echo "keep=yes" >> "$GITHUB_OUTPUT"
+              echo "bucket=$bucket" >> "$GITHUB_OUTPUT"
+            else
+              echo "SUM skip cache save for $P (${mb} MB > 1500 MB; reuses TelegramHost cache)"
+            fi
+          fi
+      - if: ${{ !cancelled() && steps.keep.outputs.keep == 'yes' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with: { path: '${{ runner.temp }}/b', key: 'b1-${{ matrix.package }}-${{ needs.engine.outputs.key }}-${{ steps.keep.outputs.bucket }}' }
