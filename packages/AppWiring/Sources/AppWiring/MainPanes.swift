@@ -26,15 +26,20 @@ public final class MainPanes<Context: AppAccountContext> {
     public var isFullScreen: () -> Bool = { false }
     public var foldersMoved: ((CGFloat, Bool) -> Void)?
     public var changed: (() -> Void)?
-    public var hasDock: () -> Bool = { false }
-    public var showsDock: ((Bool, Bool) -> Bool)?
     public private(set) var hasSelectedChat = false
 
-    private unowned let context: Context
+    unowned let context: Context
     private weak var window: (any HandlerWindow)?
-    private let shell: AppShell<Context>
-    private let pages: LoomNavigationHost
-    private var split: LoomSplit { columns.split }
+    let shell: AppShell<Context>
+    let pages: LoomNavigationHost
+    var split: LoomSplit { columns.split }
+    private let ordinaryEmpty: LoomScreenHost
+    private var hiddenEmpty: LoomScreenHost?
+    var pluginEmpty: LoomScreenController?
+    var pluginEmptyKey, endedPluginEmptyKey: String?
+    var pluginDock: PluginDockPane?
+    weak var pluginDockOwner: LoomScreenHost?
+    var emptyPage: LoomScreenHost { hiddenEmpty ?? pluginEmpty ?? ordinaryEmpty }
     private enum Launch { case page(LoomScreenHost), chat(PeerId), settings, story(PeerId) }
     private var launch: Launch?
     private let ready = Promise<Bool>()
@@ -64,10 +69,15 @@ public final class MainPanes<Context: AppAccountContext> {
         columns = WindowColumns(frame: frame, list: { shell.root }, content: pages,
                                 settings: .init(width: { FastSettings.leftColumnWidth }, setWidth: FastSettings.updateLeftColumnWidth, isNarrow: { FastSettings.isMinimisize }, setNarrow: { FastSettings.isMinimisize = $0 }),
                                 cursor: cursor)
-        (self.context, self.shell, self.pages) = (context, shell, pages)
+        (self.context, self.shell, self.pages, ordinaryEmpty) = (context, shell, pages, pages.defaultEmpty)
         split.layoutTokens = LoomSkinHost.tokens
         split.sidebarSide = layout.sidebarSide
         columns.canFold = { shell.isCanMinimisize() }
+        columns.emptyPage = { [weak self] in self?.emptyPage ?? LoomScreenHost() }
+        pages.controllerDidChange = { [weak self] in
+            self?.updatePluginScreen()
+            if LoomSkinHost.token("peerSidebarWidth", screen: "chat.screen") != nil { self?.updateTrailing() }
+        }
         columns.willChange = { [weak self] in
             self?.layoutWillChange?($0.legacy)
             self?.updateChrome(for: $0.legacy)
@@ -88,6 +98,12 @@ public final class MainPanes<Context: AppAccountContext> {
             split?.needsLayout = true
         }, needFullsize: { [weak split] in split?.needFullsize() })
         context.bindings.doGlobalBackgroundAction = turnWallpaper
+    }
+
+    public func showEmptyPage(isPrivate: Bool) {
+        let previous = emptyPage
+        hiddenEmpty = isPrivate ? HiddenChatsCoordinator.emptyPage(context, isPrivate: true) : nil
+        HiddenChatsCoordinator.replaceEmptyPage(previous, with: emptyPage, in: pages, context: context)
     }
 
     deinit {
@@ -193,6 +209,7 @@ public final class MainPanes<Context: AppAccountContext> {
             guard let self else { return }
             hasSelectedChat = location != nil
             updateTrailing()
+            showWaitingPlugin()
         }))
         subscriptions.add(combineLatest(queue: .mainQueue(), chatListFilterPreferences(engine: context.engine), context.layoutValue).start(next: { [weak self] in self?.show($0, layout: $1) }))
     }
@@ -290,7 +307,7 @@ public final class MainPanes<Context: AppAccountContext> {
         updateTrailing(animated: true, replacementIsPop: !animated || !visible)
     }
 
-    private var chat: ChatController<Context>? { ChatController<Context>.binding(pages.controller) }
+    var chat: ChatController<Context>? { ChatController<Context>.binding(pages.controller) }
     private var fitsEmoji: Bool {
         split.state.legacy != .single && split.state.legacy != .minimisize && split.canShowTrailing(width: EntertainmentSidebarPane.paneWidth, minimumLeadingWidth: 380)
     }
@@ -307,7 +324,7 @@ public final class MainPanes<Context: AppAccountContext> {
         let sideWidth = LoomSkinHost.token("peerSidebarWidth", screen: "chat.screen")
         if let sideWidth, sideWidth > 0, let chat, chat.mode == .history, chat.isLoaded() {
             let header = chat.genericView.bubblesView, width = CGFloat(sideWidth)
-            let available = (chat.chatInteraction.peerId != context.peerId || !header.showsForumSidebarButton) && split.canShowTrailing(width: width, minimumLeadingWidth: 380) && split.state.legacy != .single && !hasDock()
+            let available = (chat.chatInteraction.peerId != context.peerId || !header.showsForumSidebarButton) && split.canShowTrailing(width: width, minimumLeadingWidth: 380) && split.state.legacy != .single && pluginDock == nil
             header.infoHandler = available ? { [weak self] in self?.toggleInfo() } : nil
             header.infoVisible = available && infoRequested
             if available && infoRequested, let peer = chat.chatInteraction.presentation.peer, peer.restrictionText(context.contentSettings) == nil {
@@ -324,7 +341,7 @@ public final class MainPanes<Context: AppAccountContext> {
         }
         if sideWidth == nil { infoRequested = false }
         infoPane = nil
-        if showsDock?(animated, replacementIsPop) == true { return }
+        if showPluginDock(animated: animated, replacementIsPop: replacementIsPop) { return }
         if FastSettings.sidebarShown, hasSelectedChat, emojiPane == nil, let pane = EntertainmentSidebarPane(context: context) {
             pane.screen.observe("canSendMessages") { [weak self] _ in self?.updateTrailing(animated: true, replacementIsPop: true) }
             emojiPane = pane

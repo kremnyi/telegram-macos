@@ -103,7 +103,6 @@ let package = Package(
             .product(name: "CallsUI", package: "CallsUI"),
             .product(name: "ClientNative", package: "TelegramEngine"),
             .product(name: "EncryptionProvider", package: "TelegramEngine"),
-            .product(name: "FeatureNavigation", package: "FeatureNavigation"),
             .product(name: "InputDataUI", package: "InputDataUI"),
             .product(name: "LockdownDialogs", package: "LockdownMode"),
             .product(name: "LoomAssetHelper", package: "LoomCompilerXPC"),

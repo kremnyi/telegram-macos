@@ -1,6 +1,5 @@
 import AppWiring
 import ChatListUI
-import FeatureNavigation
 import Foundation
 import InputDataUI
 import LoomSignalBridge
@@ -13,21 +12,15 @@ final class MainWindow {
     let pages: LoomNavigationHost
     private let shell: AppShell<StartContext>
     private let panes: MainPanes<StartContext>
-    private let ordinaryEmpty: LoomScreenHost
-    private var empty: LoomScreenHost
 
     init(_ context: StartContext, window: PortableWindow, first: LaunchNavigation?) {
         let empty = HiddenChatsCoordinator.emptyPage(context, isPrivate: false)
         let pages = MainPanes<StartContext>.pages(empty, in: window), shell = AppShell(context)
         let panes = MainPanes(context, frame: window.root.bounds, shell: shell, pages: pages, cursor: { _ in "resizeLeftRight" }), columns = panes.columns
         let appearance = WindowAppearance(split: columns.split, pages: pages)
-        (self.appearance, self.pages, self.shell, self.panes, ordinaryEmpty, self.empty) = (appearance, pages, shell, panes, empty, empty)
-        columns.emptyPage = { [weak self] in self?.empty ?? empty }
+        (self.appearance, self.pages, self.shell, self.panes) = (appearance, pages, shell, panes)
         panes.bind(turnWallpaper: appearance.turnWallpaper)
         panes.installKeys(in: window)
-        var hooks = FeatureNavigationHooks.shared
-        hooks.isEmptyChatController = { $0 === empty }
-        FeatureNavigationHooks.install(hooks)
         window.rootController = pages
         context.sharedContext.lock.installShortcut(in: context, for: self)
         installSearch("quick_search", in: window) { [weak context] in _ = context.map { LoomScreens.open("quick.switcher", context: $0) } }
@@ -53,11 +46,7 @@ final class MainWindow {
         }
     }
 
-    func showEmptyPage(isPrivate: Bool) {
-        let previous = empty, context = shell.context
-        empty = isPrivate ? HiddenChatsCoordinator.emptyPage(context, isPrivate: true) : ordinaryEmpty
-        HiddenChatsCoordinator.replaceEmptyPage(previous, with: empty, in: pages, context: context)
-    }
+    func showEmptyPage(isPrivate: Bool) { panes.showEmptyPage(isPrivate: isPrivate) }
 
     func hide(_ isHidden: Bool) { panes.columns.split.view.isHidden = isHidden }
 

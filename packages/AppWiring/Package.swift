@@ -34,7 +34,7 @@ let package = Package(
     targets: [
         .target(name: "AppWiring", dependencies: [
             .product(name: "WindowChrome", package: "LoomAppKit"),
-            .product(name: "CaptureExclusion", package: "ChatHeaderPanels"), .product(name: "ChatInputText", package: "InputView"), .product(name: "HiddenSpace", package: "HiddenChats"), .product(name: "InlineStickers", package: "InlineStickerLayer"), .product(name: "InputView", package: "InputView"),
+            .product(name: "CaptureExclusion", package: "ChatHeaderPanels"), .product(name: "ChatInputText", package: "InputView"), .product(name: "ChatPermissions", package: "ChatModeTypes"), .product(name: "HiddenSpace", package: "HiddenChats"), .product(name: "InlineStickers", package: "InlineStickerLayer"), .product(name: "InputView", package: "InputView"),
             .product(name: "LockdownDialogs", package: "LockdownMode"), .product(name: "LockdownMode", package: "LockdownMode"), .product(name: "Loom3D", package: "Loom"), .product(name: "LoomCore", package: "Loom"), .product(name: "LoomUI", package: "Loom"),
             .product(name: "ModelPreviewCore", package: "ModelPreviewUI"), .product(name: "PeerMediaPaging", package: "PeerMediaUI"),
             .product(name: "TelegramEngineBackend", package: "TelegramCoreBackend"), .product(name: "TelegramScreenBackend", package: "TelegramCoreBackend"), .product(name: "OnDeviceSpeech", package: "OnDeviceSpeech"), .product(name: "TranslationLanguages", package: "OnDeviceSpeech"),

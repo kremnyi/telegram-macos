@@ -17,7 +17,7 @@ import LoomCompilerServer
 import LoomCompilerXPC
 import LoomCore
 import LoomNavigation
-import LoomPlugins
+@testable import LoomPlugins
 import LoomTelegramAPI
 import LoomUI
 import MediaRecorder
@@ -694,7 +694,7 @@ final class AccountMediaTests: XCTestCase {
         return try XCTUnwrap(TelegramLoomPlugins.existing(context))
     }
 
-    private func installPlugin() throws {
+    private func installPlugin(_ entries: [(id: String, point: String)] = [], permissions: Set<String> = ["messages.read"]) throws {
         let helpers = useHelpers()
         helpers.handle(IsolatedHelper.loomCompile.name) { request, answer in
             switch LoomCompileService.answer(request) {
@@ -710,7 +710,9 @@ final class AccountMediaTests: XCTestCase {
         }
         StartStore.install()
         LoomPluginArchive.installAssetService()
-        let manifest = #"{"format":1,"id":"test.clock","name":"Clock","version":"1.0.0","author":"Tests","minimumEngineVersion":"1.0.0","documents":{"main":"documents/main.loom"},"permissions":[{"id":"messages.read","required":true,"reason":"Counts them"}],"extensions":[{"id":"settings","point":"settings","document":"main","title":"Clock"}]}"#
+        let reasons = permissions.sorted().map { #"{"id":"\#($0)","required":true,"reason":"Tests"}"# }.joined(separator: ",")
+        let extensions = ([("settings", "settings")] + entries).map { #"{"id":"\#($0)","point":"\#($1)","document":"main","title":"\#($0 == "settings" ? "Clock" : $0)"\#(["command", "link"].contains($1) ? #","trigger":"clock""# : "")}"# }.joined(separator: ",")
+        let manifest = #"{"format":1,"id":"test.clock","name":"Clock","version":"1.0.0","author":"Tests","minimumEngineVersion":"1.0.0","documents":{"main":"documents/main.loom"},"permissions":[\#(reasons)],"extensions":[\#(extensions)]}"#
         let files = ["plugin.json": Data(manifest.utf8), "documents/main.loom": Data("import telegram\nstate messages = [] from telegram.chats.lastMessages(\"\(TelegramLoomPlugins.pluginPeer(Self.friend).id)\", 5)\nText(\"Clock\")".utf8)]
         let folder = Self.folder.appendingPathComponent("clock"), root = URL(fileURLWithPath: Self.account.basePath).appendingPathComponent("loom-plugins"), postbox = Self.account.postbox
         try Self.files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -723,7 +725,7 @@ final class AccountMediaTests: XCTestCase {
             DispatchQueue.main.async { installed = result }
         }
         XCTAssertTrue(Self.wait { installed != nil })
-        XCTAssertEqual(try installed?.get(), ["messages.read"])
+        XCTAssertEqual(try installed?.get(), permissions)
     }
 
     private func photoMessage() throws -> Message {
@@ -887,6 +889,123 @@ final class AccountMediaTests: XCTestCase {
         chats.leavePrivate()
         XCTAssertTrue(Self.wait { runtime.available })
         try runtime.registry.remove("test.clock")
+    }
+
+    private func openedChat() throws -> (context: StartContext, main: MainWindow, panes: MainPanes<StartContext>, chat: ChatController<StartContext>) {
+        let pictures = LoomPictureBackends.current, missing = LoomScreenConfiguration.missingLibrary
+        addTeardownBlock { (LoomPictureBackends.current, LoomScreenConfiguration.missingLibrary) = (pictures, missing) }
+        LoomPictureBackends.current = BlankInkBackend()
+        LoomScreenConfiguration.missingLibrary = { _ in }
+        StartTheme.install { .standart }
+        StartStore.install()
+        let window = PortableWindow(size: CGSize(width: 1100, height: 700)), libraries = StartLibraries(Self.shared, window: window), environment = LoomUIEnvironment { libraries.context() }
+        InputDataUIHooks.install(InputDataUIHooks(mainWindow: { window }, loomEnvironment: { _ in environment }, globalLinkExecutor: { globalLinkExecutor }))
+        installChatListActions()
+        StartChat.install()
+        TelegramUtilsHooks.install(TelegramUtilsHooks(isLite: { _ in false }))
+        let context = StartContext(Self.account, shared: Self.shared, window: window, environment: environment)
+        contexts.append(context)
+        let main = MainWindow(context, window: window, first: nil), panes = try XCTUnwrap(context.panes)
+        addTeardownBlock { main.close() }
+        window.makeKeyAndOrderFront(nil)
+        context.openChat(.peer(Self.friend), animated: false)
+        XCTAssertTrue(Self.wait { panes.chat != nil && panes.hasSelectedChat })
+        return (context, main, panes, try XCTUnwrap(panes.chat))
+    }
+
+    func testTheRowsButtonsPanelsAndCommandsOfAPluginShowInAChatAndNotInAHiddenOne() throws {
+        try needs("LoomCompileService")
+        try installPlugin([("row", "messageMenu"), ("menu", "chatMenu"), ("side", "sidePanel"), ("head", "chatHeader"), ("mark", "chatListBadge"), ("above", "chatInputAccessory"), ("say", "command"), ("tab", "tab"), ("empty", "emptyChat")], permissions: ["messages.read", "ui.page"])
+        let (context, main, panes, chat) = try openedChat(), message = try photoMessage(), friend = Self.friend
+        let runtime = try plugins(context).runtime, chats = HiddenChatsContext.context(for: Self.account), space = HiddenSpace()
+        XCTAssertTrue(Self.wait { !runtime.contributions(LoomPluginPoint.settings).isEmpty && runtime.isPeerVisible(TelegramLoomPlugins.pluginPeer(friend)) }, "\(runtime.registry.records.map(\.notice)) \(runtime.available)")
+        func rows(_ message: Message) -> [String] {
+            (Self.outcome(chatMenuItems(for: message, entry: nil, textLayout: nil, chatInteraction: chat.chatInteraction)).value ?? []).map(\.title).filter { $0 == "row" }
+        }
+        func places() -> [String] {
+            var found = (ChatPluginHooks.messageMenu?(context, message.id) ?? []).map(\.title) + (ChatPluginHooks.chatMenu?(context, friend) ?? []).map(\.title)
+            XCTAssertEqual((ChatListPluginHooks.menu?(context, friend) ?? []).map(\.title), (ChatPluginHooks.chatMenu?(context, friend) ?? []).map(\.title))
+            if ChatPluginHooks.header?(context, friend, chat.chatInteraction.peer) != nil { found.append("header") }
+            if ChatPluginHooks.hasSidePanel?(context, friend) == true { found.append("panel") }
+            if ChatPluginHooks.inputAccessory?(context, friend, "") != nil { found.append("above") }
+            if ChatListPluginHooks.badge?(context, friend) != nil { found.append("badge") }
+            return found
+        }
+
+        XCTAssertEqual(rows(message), ["row"])
+        XCTAssertEqual(rows(message.withUpdatedFlags([.Incoming, .CopyProtected])), [])
+        XCTAssertEqual(places(), ["row", "menu", "side", "mark", "header", "panel", "above", "badge"])
+        XCTAssertEqual(ChatPluginHooks.command?(context, friend, "/other"), false)
+        XCTAssertEqual(ChatPluginHooks.command?(context, friend, "/clock now"), true)
+
+        XCTAssertNil(panes.pluginDock)
+        ChatPluginHooks.toggleSidePanel?(context, friend, chat.page.view, "side")
+        XCTAssertNotNil(panes.pluginDock)
+        XCTAssertTrue(panes.split.panes.contains { $0 === panes.pluginDock })
+        ChatPluginHooks.toggleSidePanel?(context, friend, chat.page.view, "side")
+        XCTAssertNil(panes.pluginDock)
+
+        XCTAssertTrue(Self.wait { panes.shell.pluginTabs.keys.sorted() == ["test.clock:tab"] })
+        XCTAssertNil(panes.pluginEmpty)
+        try runtime.registry.setShowsWhenNoChat(true, plugin: "test.clock")
+        panes.refreshPlugins()
+        XCTAssertTrue(main.pages.defaultEmpty === panes.pluginEmpty && panes.pluginEmpty != nil)
+
+        chats.enterPrivate(slot: space)
+        XCTAssertNil(panes.pluginDock)
+        _ = Self.outcome(chats.hide([friend]))
+        chats.leavePrivate()
+        XCTAssertTrue(Self.wait { !chats.current.isVisible(friend) && runtime.available })
+        XCTAssertEqual(rows(message), [])
+        XCTAssertEqual(places(), [])
+        XCTAssertEqual(ChatPluginHooks.command?(context, friend, "/clock now"), false)
+
+        chats.enterPrivate(slot: space)
+        _ = Self.outcome(chats.unhide([friend]))
+        chats.leavePrivate()
+        XCTAssertTrue(Self.wait { runtime.available })
+        try runtime.registry.remove("test.clock")
+        XCTAssertTrue(Self.wait { panes.shell.pluginTabs.isEmpty && ChatPluginHooks.messageMenu == nil })
+        XCTAssertNil(panes.pluginEmpty)
+    }
+
+    func testAPluginOpensAChatSharesIntoOneAndOpensFromALinkOnlyAfterAClick() throws {
+        try needs("LoomCompileService")
+        try installPlugin([("way", "link"), ("row", "messageMenu")])
+        let (context, main, panes, _) = try openedChat(), account = try plugins(context), runtime = account.runtime, friend = TelegramLoomPlugins.pluginPeer(Self.friend)
+        XCTAssertTrue(Self.wait { !runtime.contributions(LoomPluginPoint.settings).isEmpty && runtime.isPeerVisible(friend) }, "\(runtime.registry.records.map(\.notice)) \(runtime.available)")
+        let sheet = { (id: String) in LoomModals.controllers(in: context.window).compactMap { $0 as? LoomScreenModal }.first { $0.screen.screenId == id } }
+        let message = try photoMessage().id
+        let row = try XCTUnwrap(ChatPluginHooks.messageMenu?(context, message).first)
+        row.handler?()
+        XCTAssertTrue(Self.wait { panes.pluginDock != nil })
+        account.interface.panels.closeDocked()
+        XCTAssertNil(panes.pluginDock)
+
+        main.pages.gotoEmpty(false)
+        XCTAssertTrue(Self.wait { panes.chat == nil && !panes.hasSelectedChat })
+        XCTAssertEqual(runtime.openChatAction?(LoomPluginPeer(namespace: Namespaces.Peer.SecretChat._internalGetInt32Value(), id: 7), nil), false)
+        XCTAssertNil(panes.chat)
+        row.handler?()
+        XCTAssertTrue(Self.wait { panes.chat?.chatInteraction.peerId == Self.friend && panes.pluginDock != nil })
+        account.interface.panels.closeDocked()
+
+        let record = try XCTUnwrap(runtime.registry.record("test.clock"))
+        runtime.shareAction?(record, LoomPluginShareRequest(image: nil, preview: nil, text: "Hello", url: nil, peer: friend)) { _ in }
+        XCTAssertTrue(Self.wait { sheet("share.modal") != nil })
+        sheet("share.modal")?.modal?.close()
+        XCTAssertTrue(Self.wait { sheet("share.modal") == nil })
+
+        var answers: [Bool] = []
+        for link in ["tg://plugin?id=test.other&route=clock", "tg://plugin?id=test.clock&route=clock"] { execute(inapp: inApp(for: link as NSString, context: context), afterComplete: { answers.append($0) }) }
+        XCTAssertEqual(answers, [false, true])
+        let question = try XCTUnwrap(sheet("plugin.consent"))
+        question.handlePrimary(directInput: true)
+        XCTAssertNil(panes.pluginDock)
+        LoomView.input.handling(Click(.primaryUp, in: try XCTUnwrap(context.window as? PortableWindow), at: .zero)) { question.handlePrimary(directInput: true) }
+        XCTAssertTrue(Self.wait { panes.pluginDock != nil })
+        try runtime.registry.remove("test.clock")
+        XCTAssertTrue(Self.wait { panes.pluginDock == nil })
     }
 
     func testTheAppTrustsThePublisherOfTheMacApp() throws {

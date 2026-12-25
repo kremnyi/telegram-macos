@@ -54,6 +54,7 @@ public final class LoomPluginInterface {
     public var selectTab: ((LoomPluginContribution) -> Bool)?
     var currentEvent: () -> PlatformInputEvent? = { Platform.current.input.currentEvent }
     private(set) var modal: LoomPluginModal?
+    private var waitingForChat: (item: LoomPluginContribution, context: LoomPluginContext)?
     private(set) var pages: [LoomPluginPage] = []
     private var managerWindow: PlatformAuxiliaryWindow?
     private var managerView: LoomView?
@@ -266,7 +267,19 @@ public final class LoomPluginInterface {
         do {
             let session = try runtime.open(item, context: context)
             _ = try panels.open(item, session: session, docked: item.point == .sidePanel)
-        } catch { report(error) }
+        } catch {
+            guard error is LoomPluginNoPlace, waitingForChat == nil, let peer = context.peer else { return report(error) }
+            waitingForChat = (item, context)
+            guard runtime.openChatAction?(peer, nil) != true else { return }
+            waitingForChat = nil
+            report(error)
+        }
+    }
+
+    public func chatDidOpen(_ peer: LoomPluginPeer) {
+        guard let (item, context) = waitingForChat else { return }
+        if peer == context.peer { present(item, context: context) }
+        waitingForChat = nil
     }
 
     private func waitingUpdate(_ id: String) -> Value {
@@ -356,14 +369,17 @@ public final class LoomPluginInterface {
         guard let parent, let record = runtime.registry.record(item.pluginID),
               item.point == .modal || pushPage != nil,
               let session = try? runtime.open(item, context: context, gesture: gesture) else { return false }
-        let isModal = item.point == .modal
+        let window = item.point == .modal ? panels.makeWindow(.dialog, CGRect(origin: .zero, size: LoomPluginModal.size(within: parent.frame)), record.manifest.name) : nil
+        let isModal = window != nil
         let size = isModal ? LoomPluginModal.size(within: parent.frame) : (parent.contentHost?.bounds.size ?? parent.frame.size)
         let control = isModal ? LoomPluginChromeControl(id: "close", symbol: "xmark", label: localize("Plugins.Close"))
             : LoomPluginChromeControl(id: "back", symbol: "chevron.left", label: localize("Plugins.Back"))
         guard let surface = buildSurface(item, session: session, record: record, size: size,
-                                         chromeInset: 0, leading: [control]) else { return false }
-        if isModal {
-            guard let window = panels.makeWindow(.dialog, CGRect(origin: .zero, size: size), record.manifest.name) else { session.cancel(); return false }
+                                         chromeInset: 0, leading: [control]) else {
+            window?.close()
+            return false
+        }
+        if let window {
             let modal = LoomPluginModal(surface: surface, window: window, parent: parent)
             self.modal = modal
             session.onCancel = { [weak self, weak modal] in self?.closeModal(modal) }

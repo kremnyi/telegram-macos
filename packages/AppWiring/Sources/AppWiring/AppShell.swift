@@ -14,6 +14,7 @@ open class AppShell<Context: AppAccountContext>: MainShellCore<Context> {
     private weak var newsReturnController: LoomScreenHost?
     private weak var newsReturnTab: LoomScreenHost?
     private var newsNavigationGeneration = 0
+    var pluginTabs: [String: LoomScreenController] = [:]
 
     public var hasNewsTab: Bool { tabController.index(of: news.controller) != nil }
 
@@ -38,10 +39,11 @@ open class AppShell<Context: AppAccountContext>: MainShellCore<Context> {
         }
     }
 
+    open override func didInstallTabs() { refreshPluginTabs() }
     open override func layoutChanged() { updateNewsReader() }
     open override func keepsTab(_ tab: LoomScreenHost?) -> Bool { super.keepsTab(tab) || tab === news.controller }
     open override func isChatPane(_ page: LoomScreenHost) -> Bool {
-        super.isChatPane(page) || ChatController<Context>.binding(page) != nil || PeerInfoSession<Context>.binding(page) != nil
+        super.isChatPane(page) || PluginMount.emptyPane(page) != nil || ChatController<Context>.binding(page) != nil || PeerInfoSession<Context>.binding(page) != nil
     }
     open override func controller(for tab: MainTab) -> LoomScreenHost? { tab == .news ? news.controller : super.controller(for: tab) }
     open override func makeTab(_ tab: MainTab) -> TabAnimatedItem? { tab == .news ? TabAnimatedItem(.sticker(.tab_news), controller: news.controller) : super.makeTab(tab) }

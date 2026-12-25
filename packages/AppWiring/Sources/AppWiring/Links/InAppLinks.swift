@@ -378,7 +378,7 @@ private func resolveConfirmedLink(_ inapp: inAppLink, window: PlatformWindow?, i
         resolver(context).story(username, storyId: storyId, messageId: messageId)
     case let .unsupportedScheme(link, context, path):
         if path == "plugin" || path == "plugins" {
-            afterComplete(AppLinks.shared.plugin(link, context))
+            afterComplete(TelegramLoomPlugins.link(link, context: context))
             return
         }
         _ = resolver(context).pending(context.engine.resolve.getDeepLinkInfo(path: path)).start(next: { info in

@@ -152,6 +152,8 @@ public extension AppHooks {
             }
         }
         hooks.requestUserLocation = LocationNavigation.requestLocation
+        hooks.isEmptyChatController = isEmptyChatPane
+        hooks.emptyChatTakesTyping = { PluginMount.emptyPane($0)?.page?.takeTyping() == true }
         return hooks
     }
 
