@@ -1,6 +1,7 @@
 import Foundation
 
 public final class ApiEnvironment {
+    public static var ownFolder: URL?
     public static var apiId:Int32 {
         return Int32(ProcessInfo.processInfo.environment["TELEGRAM_API_ID"] ?? "") ?? 9
     }
