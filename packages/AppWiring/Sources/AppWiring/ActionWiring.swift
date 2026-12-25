@@ -22,7 +22,6 @@ import InlineStickerLayer
 import InputDataUI
 import InputTextView
 import InputView
-import LockdownDialogs
 import LoomCore
 import LoomUI
 import MediaRecorder
@@ -115,12 +114,7 @@ public enum AppHooks {
 
     public static func media(_ account: @escaping () -> (any AppAccountContext)?) -> MediaRenderHooks {
         MediaRenderHooks(interactiveSymbolData: { account()?.diceCache.interactiveSymbolData(baseSymbol: $0, synchronous: $1) ?? .complete() },
-                         savePanel: { FeatureFilePanelsHooks.savePanel(file: $0, ext: $1, for: $2, defaultName: $3) }, showSavedPathSuccess: { FeatureFilePanelsHooks.showSavedPathSuccess($0) },
-                         activeWindow: { InputDataUIHooks.shared.mainWindow() }, confirmLockdownCategory: {
-            confirmLockdownCategory(for: $0, category: $1, scope: $2, title: $3, information: $4, action: $5, blockedInformation: $6, useLoomCaption: $7, completion: $8)
-        }, alert: { LoomAppUI.info($1, for: $0) }, toast: { window, text, button, callback in
-            LoomAppUI.toast(text, button: button, for: window, callback: callback.map { action in { _ in action() } })
-        }, presentStickerPreview: { QuickPreviewPlayback.present($0, window: $1, context: $2, initial: $3, tracksPress: $4) })
+                         presentStickerPreview: { QuickPreviewPlayback.present($0, window: $1, context: $2, initial: $3, tracksPress: $4) })
     }
 
     public static func install(account: @escaping () -> (any AppAccountContext)?) {
