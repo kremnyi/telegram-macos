@@ -10,6 +10,7 @@ from pathlib import Path
 PACKAGE = Path(__file__).resolve().parent
 ROOT = PACKAGE.parents[1]
 WINDOW = ROOT / "packages/Loom/Devkit/gpui"
+WEBKIT = ROOT / "packages/Loom/Devkit/webkit"
 CALLS = ROOT / "core-xprojects/calls/calls.py"
 CALL_ENGINE = ROOT / "core-xprojects/calls/build"
 FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
@@ -39,6 +40,14 @@ def build_helpers(output, jobs):
         for name in names:
             run("swift", "build", "--manifest-cache", "none", "--product", name, "--configuration", "release", "--jobs", jobs, cwd=folder)
             shutil.copy2(folder / ".build/release" / name, output / name)
+
+
+def build_web_helper(output, jobs):
+    if not shutil.which("pkg-config") or subprocess.run(["pkg-config", "--atleast-version=2.40", "webkit2gtk-4.1"], check=False).returncode:
+        print("Telegram is built without loom-webkit and shows no web pages: WebKitGTK 4.1 (libwebkit2gtk-4.1-dev) 2.40 or newer is missing", file=sys.stderr)
+        return
+    run("cargo", "build", "--locked", "--release", "--jobs", jobs, cwd=WEBKIT)
+    shutil.copy2(WEBKIT / "target/release/loom-webkit", output / "loom-webkit")
 
 
 def main():
@@ -73,6 +82,7 @@ def main():
             (shutil.copytree if file.is_dir() else shutil.copy2)(file, output / file.name, **({"dirs_exist_ok": True} if file.is_dir() else {}))
     else:
         build_helpers(output, options.jobs)
+        build_web_helper(output, options.jobs)
         for file in files:
             if not (output / file.name).exists():
                 (output / file.name).symlink_to(file, target_is_directory=file.is_dir())
