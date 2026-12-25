@@ -1,3 +1,4 @@
+import AppWiring
 import ChatCore
 import ChatHistoryModel
 import ChatInputPanel
@@ -20,7 +21,7 @@ enum StartChat {
     static func install() {
         ChatInputUIHooks.install(ChatInputUIHooks(bindEntertainment: { _ in }, wallet: ChatInputWalletHooks(), highlightRichTextSyntax: { $3(nil) },
                                                   isEntertainmentSidebarAvailable: { _ in false }, updateEntertainmentSidebar: { _ in }))
-        SceneEffectsHooks.install(.placeholder)
+        SceneEffectsHooks.install(sceneEffectsHooks())
         ChatNavigationHooks.install(ChatNavigationHooks())
         ChatHistoryModelHooks.installChat()
         MediaRecorderHooks.installChat()

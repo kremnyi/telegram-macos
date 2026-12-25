@@ -1,7 +1,9 @@
 import ApiCredentials
 import AppWiring
+import FeatureNavigation
 import Foundation
 import ImageDecodeXPC
+import InlineStickerLayer
 import InputDataUI
 import IsolatedProcess
 import LoomCore
@@ -9,6 +11,7 @@ import LoomUI
 import MediaRecorder
 import PlatformServices
 import Postbox
+import SceneEffects
 import SwiftSignalKit
 import TelegramCore
 import TelegramHelpers
@@ -443,5 +446,42 @@ final class AccountMediaTests: XCTestCase {
 
         AppHooks.install()
         VideoRecorderPresentationHooks.shared.closeModal()
+    }
+
+    func testTheEffectOfACustomReactionPlaysToItsEnd() throws {
+        let file = { (id: Int64, pack: StickerPackReference?) in
+            TelegramMediaFile(fileId: MediaId(namespace: Namespaces.Media.CloudFile, id: id), partialReference: nil, resource: Self.photoId, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil,
+                              mimeType: "image/webp", size: nil, attributes: [.CustomEmoji(isPremium: false, isSingleColor: false, alt: "🔥", packReference: pack)], alternativeRepresentations: [])
+        }
+        let emoji = file(9_100, nil), side = CGSize(width: 24, height: 24)
+        _ = Self.outcome(Self.account.postbox.transaction { $0.storeMediaIfNotPresent(media: emoji) })
+        StartTheme.install { .standart }
+        StartChat.install()
+        let hooks = SceneEffectsHooks.shared, window = PortableWindow(size: CGSize(width: 200, height: 200))
+        let context = StartContext(Self.account, shared: Self.shared, window: window, environment: LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) })
+        XCTAssertNotNil(hooks.customReactionFallbackData())
+        XCTAssertEqual([nil, .id(id: 1, accessHash: 0), .id(id: 773_947_703_670_341_676, accessHash: 0)].map { hooks.isDefaultStatusesPack(file(9_101, $0)) }, [false, false, true])
+        let sticker = try XCTUnwrap(hooks.inlineStickerContent(context, 9_100, nil).make?(side) as? InlineStickerItemLayer)
+        XCTAssertTrue(Self.wait { sticker.file == emoji })
+        XCTAssertEqual(sticker.size, side)
+        XCTAssertEqual(sticker.isPlayable, true)
+
+        var ends = 0
+        let effect = try XCTUnwrap(FeatureSceneEffectsHooks.reactionSlot(frame: window.root.bounds, context: context, fileId: 9_100) { ends += 1 }), view = try XCTUnwrap(effect.view as? LoomView)
+        window.root.addSubview(view)
+        XCTAssertTrue(Self.wait(20) {
+            view.updateNow()
+            return ends > 0
+        })
+        XCTAssertEqual(ends, 1)
+        XCTAssertNil(view.superview)
+
+        let reaction = AvailableReactions.Reaction(isEnabled: true, isPremium: false, value: .builtin("🔥"), title: "", staticIcon: emoji, appearAnimation: emoji, selectAnimation: emoji, activateAnimation: emoji, effectAnimation: emoji, aroundAnimation: emoji, centerAnimation: nil)
+        for (reactions, plays) in [([], false), ([reaction], true)] {
+            context.reactions.installAvailable(AvailableReactions(hash: 0, reactions: reactions))
+            let loaded = try XCTUnwrap(Self.outcome(hooks.loadCustomReactionFileAndAnimation(context, 9_100, side)).value)
+            XCTAssertEqual(loaded.0, emoji)
+            XCTAssertEqual(loaded.1 != nil, plays)
+        }
     }
 }
