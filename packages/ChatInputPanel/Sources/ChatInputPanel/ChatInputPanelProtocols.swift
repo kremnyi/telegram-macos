@@ -2,7 +2,7 @@ import ChatCore
 import LoomUI
 import LoomCore
 import InputView
-import Foundation; import InputTextView
+import Foundation
 import Postbox
 import RichTextEditorCore; import struct RichTextEditorCore.Document
 import RichTextEditorViews
@@ -37,11 +37,6 @@ public protocol ChatInputRichDraftPreview: AnyObject {
     func redoInline()
     func relayout(width: CGFloat) -> CGFloat
     func update(instantPage: InstantPage, width: CGFloat, chatInteraction: ChatInteraction?, theme: TelegramPresentationTheme) -> CGFloat
-}
-
-public protocol ChatInputDocumentPasteCoordinator: AnyObject {
-    func paste(_ signal: Signal<RichTextPaste, NoError>, interaction: ChatInteraction, completion: @escaping (RichTextPaste, (Updated_ChatTextInputState) -> Void) -> Void)
-    func dispose()
 }
 
 public enum ChatInputRichTextEditorSeed {
@@ -86,9 +81,6 @@ public enum ChatInputRichTextEditorLink {
 public struct ChatInputPanelHooks {
     public var showRichTextEditor: (ChatInteraction, ChatInputRichTextEditorSeed, (() -> ModalMorphRegion?)?) -> Void = { _, _, _ in }
     public var makeRichDraftPreview: () -> (any ChatInputRichDraftPreview)? = { nil }
-    public var makeDocumentPasteCoordinator: () -> (any ChatInputDocumentPasteCoordinator)? = { nil }
-    public var processPasteboard: (PlatformPasteboard, ChatInteraction, HandlerWindow) -> Bool = { _, _, _ in false }
-    public var pasteboardRichText: (PlatformPasteboard) -> Signal<RichTextPaste, NoError>? = { _ in nil }
 
     public init() {}
     public static var shared = ChatInputPanelHooks()

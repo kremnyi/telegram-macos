@@ -5,7 +5,6 @@ import ChatCore
 import ChatHistoryModel
 import ChatInputPanel
 import InputDataUI
-import InputTextView
 import LoomUI
 import Postbox
 import RichTextEditorCore
@@ -26,17 +25,12 @@ private let installChatInputPanelHooksOnce: Void = {
         if #available(macOS 12, *) { return ChatRichDraftEditorMount() }
         return ChatReadOnlyRichDraftMount()
     }
-    hooks.makeDocumentPasteCoordinator = { ChatDocumentPasteCoordinator() }
-    hooks.processPasteboard = { InputPasteboardParser.proccess(pasteboard: $0, chatInteraction: $1, window: $2) }
-    hooks.pasteboardRichText = InputPasteboardParser.richText
     ChatInputPanelHooks.shared = hooks
 }()
 
 func installChatInputPanelHooksIfNeeded() {
     _ = installChatInputPanelHooksOnce
 }
-
-extension ChatDocumentPasteCoordinator: ChatInputDocumentPasteCoordinator {}
 
 extension ChatInteraction: ChatVoiceTranscriptionInteraction {
     public func dictationChatLanguageSignal() -> Signal<String?, NoError> {
