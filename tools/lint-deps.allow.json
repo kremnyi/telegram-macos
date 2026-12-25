@@ -25,7 +25,6 @@
   "AppWiring -> PeerMediaUI": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
   "AppWiring -> PeerModerationUI": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
   "AppWiring -> StatisticsUI": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
-  "AppWiring -> StoriesUI": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
   "AppWiring -> ChatModeTypes": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
   "AppWiring -> PollResultsUI": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
   "AppWiring -> TelegramHelpers": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
