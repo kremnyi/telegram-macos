@@ -648,6 +648,22 @@ public final class ChatLoomDrawnAudioLive: APDelegate {
 
     public func playerSource(stableId: UInt32) -> String { "\(Self.playerPrefix)\(stableId)" }
 
+    func modelSource(_ message: Message, file: TelegramMediaFile, ink: PlatformColor) -> String {
+        "\(Self.modelPrefix)\(message.stableId):\(file.fileId.id):\(ChatLoomTextBubble.color(ink)):\(theme.colors.isDark)"
+    }
+
+    func modelControl(source: String) -> LoomNativeControl? {
+        guard source.hasPrefix(Self.modelPrefix), let id = source.dropFirst(Self.modelPrefix.count).split(separator: ":").first.flatMap({ UInt32($0) }),
+              let entry = entry(stableId: id) else { return nil }
+        func current(_ action: @escaping (ChatLoomDrawnAudioLive, Tracked) -> Void) -> () -> Void {
+            { [weak self] in if let self, let entry = self.entry(stableId: id) { action(self, entry) } }
+        }
+        return ChatLoomModelPreview(context: context, file: entry.file, presentation: entry.parameters.presentation,
+                                    restricted: entry.parameters.isProtected || entry.message.containsSecretMedia,
+                                    isSelecting: { [weak self] in self?.entry(stableId: id)?.item?.chatInteraction.presentation.state == .selecting },
+                                    fetch: current { $0.fetch($1, userInitiated: true) }, fallback: current { $0.openFile($1) })
+    }
+
     private func entry(stableId: UInt32) -> Tracked? {
         tracked.values.first { $0.message.stableId == stableId && isCurrent($0) }
     }
@@ -667,6 +683,8 @@ public final class ChatLoomDrawnAudioLive: APDelegate {
     private static let playerPrefix = prefix + "player:"
 
     private static let lottiePrefix = prefix + "lottie:"
+
+    private static let modelPrefix = prefix + "model:"
 
     private static func transcribeFamily(_ state: String) -> String {
         if state.hasPrefix("expanded") { return "expanded" }
@@ -863,20 +881,24 @@ public final class ChatLoomDrawnAudioImages: LoomImageSource {
 }
 
 final class ChatLoomModelPreview: LoomHostedControl {
-    private let preview: ChatModelPreviewView
+    let preview: ChatModelPreviewView
     private let disposable = MetaDisposable()
     private var lease: MediaBoxPlaintextLease?
     private var path: String?
     private let context: any AccountContextProtocol
     private let file: TelegramMediaFile
     private let restricted: Bool
+    private let isSelecting: () -> Bool
+
+    override var hitPolicy: LoomNativeHitPolicy { isSelecting() ? .none : .view }
 
     init?(context: any AccountContextProtocol, file: TelegramMediaFile, presentation: ChatMediaPresentation, restricted: Bool,
-          fetch: @escaping () -> Void, fallback: @escaping () -> Void) {
+          isSelecting: @escaping () -> Bool = { false }, fetch: @escaping () -> Void, fallback: @escaping () -> Void) {
         guard let slot = LoomNativeSlots.slot("model.preview.bubble", ()), let owner = slot.owner as? ChatModelPreviewView else { return nil }
         self.context = context
         self.file = file
         self.restricted = restricted
+        self.isSelecting = isSelecting
         preview = owner
         super.init(slot.view)
         preview.fetchHandler = fetch

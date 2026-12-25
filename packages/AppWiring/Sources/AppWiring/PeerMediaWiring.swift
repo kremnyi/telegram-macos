@@ -22,6 +22,7 @@ public enum AppHooks {
         PeerMediaUIHooks.install(peerMediaHooks())
         PeerPickerHooks.install(peerPickerHooks())
         VideoRecorderPresentationHooks.shared = videoRecorderPresentationHooks()
+        installModelPreviews()
         var stars = StarsHooks()
         stars.premiumValueIsBusiness = { $0.isBusiness }
         StarsHooks.install(stars)
