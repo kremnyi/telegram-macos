@@ -2,6 +2,7 @@ import LoomUI
 import FeatureNavigation
 import ImageDecodeXPC
 import AppAnalytics
+import AppWiring
 import TelegramContext
 import Foundation
 import WalletUI
@@ -24,7 +25,6 @@ import AvatarEditorUI
 import HiddenChats
 import HTMLBubbles
 import TelegramCallsCore
-import PreviewSenderUI
 import StarsUI
 import FeatureScreensUI
 import ChatExportUI
@@ -70,12 +70,7 @@ func installChatUIHooks() {
         PeerInfoSession.push(navigation: source?.navigationController ?? context.bindings.rootNavigation(), context: context.concrete, peerId: peerId, threadInfo: threadInfo, stories: stories, mediaMode: mediaMode, albumId: albumId, analyticsContext: origin)
     }
     hooks.restoreInlineAudioPlayer = { navigation, controller, context, attachVisible in InlineAudioPlayer(controller: controller, context: context.concrete, attachVisible: attachVisible).show(in: navigation) }
-    hooks.showPreviewSender = { urls, chatInteraction, asMedia, caption, origin, journey, validate, region in
-        let modal = LoomScreens.modal("media.preview_sender", context: chatInteraction.context, state: ["asMedia": .bool(asMedia), "chatComposer": true],
-            native: ["urls": urls, "interaction": chatInteraction, "caption": caption as Any, "analyticsContext": origin])
-        guard let preview = AttachmentComposer.validated(modal, journey: journey, validate: validate) else { return }
-        LoomScreens.present(preview, for: chatInteraction.context.window, source: .region(region))
-    }
+    hooks.showPreviewSender = showPreviewSender
     hooks.requestOrJoinGroupCall = { context, peerId, joinAs, initialCall, initialInfo, joinHash, reference in
         requestOrJoinGroupCall(context: context.concrete, peerId: peerId, joinAs: joinAs, initialCall: initialCall, initialInfo: initialInfo, joinHash: joinHash, reference: reference) |> map(mapGroupCallJoinResult)
     }

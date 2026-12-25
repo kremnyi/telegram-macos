@@ -368,6 +368,14 @@ func previewSenderChatHooks() -> PreviewSenderChatHooks {
     return hooks
 }
 
+public let showPreviewSender: ChatUIHooks.PreviewSender = { urls, interaction, asMedia, caption, origin, journey, validate, region in
+    let context = interaction.interactionContext
+    let modal = LoomScreens.modal("media.preview_sender", context: context, state: ["asMedia": .bool(asMedia), "chatComposer": true],
+        native: ["urls": urls, "interaction": interaction, "caption": caption as Any, "analyticsContext": origin])
+    guard let preview = AttachmentComposer.validated(modal, journey: journey, validate: validate) else { return }
+    LoomScreens.present(preview, for: context.window, source: .region(region))
+}
+
 func installPreviewSenderAppActions() {
     AppActions.register(.previewSenderMakeEmojies) { context, presentation in
         let panel = EmojiesPanel()

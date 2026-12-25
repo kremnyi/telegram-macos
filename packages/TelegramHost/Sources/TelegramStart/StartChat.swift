@@ -1,3 +1,4 @@
+import AppWiring
 import ChatCore
 import ChatHistoryModel
 import ChatInputPanel
@@ -29,6 +30,7 @@ enum StartChat {
                                     copiedLinkURL: { ($0 as? StartChatLink)?.link }))
         var hooks = ChatUIHooks()
         hooks.bind { ($0 as? StartContext)?.loomAppData }
+        hooks.showPreviewSender = showPreviewSender
         ChatUIHooks.install(hooks)
         presentation()
         ChatLoomScreens.register()
