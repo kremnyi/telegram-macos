@@ -31,18 +31,17 @@ final class Pinentry: SecurityKeyDialog {
 
     private let folders: [String]
 
-    init(folders: [String] = (ProcessInfo.processInfo.environment["PATH"] ?? "").components(separatedBy: ":") + ["/usr/bin", "/usr/local/bin", "/bin"]) {
-        self.folders = folders.filter { $0.hasPrefix("/") }
+    init(folders: [String] = programFolders) {
+        self.folders = folders
     }
 
     func ask(_ question: SecurityKeyQuestion, while check: () throws -> Void) throws -> SecurityKeyReply {
-        let candidates = Self.programs.lazy.flatMap { program in self.folders.lazy.map { $0 + "/" + program } }
         var ends: [Int32] = [-1, -1]
-        guard let program = candidates.first(where: FileManager.default.isExecutableFile),
+        guard let program = installedProgram(Self.programs, in: folders),
               socketpair(AF_UNIX, streamSocket, 0, &ends) == 0 else { throw SecurityKeyFailure.noPINProgram }
         let socket = LinuxDescriptor(ends[0]), remote = FileHandle(fileDescriptor: ends[1], closeOnDealloc: true)
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: program)
+        process.executableURL = program
         process.standardInput = remote
         process.standardOutput = remote
         process.standardError = FileHandle.nullDevice

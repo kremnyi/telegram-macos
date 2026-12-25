@@ -12,6 +12,7 @@ public protocol PortalBus: AnyObject {
 
 public final class PortalFilePanels: PlatformFilePanels {
     private let bus: PortalBus
+    private let dialog: DesktopFileDialog
     private let registry: DesktopFilePanelRegistry
     private let mimeTypeLookup: (String) -> String?
     private let filenameExtensionLookup: (String) -> String?
@@ -28,9 +29,10 @@ public final class PortalFilePanels: PlatformFilePanels {
         self.init(bus: bus, deliver: deliver, mimeType: LinuxFileIcons.mimeType(forExtension:), filenameExtension: LinuxFileIcons.filenameExtension(forMIMEType:))
     }
 
-    init(bus: PortalBus, deliver: @escaping (@escaping () -> Void) -> Void,
+    init(bus: PortalBus, dialog: DesktopFileDialog = DesktopFileDialog(), deliver: @escaping (@escaping () -> Void) -> Void,
          mimeType: @escaping (String) -> String?, filenameExtension: @escaping (String) -> String?) {
         self.bus = bus
+        self.dialog = dialog
         self.mimeTypeLookup = mimeType
         self.filenameExtensionLookup = filenameExtension
         self.registry = DesktopFilePanelRegistry(deliver: deliver) { window, cancel in
@@ -71,7 +73,11 @@ public final class PortalFilePanels: PlatformFilePanels {
                 onServiceLoss: bus.onServiceLoss,
                 send: { bus.send(request, reply: $0) },
                 close: { [bus] in bus.close(handle: $0) },
-                mapResponse: result
+                mapResponse: result,
+                unavailable: { [dialog] in
+                    guard panel.isOpen, let cancel = dialog.show(request, completion: { panel.complete(result($0)) }) else { return panel.complete(.failed) }
+                    panel.setCancelHandler(cancel)
+                }
             )
         }
     }
@@ -85,7 +91,8 @@ func runPortalRequest<Response, Value>(
     send: (@escaping (String?) -> Void) -> Void,
     close: ((String) -> Void)? = nil,
     mapResponse: @escaping (Response) -> PlatformPanelResult<Value>,
-    failure: PlatformPanelResult<Value> = .failed
+    failure: PlatformPanelResult<Value> = .failed,
+    unavailable: (() -> Void)? = nil
 ) {
     let handles = PortalHandleState(expectedHandle: expectedHandle)
     let listen: (String) -> PlatformObservation = { [weak panel] handle in
@@ -100,7 +107,7 @@ func runPortalRequest<Response, Value>(
     panel.keep(onServiceLoss { [weak panel] in panel?.complete(failure) })
     guard panel.isOpen else { return }
     send { handle in
-        guard let handle else { return panel.complete(failure) }
+        guard let handle else { return unavailable?() ?? panel.complete(failure) }
         if let old = handles.switchTo(actualHandle: handle), panel.isOpen {
             old.cancel()
             _ = listen(handle)
