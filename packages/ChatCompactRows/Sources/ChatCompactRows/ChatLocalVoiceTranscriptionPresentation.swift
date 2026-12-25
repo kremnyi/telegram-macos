@@ -1,5 +1,4 @@
 import Colors
-import ChatCompactRows
 import ChatCore
 import ChatHistoryModel
 import TelegramCore
@@ -7,42 +6,32 @@ import Postbox
 import TelegramTheme
 
 extension ChatMediaVoiceLayoutParameters.TranscribeData {
-    struct LocalState {
-        let state: ChatMediaVoiceLayoutParameters.TranscribeState
-        let transcript: LocalVoiceTranscript?
-        let pending: Bool
-    }
-
-    static func localState(_ message: Message, entry: ChatHistoryEntry) -> LocalState {
+    static func localState(_ message: Message, entry: ChatHistoryEntry) -> (state: ChatMediaVoiceLayoutParameters.TranscribeState, transcript: LocalVoiceTranscript?, pending: Bool) {
         switch entry.additionalData.localVoiceTranscription {
         case let .loading(resourceId):
             let text = LocalVoiceTranscript.finishedCloud(in: message, resourceId: resourceId)
-            return .init(state: .state(text == nil ? .loading : .revealed(true)), transcript: text, pending: true)
+            return (.state(text == nil ? .loading : .revealed(true)), text, true)
         case let .running(current):
-            return .init(state: .state(.revealed(true)), transcript: current, pending: true)
+            return (.state(.revealed(true)), current, true)
         case let .revealed(current), let .preview(current):
-            return .init(state: .state(.revealed(true)), transcript: current, pending: false)
+            return (.state(.revealed(true)), current, false)
         case let .collapsed(current):
             let match = entry.additionalData.highlightFoundText != nil
-            return .init(state: .state(match ? .revealed(true) : .collapsed(true)), transcript: match ? current : nil, pending: false)
+            return (.state(match ? .revealed(true) : .collapsed(true)), match ? current : nil, false)
         case .failed:
-            return .init(state: .state(.revealed(false)), transcript: nil, pending: false)
+            return (.state(.revealed(false)), nil, false)
         case nil:
             guard let file = LocalVoiceTranscript.voiceFile(in: message),
                   let text = LocalVoiceTranscript.stored(in: message, resourceId: file.resource.id.stringRepresentation)
-                    ?? LocalVoiceTranscript.finishedCloud(in: message, resourceId: file.resource.id.stringRepresentation) else {
-                return .init(state: .possible, transcript: nil, pending: false)
-            }
-            return .init(state: .state(file.isVoice ? .revealed(true) : .collapsed(true)), transcript: file.isVoice ? text : nil, pending: false)
+                    ?? LocalVoiceTranscript.finishedCloud(in: message, resourceId: file.resource.id.stringRepresentation) else { return (.possible, nil, false) }
+            return (.state(file.isVoice ? .revealed(true) : .collapsed(true)), file.isVoice ? text : nil, false)
         }
     }
 
     static func local(_ message: Message, entry: ChatHistoryEntry, interaction: ChatInteraction, theme: TelegramPresentationTheme,
                       grayText: PlatformColor, incoming: Bool, bubbled: Bool) -> ChatMediaVoiceLayoutParameters.TranscribeData {
         let query = entry.additionalData.highlightFoundText?.query
-        let local = localState(message, entry: entry)
-        let state = local.state
-        let transcript = local.transcript
+        let (state, transcript, pending) = localState(message, entry: entry)
         let preview: Bool
         switch entry.additionalData.localVoiceTranscription {
         case .preview: preview = true
@@ -59,7 +48,7 @@ extension ChatMediaVoiceLayoutParameters.TranscribeData {
             ChatCompactAttachmentItem.transcript($0, color: color, message: message, interaction: interaction, presentation: theme,
                                                  incoming: incoming, bubbled: bubbled, query: query)
         }
-        return .init(state: state, transcript: text, isPending: local.pending, isTranslateLoading: entry.additionalData.transcribeTranslateLoading,
+        return .init(state: state, transcript: text, isPending: pending, isTranslateLoading: entry.additionalData.transcribeTranslateLoading,
                      fontColor: color, backgroundColor: background, timedWords: translation == nil ? transcript?.words ?? [] : [], preview: preview)
     }
 }

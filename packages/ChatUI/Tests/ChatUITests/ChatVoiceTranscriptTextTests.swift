@@ -1,4 +1,4 @@
-import InlineStickerLayer; import Foundation
+import InlineStickerLayer; import InputDataUI; import Foundation
 import ChatCompactRows; import ChatCore; import ChatHistoryModel; import ChatModeTypes
 import LoomUI
 import Postbox; import TelegramCore; import TelegramTheme
@@ -68,21 +68,21 @@ final class ChatVoiceTranscriptTextTests: XCTestCase {
 extension ChatHistoryMediaModeTests {
     func testTranscriptCopyProtectionColorsAndFailedErrorStyling() throws {
         applyMacEnglishStrings()
-        installChatCompactRowsHooksIfNeeded()
-        let restrict = ChatCompactRowsHooks.shared.restrictCopyingWhen
-        try cardContext { _, peer, interaction in
-            do {
-                defer { ChatCompactRowsHooks.shared.restrictCopyingWhen = restrict }
-                for protected in [false, true] {
-                    let message = bubbleMessage(flags: protected ? [.Incoming, .CopyProtected] : [.Incoming], peer: peer, author: peer, media: [])
-                    var isBlocked: (() -> Bool)?, restricted: TextViewInteractions?
-                    ChatCompactRowsHooks.shared.restrictCopyingWhen = { interactions, limited, chat, blocked in
-                        XCTAssertTrue(limited.id == message.id && chat === interaction)
-                        restricted = interactions; isBlocked = blocked
-                    }
-                    let label = try transcriptLabel(ChatCompactAttachmentItem.transcript("Some words", color: .black, message: message, interaction: interaction, presentation: theme, incoming: true, bubbled: true), width: 300)
-                    XCTAssertTrue(isBlocked?() == protected && restricted === label.interactions && label.mayItems == !protected && label.alwaysStaticItems)
+        let toast = LoomToast.presentProvider
+        defer { LoomToast.presentProvider = toast }
+        try cardContext { context, peer, interaction in
+            let window = context.playbackWindow
+            context.playbackWindow = UITestBootstrap.window()
+            defer { context.playbackWindow = window }
+            for protected in [false, true] {
+                var notices = 0
+                LoomToast.presentProvider = { _, _ in
+                    notices += 1
+                    return nil
                 }
+                let message = bubbleMessage(flags: protected ? [.Incoming, .CopyProtected] : [.Incoming], peer: peer, author: peer, media: [])
+                let label = try transcriptLabel(ChatCompactAttachmentItem.transcript("Some words", color: .black, message: message, interaction: interaction, presentation: theme, incoming: true, bubbled: true), width: 300)
+                XCTAssertTrue(label.interactions.copy?() == protected && notices == (protected ? 1 : 0) && label.mayItems == !protected && label.alwaysStaticItems)
             }
 
             let plainMsg = bubbleMessage(flags: [.Incoming], peer: peer, author: peer, media: [])

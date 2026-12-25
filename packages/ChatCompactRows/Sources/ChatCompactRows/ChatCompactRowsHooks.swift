@@ -12,38 +12,16 @@ import LoomUI; import PlatformServices; import FoundationUtils
 import InputView
 import TelegramContext
 import TelegramCore
-import TelegramTheme
-
-public protocol ChatCompactServicePayload {
-    var suggestPostHeader: ChatServicePayloads.SuggestpostHeader? { get }
-    var imageArguments: TransformImageArguments? { get }
-    var suggestPhotoData: ChatServicePayloads.SuggestPhotoData? { get }
-    var wallpaperData: ChatServicePayloads.WallpaperData? { get }
-    var setThemeData: ChatServicePayloads.SetThemeData? { get }
-    var communityChangedData: ChatServicePayloads.CommunityChangedData? { get }
-    var giftData: ChatServicePayloads.GiftData? { get }
-}
 
 public struct ChatCompactRowsHooks {
     public static var shared = ChatCompactRowsHooks()
 
     public var chatMenuItems: (Message, ChatHistoryEntry?, (ChatDrawnSelectableText?, LinkType?)?, ChatInteraction) -> Signal<[ContextMenuItem], NoError> = { _, _, _, _ in .complete() }
-    public var openLocationPreview: (any AccountContextProtocol, TelegramMediaMap, Peer?, MessageId) -> Void = { _, _, _, _ in }
-    public var contentSize: (Media, CGFloat) -> NSSize = { _, _ in .zero }
-    public var audioMediaKind: (TelegramMediaFile) -> ChatLoomDrawnAudio.Kind? = { _ in nil }
     public var activateSticker: (ChatCompactStickerItem) -> Bool = { _ in false }
-    public var restrictCopyingWhen: (TextViewInteractions, Message, ChatInteraction, @escaping () -> Bool) -> Void = { _, _, _, _ in }
     public var isRichShowMoreExpanded: (MessageId) -> Bool = { _ in false }
     public var historyListItem: (AnyObject, Int) -> HostedRowItem? = { _, _ in nil }
     public var serviceAction: (ChatHistoryEntry) -> TelegramMediaAction? = { _ in nil }
-    public var makeServiceContent: (Message, TelegramMediaAction, ChatInteraction, any AccountContextProtocol, ChatHistoryEntry, TelegramPresentationTheme, ChatTextComposer) -> (any ChatCompactServicePayload)? = { _, _, _, _, _, _, _ in nil }
-    public var applyBoldMarkup: (ChatTextComposer) -> Void = { _ in }
     public var makeReactionPeerMenuItem: (@escaping () -> Void, Peer, any AccountContextProtocol, ChatReactionsLayout.Reaction.Source, Int32?, Message, MessageReaction.Reaction, AnalyticsContext) -> ContextMenuItem = { handler, peer, _, _, _, _, _, _ in ContextMenuItem(peer.displayTitle, handler: handler) }
-    public var localVoiceTranscription: (Message, ChatHistoryEntry, ChatInteraction, TelegramPresentationTheme, PlatformColor, Bool, Bool) -> ChatMediaVoiceLayoutParameters.TranscribeData? = { _, _, _, _, _, _, _ in nil }
-    public var localVoiceTranscriptionState: (Message, ChatHistoryEntry) -> (state: ChatMediaVoiceLayoutParameters.TranscribeState, pending: Bool) = { _, _ in (.state(.collapsed(false)), false) }
-    public var scrambleSymbols: [String] = []
-    public var scrambleAllSymbols: [String] = []
-    public var scrambleDuration: Double = 0.25
 
     public init() {}
 }
@@ -110,11 +88,24 @@ public enum ChatCompactRowHelpers {
     }
 }
 
-extension TelegramMediaFile {
-    var isChatStaticSticker: Bool {
-        guard mimeType == "image/webp", isSticker, !isAnimated, !isVideo, !isVoice, !isMusic else {
-            return isStaticSticker
-        }
-        return elapsedSize <= 512 * 1024
+public func showCopyRestriction(_ message: Message, chatInteraction: ChatInteraction) -> Bool {
+    guard message.isCopyProtected(cachedData: chatInteraction.presentation.cachedData) else { return false }
+    showProtectedCopyAlert(message, for: chatInteraction.interactionContext.window)
+    return true
+}
+
+public func restrictCopying(_ interactions: TextViewInteractions, message: Message, chatInteraction: ChatInteraction, isBlocked: @escaping () -> Bool) {
+    let copy = interactions.copy, processURL = interactions.processURL, makeLinkType = interactions.makeLinkType
+    let explain = { [weak chatInteraction] in
+        if let chatInteraction { _ = showCopyRestriction(message, chatInteraction: chatInteraction) }
+    }
+    interactions.copy = {
+        guard isBlocked() else { return copy?() ?? false }
+        explain()
+        return true
+    }
+    interactions.processURL = { link in
+        guard case .code = makeLinkType((link, "")), isBlocked() else { return processURL(link) }
+        explain()
     }
 }
