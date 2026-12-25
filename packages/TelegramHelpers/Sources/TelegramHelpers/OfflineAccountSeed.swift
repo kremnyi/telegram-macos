@@ -249,6 +249,19 @@ public enum OfflineAccountSeed {
         transaction.closeHistoryRange(peerId: channelId, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
     }
 
+    private static func sampleStory(peerId: PeerId, id: Int32, media: Media, text: String, timestamp: Int32, expiration: Int32) -> Stories.StoredItem {
+        return .item(Stories.Item(id: id, timestamp: timestamp, expirationTimestamp: expiration, media: media, alternativeMediaList: [], mediaAreas: [], text: text, entities: [], views: nil, privacy: nil, isPinned: false, isExpired: false,
+                                  isPublic: false, isCloseFriends: false, isContacts: false, isSelectedContacts: false, isForwardingDisabled: false, isEdited: false, isMy: false, myReaction: nil, forwardInfo: nil, music: nil, authorId: peerId, folderIds: nil))
+    }
+
+    private static func storyPicture(_ item: Item) -> TelegramMediaImage {
+        return TelegramMediaImage(imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: item.id), representations: [TelegramMediaImageRepresentation(dimensions: PixelDimensions(width: 640, height: 360), resource: resource(item), progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false)], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
+    }
+
+    private static func storyFilm(_ item: Item) -> TelegramMediaFile {
+        return file(item, mimeType: "video/mp4", size: 311_487, attributes: [.Video(duration: 3, size: PixelDimensions(width: 640, height: 360), flags: [.supportsStreaming], preloadSize: nil, coverTime: nil, videoCodec: nil), .FileName(fileName: item.fixture)])
+    }
+
     private static func populateStoryChats(transaction: Transaction, timestamp: Int32) {
         let names = ["Anna", "Boris", "Clara", "Dmitri", "Elena", "Fyodor", "Galina", "Igor", "Julia", "Kirill", "Lydia", "Maya", "Nina", "Oleg", "Polina", "Roman", "Sofia", "Timur", "Vera", "Yuri"]
         let peers = names.enumerated().map { index, name in
@@ -265,9 +278,16 @@ public enum OfflineAccountSeed {
         for (index, peer) in peers.enumerated() {
             let group = peer.storiesHidden == true ? Namespaces.PeerGroup.archive : PeerGroupId.root
             let date = timestamp - Int32(index + 2) * 60
-            let story = Stories.StoredItem.placeholder(Stories.Placeholder(id: 1, timestamp: date, expirationTimestamp: expiration, isCloseFriends: false, isLiveItem: false))
-            if let value = CodableEntry(story), let state = CodableEntry(Stories.PeerState(maxReadId: 0)) {
-                transaction.setStoryItems(peerId: peer.id, items: [StoryItemsTableEntry(value: value, id: story.id, expirationTimestamp: expiration, isCloseFriends: false, isLiveStream: false)])
+            let stories: [Stories.StoredItem]
+            switch index {
+            case 0: stories = [sampleStory(peerId: peer.id, id: 1, media: storyPicture(items[0]), text: "A story from the lab", timestamp: date, expiration: expiration),
+                               sampleStory(peerId: peer.id, id: 2, media: storyPicture(items[1]), text: "The second story", timestamp: date + 30, expiration: expiration)]
+            case 1: stories = [sampleStory(peerId: peer.id, id: 1, media: storyFilm(items[2]), text: "A film from the lab", timestamp: date, expiration: expiration)]
+            default: stories = [.placeholder(Stories.Placeholder(id: 1, timestamp: date, expirationTimestamp: expiration, isCloseFriends: false, isLiveItem: false))]
+            }
+            let entries = stories.compactMap { story in CodableEntry(story).map { StoryItemsTableEntry(value: $0, id: story.id, expirationTimestamp: expiration, isCloseFriends: false, isLiveStream: false) } }
+            if entries.count == stories.count, let state = CodableEntry(Stories.PeerState(maxReadId: 0)) {
+                transaction.setStoryItems(peerId: peer.id, items: entries)
                 transaction.setPeerStoryState(peerId: peer.id, state: StoredStoryPeerState(entry: state, maxSeenId: 0))
             }
             transaction.updatePeerChatListInclusion(peer.id, inclusion: .ifHasMessagesOrOneOf(groupId: group, pinningIndex: nil, minTimestamp: nil))

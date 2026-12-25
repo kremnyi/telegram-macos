@@ -15,6 +15,7 @@ import TelegramUtils
 
 public protocol AppAccountContext: AccountContextProtocol, DiceCacheContextProviding, LoomUIContextProviding, SidebarUIEnvironment, FolderSharingUIEnvironment, LoomAppDataAccountProviding {
     var mediaContentSettings: ValuePromise<ContentSettingsConfiguration> { get }
+    var storiesBlockedPeersContext: BlockedPeersContext { get }
     var meUrlHost: String { get }
     var layout: SplitViewState { get set }
     var visibleRecentlyPeerUsed: [PeerId] { get }

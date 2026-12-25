@@ -65,8 +65,8 @@ public final class TelegramStart {
         if let encryption = folder.encryption { open(encryption) } else { lock = StartLock(folder, window: window, isDark: isDark, warn: warn, opened: open) }
     }
 
-    public func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil) {
-        whenOpen { $0.start(first: screen, state: state, sample: sample) }
+    public func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil, story: Int64? = nil) {
+        whenOpen { $0.start(first: screen, state: state, sample: sample, story: story) }
     }
 
     public func open(_ id: String, state: [String: Value] = [:]) -> Bool {

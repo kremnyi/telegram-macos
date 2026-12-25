@@ -40,6 +40,7 @@ final class StartApp {
     private var signIn: SignIn?
     private var context: StartContext?
     private var main: MainWindow?
+    private var storyToOpen: PeerId?
     private var notifications: StartNotifications?
     private var pages: LoomNavigationHost { main?.pages ?? navigation }
     private lazy var environment = LoomUIEnvironment(themeKey: { ObjectIdentifier(theme) }, retheme: { $0.theme = AppTheme.loomTheme(theme) }) { [libraries] in libraries.context() }
@@ -71,6 +72,7 @@ final class StartApp {
         openings.loginCode = { [weak self] in self?.signIn?.applyExternalLoginCode($0) }
         installLinks(openings)
         StartChat.install()
+        StartStories.install()
         installCalls(shared: { [shared] in shared }, accountContext: { id in StartContext.current.flatMap { $0.account.id == id ? $0 : nil } }, activeWindow: { [window] in window })
         HiddenChatsCoordinator.shared.install(rootPath: folder.url.path, accountManager: shared.accountManager, isPasscodeLocked: shared.isPasscodeLocked, context: { [weak self] in self?.context },
                                               showEmptyPage: { [weak self] in self?.main?.showEmptyPage(isPrivate: $0) })
@@ -119,7 +121,8 @@ final class StartApp {
         }))
     }
 
-    func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil) {
+    func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil, story: Int64? = nil) {
+        storyToOpen = story.map { PeerId($0) }
         let accounts = shared.openAccounts!
         presence = AccountPresence(accounts, isLocked: { [shared] in shared.lock.state.isLocked })
         subscriptions.add((accounts.states |> deliverOnMainQueue).start(next: { [window] _ in DatabaseUpgradeOverlay.existing(in: window)?.dismiss() }))
@@ -154,6 +157,10 @@ final class StartApp {
         context = account.map { StartContext($0, shared: shared, window: window, environment: environment) }
         main = context.map { MainWindow($0, window: window, first: shared.getLaunchActionOnce(for: $0.account.id)) }
         main?.hide(shared.lock.state.isPasscodeLocked)
+        if let peerId = storyToOpen, let context {
+            storyToOpen = nil
+            StartStories.open(peerId, context: context)
+        }
         if context != nil { AppHooks.prepareMenuIcons() }
         HiddenChatsCoordinator.shared.leaveAll()
         if let context { HiddenChatsCoordinator.shared.reconcilePins(context: context) }
