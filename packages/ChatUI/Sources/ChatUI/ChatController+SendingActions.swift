@@ -5,6 +5,7 @@ import TelegramCore
 import Postbox
 import SwiftSignalKit
 import ChatHistoryModel
+import ChatInputPanel
 import ChatModeTypes
 import FeatureNavigation
 import InputDataUI
