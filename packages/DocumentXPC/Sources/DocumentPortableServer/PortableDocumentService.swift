@@ -9,7 +9,10 @@ import PlatformServices
 public enum PortableDocumentService {
     private static let importer = DocumentImporter(formatPhone: formatPhone)
 
-    public static func prepare() { PortableFormulas.prepare() }
+    public static func prepare() {
+        PortableFormulas.prepare()
+        PortableFonts.prepare()
+    }
 
     public static func answer(_ request: IsolatedHelperRequest, isCancelled: () -> Bool) -> Result<Data, IsolatedFailureCode> {
         guard let document = DocumentRequest(request.message, as: request.operation), let data = document.copyData() else { return .failure(.malformedInput) }

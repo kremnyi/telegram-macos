@@ -5,7 +5,7 @@ typealias SvgTint = SIMD4<Float>
 
 struct SvgPaint {
     enum Ink {
-        case none, current, tint(SvgTint)
+        case none, current, tint(SvgTint), context(isStroke: Bool)
     }
 
     let ink: Ink
@@ -24,6 +24,8 @@ struct SvgPaint {
             ink = .current
         } else if let tint = svgTint(rest) {
             ink = .tint(tint)
+        } else if rest.isWord("context-fill") || rest.isWord("context-stroke") {
+            ink = .context(isStroke: rest.isWord("context-stroke"))
         } else if isLink {
             ink = .none
         } else {
@@ -33,7 +35,7 @@ struct SvgPaint {
 
     func tint(_ current: SvgTint) -> SvgTint? {
         switch ink {
-        case .none: nil
+        case .none, .context: nil
         case .current: current
         case let .tint(tint): tint
         }

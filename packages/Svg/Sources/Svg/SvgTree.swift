@@ -6,6 +6,7 @@ struct SvgTree {
         let name: SvgText
         let attributes: [Declaration]
         let parent: Int?
+        private(set) var text: SvgText?
         private(set) var isShape = false, isDrawn = false, isConditional = false
         private(set) var cost = 0
         fileprivate(set) var children: [Int] = []
@@ -13,9 +14,14 @@ struct SvgTree {
         init(_ name: SvgText, _ attributes: [Declaration], parent: Int?) {
             (self.name, self.attributes, self.parent) = (name, attributes, parent)
             isShape = isNamed("path", "rect", "circle", "ellipse", "line", "polyline", "polygon")
-            isDrawn = isShape || isNamed("g", "use", "svg", "a", "switch")
+            isDrawn = isShape || isNamed("g", "use", "svg", "a", "switch", "text")
             isConditional = self["requiredExtensions"] != nil || self["systemLanguage"] != nil
             cost = attributes.reduce(SvgTree.cost(name)) { $0 + SvgTree.cost($1.name) + SvgTree.cost($1.value) } + SvgTree.cost(declarationsIn: self["style"] ?? [])
+        }
+
+        init(text: SvgText, parent: Int?) {
+            self.init([], [], parent: parent)
+            self.text = text
         }
 
         subscript(name: String) -> SvgText? { attributes.first { $0.name.elementsEqual(name.utf8) }?.value }
@@ -37,7 +43,7 @@ struct SvgTree {
     private var rules: [Rule] = [], rulesOfKey: [SvgText: [Int]] = [:]
 
     init?(_ bytes: [UInt8]) {
-        var open: [Int] = [], sheet: [UInt8] = [], prefix = SvgText()
+        var open: [Int] = [], sheet: [UInt8] = [], prefix = SvgText(), texts = 0
         let isRead = SvgMarkup.read(bytes) { event in
             switch event {
             case let .start(name, attributes):
@@ -48,10 +54,17 @@ struct SvgTree {
                     ($0.name, ($0.value.contains(UInt8(ascii: "&")) ? SvgMarkup.decoded($0.value)[...] : $0.value).trimmed)
                 }, parent: open.last))
                 open.append(elements.count - 1)
+                if texts > 0 || elements[elements.count - 1].isNamed("text") { texts += 1 }
                 if let id = elements[elements.count - 1]["id"], ids[id] == nil { ids[id] = elements.count - 1 }
-            case .end: open.removeLast()
+            case .end:
+                open.removeLast()
+                texts = max(0, texts - 1)
             case let .text(text, isEscaped):
                 if let last = open.last, elements[last].isNamed("style") { sheet += SvgMarkup.decoded(text, isEscaped: isEscaped) }
+                if texts > 0, let last = open.last {
+                    elements[last].children.append(elements.count)
+                    elements.append(Element(text: SvgMarkup.decoded(text, isEscaped: isEscaped)[...], parent: last))
+                }
             }
             return elements.count <= Self.mostElements
         }

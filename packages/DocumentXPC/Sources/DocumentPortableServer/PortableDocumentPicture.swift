@@ -14,7 +14,7 @@ struct PortableDocumentPicture: DocumentPicture {
     var pageCount: Int? { nil }
 
     private init?(_ data: Data) {
-        guard DocumentSVGPreflight.isAcceptable(data, allowsDoctype: true), let picture = SvgColorPicture(data) else { return nil }
+        guard DocumentSVGPreflight.isAcceptable(data, allowsDoctype: true), let picture = SvgColorPicture(data, fonts: PortableFonts.fonts) else { return nil }
         self.picture = picture
     }
 

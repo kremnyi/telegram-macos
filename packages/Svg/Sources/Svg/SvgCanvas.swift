@@ -27,7 +27,7 @@ final class SvgCanvas {
     private var fillInk = SIMD4<Float>(0, 0, 0, 1), strokeInk = SIMD4<Float>(0, 0, 0, 1)
     private var line = SvgOutline(width: 1, miterLimit: 10, cap: 0, join: 0)
     private var subpaths: [SvgSubpath] = []
-    private let mostWork: Int
+    let mostWork: Int
     private(set) var work = 0
 
     init?(size: CGSize, scale: CGFloat, mostWork: Int = 1 << 24) {
@@ -174,6 +174,10 @@ final class SvgCanvas {
     }
 
     func refuse() { work = mostWork + 1 }
+
+    func isNear(_ corners: [SvgPoint]) -> Bool {
+        corners.contains { $0.x >= 0 } && corners.contains { $0.y >= 0 } && corners.contains { $0.x <= Double(width) } && corners.contains { $0.y <= Double(height) }
+    }
 
     private func exchange(_ sheet: SvgSheet) {
         swap(&pixels, &sheet.values)
