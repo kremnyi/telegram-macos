@@ -401,6 +401,7 @@
   "TelegramHost -> small package": "The start code of the app off the Mac and the start file of each platform (#3284); no Mac target links it, so it costs the Mac builds nothing",
   "TelegramDesktop -> LoomDesktopHost": "Loom's window for Linux and Windows; its module is called LoomDesktop",
   "AuthUI -> TelegramEngineBackend": "Holds the sign-in steps of the engine that the Mac app and the start code of Linux both open",
+  "TelegramStart -> AppRecovery": "Arms the crash marker and the crash report of the Mac app in the program for Linux and Windows (#3284)",
   "TelegramStart -> AuthUI": "Opens sign-in when no account is signed in, as the app target does on the Mac",
   "TelegramStart -> LocalAnimations": "Hands the bundled animations of the pages to the drawer, as the app target does on the Mac",
   "TelegramStart -> LottiePlayer": "Installs the hook that draws animated stickers in the drawer process, as the app target does on the Mac",

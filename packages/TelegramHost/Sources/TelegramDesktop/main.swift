@@ -61,5 +61,6 @@ do {
     exit(0)
 } catch {
     report("\(error)")
+    TelegramStart.disarmCrashReports()
     exit(1)
 }

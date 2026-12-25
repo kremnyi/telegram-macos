@@ -15,6 +15,7 @@ let engineModules: [Target.Dependency] = ["Postbox", "TelegramCore"].map { .prod
 let signals: Target.Dependency = .product(name: "SwiftSignalKit", package: "TelegramEngine")
 package = Package(
     name: "FeatureScreensUI",
+    products: [.library(name: "FeatureScreensUI", targets: ["FeatureScreensUI"])],
     targets: [
         .target(
             name: "FeatureScreensUI",
@@ -33,6 +34,7 @@ package = Package(
     ]
 )
 if !engine.isEmpty {
+package.products += [.library(name: "AppRecovery", targets: ["AppRecovery"])]
 package.dependencies = [.package(name: "TelegramEngine", path: engine), .package(path: "../Localization"), .package(path: "../PlatformServices")]
 package.targets += [
     .target(name: "AdminLogFacts", dependencies: engineModules),
@@ -71,6 +73,7 @@ package = Package(
     platforms: [.macOS(.v10_13)],
     products: [
         .library(name: "FeatureScreensUI", targets: ["FeatureScreensUI"]),
+        .library(name: "AppRecovery", targets: ["AppRecovery"]),
     ],
     dependencies: [
         .package(name: "PlatformServices", path: "../PlatformServices"),
