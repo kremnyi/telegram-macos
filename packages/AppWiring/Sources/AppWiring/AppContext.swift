@@ -20,6 +20,7 @@ import TelegramUtils
 open class AppContext<Shared: SharedAccountContextProtocol>: AccountContextCore<Shared>, CaptureExclusionContextProviding, ChatThemesContextProviding, DiceCacheContextProviding, FetchManagerContextProviding, InlineStickersContextProviding, ReactionsContextProviding {
     public let captureExclusionManager = CaptureExclusionManager()
     public let diceCache: DiceCache
+    public let dockControl: DockControl
     public let fetchManager: FetchManager
     public let inlinePacksContext: InlineStickersContext
     public let reactions: Reactions
@@ -40,6 +41,7 @@ open class AppContext<Shared: SharedAccountContextProtocol>: AccountContextCore<
                          walletAvailability: ValuePromise<Bool>? = nil, configurationChanged: @escaping (AppConfiguration) -> Void = { _ in }) {
         let postbox = engine.account.postbox
         diceCache = DiceCache(postbox: postbox, engine: engine)
+        dockControl = DockControl(engine, accountManager: sharedContext.accountManager)
         inlinePacksContext = InlineStickersContext(postbox: postbox, engine: engine)
         fetchManager = FetchManagerImpl(postbox: postbox, storeManager: DownloadedMediaStoreManagerImpl(postbox: postbox, accountManager: sharedContext.accountManager))
         reactions = Reactions(engine)
@@ -84,6 +86,7 @@ open class AppContext<Shared: SharedAccountContextProtocol>: AccountContextCore<
         _ = engine.peers.requestGlobalRecommendedChannelsIfNeeded().startStandalone()
         _ = engine.peers.requestRecommendedAppsIfNeeded().startStandalone()
         subscriptions.add(engine.peers.managedUpdatedRecentApps().startStandalone())
+        subscriptions.add(requestApplicationIcons(engine: engine).start())
         subscriptions.add(updateCountries(engine: engine, accountManager: sharedContext.accountManager))
         subscriptions.add((contentSettingsConfiguration(network: account.network) |> deliverOnMainQueue).startStandalone(next: { [weak self] in self?.contentConfig = $0 }))
     }
@@ -99,5 +102,6 @@ open class AppContext<Shared: SharedAccountContextProtocol>: AccountContextCore<
         chatThemesValue.set(.single([]))
         captureExclusionManager.cleanup()
         diceCache.cleanup()
+        dockControl.clear()
     }
 }

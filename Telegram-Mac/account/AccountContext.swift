@@ -66,7 +66,6 @@ final class AccountContext: AccountContextBase {
 
     lazy var loomStore: LoomStore = LoomStorePostbox.makeStore(postbox: self.account.postbox)
     lazy var loomAppData: LoomAppDataAccountBackend = self.makeLoomAppData()
-    let dockControl: DockControl
     #endif
 
     private let actualizeCloudTheme = MetaDisposable()
@@ -100,7 +99,6 @@ final class AccountContext: AccountContextBase {
         var walletAvailability: ValuePromise<Bool>?
         #if !SHARE
         self.skinTitlebar = isExternal ? nil : SkinWindowTitlebar(window: window, unreadCount: accountBadgeCount(account, sharedContext: sharedContext))
-        self.dockControl = DockControl(engine, accountManager: sharedContext.accountManager)
 
         if #available(macOS 10.15, *), !isSupport && !isExternal {
             let accountIsCurrent = sharedContext.activeAccounts
@@ -208,7 +206,6 @@ final class AccountContext: AccountContextBase {
     #if !SHARE
     override func deferredStartup() {
         super.deferredStartup()
-        subscriptions.add(requestApplicationIcons(engine: engine).start())
         loomUpdatesAccountReady()
         subscriptions.add(HTMLWidgetStorage.shared.pruneDeletedMessages(postbox: account.postbox, basePath: account.basePath))
     }
@@ -258,7 +255,6 @@ final class AccountContext: AccountContextBase {
         #if !SHARE
         walletAvailabilityRefresh.dispose()
         skinTitlebar?.cleanup()
-        dockControl.clear()
         #endif
     }
 

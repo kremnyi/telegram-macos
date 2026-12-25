@@ -1,3 +1,4 @@
+import AppWiring
 import ImageDecodeXPC
 import Cocoa
 import LoomAppKit; import Colors

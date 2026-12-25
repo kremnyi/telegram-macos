@@ -3333,7 +3333,7 @@ Encoded remote image bytes are decoded on worker queues through ImageDecodeXPC b
 
 | Owner | State/event | Transition and invariant |
 |---|---|---|
-| `SettingsUI/Dock.setCustomAppIcon` | Requested path changes | Increment the generation before checking the already-applied path; decode on `iconQueue`, leaving the current icon visible |
+| `AppWiring/Dock.setCustomAppIcon` | Requested path changes | Increment the generation before checking the already-applied path; decode on `iconQueue`, leaving the current icon visible |
 | Dock | Decode reply | Apply only when the captured generation still matches and decoding succeeded; an old request cannot replace a newer selection, including a selection of the already-applied icon |
 | Dock | Reset to default | Advance the generation and apply nil immediately; late decoded icons are ignored |
 | `AudioPlayerCore/APController` artwork | Resource completes | Decode on the worker queue and publish on main if the owner, artwork request and resource ID still match |
