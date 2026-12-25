@@ -21,7 +21,7 @@ Windows writes no `.ips` file, so the app writes one itself. `armCrashMarker` al
 
 ### On Linux
 
-`armCrashMarker` arms a report on Linux too. After the marker the signal handler wakes a waiting thread, which writes it (`CrashReportLinux.c`), in the layout that Windows and Linux share (`CrashReportText.h`). It is in `Telegram Crash Reports` in `$XDG_DATA_HOME` (`~/.local/share`), readable for the user only, and has these differences from the report on Windows:
+`armCrashMarker` arms a report on Linux too. After the marker the signal handler wakes a waiting thread, which writes it (`CrashReportLinux.c`), in the layout that Windows and Linux share (`CrashReportText.h`). It is in `Telegram Crash Reports` in `$XDG_DATA_HOME` (`~/.local/share`), readable for the user only. `threads[0]` is the crashed thread, and only it has a `queue`. For the rest:
 
 - `exception.type` is the `si_code` of the signal. `codes` has the kind of access (0 read, 1 write, 8 execute) and the address of a bad memory access.
 - `usedImages[].buildID` is the whole ELF build ID (`readelf -n` shows it), and `uuid` its first 16 bytes. An image without a build ID has an empty `buildID` and zeros in `uuid`.
