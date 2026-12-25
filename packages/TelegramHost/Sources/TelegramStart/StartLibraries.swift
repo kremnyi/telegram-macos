@@ -60,10 +60,12 @@ final class StartLibraries {
 
     init(_ shared: StartShared, window: PortableWindow) {
         self.window = window
+        let channel = "portable"
         AppHooks.install { StartContext.current }
+        AppHooks.installCrashReportCard(channel: channel)
         data = LoomAppDataAppBackend(accountManager: shared.accountManager, hooks: LoomAppDataAppHooks(
             theme: AppData.theme, locale: AppData.locale,
-            info: { LoomAppInfo(name: "Telegram", channel: "portable", liquidGlass: false) },
+            info: { LoomAppInfo(name: "Telegram", channel: channel, liquidGlass: false) },
             copy: { AppData.copy($0, toast: $1, call: $2) }, liteModeChanged: AppData.liteModeChanged, features: .single(["assistantTab": false, "plugins": false, "loomDeveloper": false]),
             proxy: .settings, speech: AppData.speech, speechCommand: AppData.speechCommand, passlocked: shared.isPasscodeLocked, lockdown: LockdownDialogsLoomScreens.settings { _ in window }, confirmSlider: LockdownDialogsLoomScreens.sliderHooks, passcodeMeasure: PasscodeLoomScreens.measure, modelViewer: ModelPreviewLoomScreens.perform), hostObject: { _, _ in nil })
     }

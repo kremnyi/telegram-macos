@@ -1,4 +1,5 @@
 import ApiCredentials
+import AppAnalytics
 import AppWiring
 import AvatarEditorUI
 import ChatCore
@@ -12,14 +13,17 @@ import ImageDecodeXPC
 import InAppSettings
 import InputDataUI
 import IsolatedProcess
+import Localization
 import LoomCore
 import LoomNavigation
+import LoomSignalBridge
 import LoomUI
 @testable import LottiePlayer
 import MediaRecorder
 import ModelPreviewGLTF
 import PlatformServices
 import Postbox
+import PreviewSenderUI
 import SettingsUI
 import SwiftSignalKit
 import TelegramContext
@@ -65,6 +69,14 @@ private final class ChosenPlace: PlatformFilePanels, PlatformPanel {
 }
 
 final class AccountMediaTests: XCTestCase {
+    private final class OpenedChat: LoomPageContent, ChatPane {
+        let openChat: any ChatInteractionProtocol, chatLocation: ChatLocation, mode = ChatMode.history
+
+        init(_ chat: ChatInteraction) { (openChat, chatLocation) = (chat, chat.chatLocation) }
+        func pageLoaded() {}
+        func inheritAnalyticsContext(_ context: AnalyticsContext) {}
+    }
+
     enum Outcome<Value> {
         case value(Value), ended, waiting
 
@@ -798,5 +810,94 @@ final class AccountMediaTests: XCTestCase {
         XCTAssertTrue(Self.wait { LoomModals.controllers(in: window).count == 1 })
         LoomPopovers.closeAll(in: window)
         for modal in LoomModals.controllers(in: window) { modal.modal?.close() }
+    }
+
+    private func started() -> StartContext {
+        StartTheme.install { .standart }
+        let window = PortableWindow(size: CGSize(width: 800, height: 600)), libraries = StartLibraries(Self.shared, window: window), navigation = LoomNavigationHost(LoomScreenHost(frame: .zero), window)
+        let context = StartContext(Self.account, shared: Self.shared, window: window, environment: LoomUIEnvironment { libraries.context() })
+        context.bindings = AccountContextBindings(rootNavigation: { navigation })
+        return context
+    }
+
+    private func crash(_ context: StartContext) throws -> CrashReportStore {
+        XCTAssertNotNil(AppActions.perform(.chatListCrashReportCard, context, ()))
+        let folder = Self.folder.appendingPathComponent(UUID().uuidString)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: folder.lastPathComponent))
+        let store = CrashReportStore(handledKey: "handled", directory: folder, executablePath: "/Telegram", defaults: defaults, now: .distantPast)
+        try Self.files.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock {
+            UserDefaults.standard.removePersistentDomain(forName: folder.lastPathComponent)
+            AppHooks.installCrashReportCard(channel: "portable")
+        }
+        let report = #"{"bug_type":"309","incident_id":"last"}"# + "\n" + #"{"procPath":"/Telegram"}"#
+        try Data(report.utf8).write(to: folder.appendingPathComponent("Telegram-last.ips"))
+        AppHooks.installCrashReportCard(channel: "portable", others: [CrashedProgram(reports: store, title: { _ in "Test" }, caption: { _ in "Report" })])
+        return store
+    }
+
+    private func offeredCard(_ context: StartContext) throws -> ChatListCrashReportCard {
+        let cards = try XCTUnwrap(AppActions.perform(.chatListCrashReportCard, context, ()))
+        return try XCTUnwrap(Self.outcome(cards |> mapToSignal { card -> Signal<ChatListCrashReportCard, NoError> in card.map { .single($0) } ?? .complete() }).value)
+    }
+
+    private func nameTheCrashBot(_ peer: PeerId?) throws {
+        let entry = try XCTUnwrap(CodableEntry(CachedResolvedByNamePeer(peerId: peer, timestamp: Int32(Date().timeIntervalSince1970))))
+        _ = Self.outcome(Self.account.postbox.transaction {
+            $0.putItemCacheEntry(id: ItemCacheEntryId(collectionId: Namespaces.CachedItemCollection.resolvedByNamePeers, key: CachedResolvedByNamePeer.key(name: crashReportsBotUsername)), entry: entry)
+        })
+    }
+
+    func testTheHostOffersTheReportUntilItIsDismissed() throws {
+        let context = started(), store = try crash(context)
+        let card = try offeredCard(context)
+        XCTAssertEqual(card.id, "last")
+        XCTAssertEqual(card.title, "Test")
+        XCTAssertEqual(card.info, _NSLocalizedString("CrashReport.CardInfo"))
+        XCTAssertEqual(store.scan().map(\.incidentId), ["last"])
+        card.dismiss()
+        XCTAssertTrue(Self.wait { store.scan().isEmpty })
+    }
+
+    func testAClickOpensTheBotAndRequestsTheSendWindow() throws {
+        let context = started(), usual = PreviewSenderChatHooks.shared
+        var opening: ChatOpening?, asked: AnyObject?, hooks = usual
+        AppActions.register(.chatOpen) { _, chat in opening = chat }
+        hooks.makeChatSession = { chat in
+            asked = chat
+            return nil
+        }
+        PreviewSenderChatHooks.install(hooks)
+        defer { PreviewSenderChatHooks.install(usual); ChatLoomScreens.register() }
+        try nameTheCrashBot(Self.friend)
+        _ = try crash(context)
+
+        try offeredCard(context).action()
+        XCTAssertTrue(Self.wait { opening != nil })
+        XCTAssertEqual(opening?.location, .peer(Self.friend))
+        XCTAssertNil(asked)
+
+        let page = try XCTUnwrap(LoomScreens.controller("sessions.renamedevice", environment: context.loomUI, account: self) as? LoomScreenModal).screen, chat = ChatInteraction(chatLocation: .peer(Self.friend), context: context)
+        opening?.opened(page)
+        XCTAssertNil(asked)
+        page.pageSession = OpenedChat(chat)
+        opening?.opened(page)
+        XCTAssertTrue(asked === chat)
+    }
+
+    func testAClickSaysThatTheBotIsNotThere() throws {
+        let context = started(), usual = LoomToast.presentProvider
+        var toasts: [String] = []
+        LoomToast.presentProvider = { toast, _ in
+            toasts.append(toast.text)
+            return {}
+        }
+        defer { LoomToast.presentProvider = usual }
+        try nameTheCrashBot(nil)
+        _ = try crash(context)
+
+        try offeredCard(context).action()
+        XCTAssertTrue(Self.wait { !toasts.isEmpty })
+        XCTAssertEqual(toasts, [translate(key: "CrashReport.CouldNotOpenBot", [crashReportsBotUsername])])
     }
 }

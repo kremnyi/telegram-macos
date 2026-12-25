@@ -130,7 +130,7 @@ func installAppActions() {
 }
 
 private func installChatListAppActions() {
-    AppActions.register(.chatListCrashReportCard) { context, _ in makeChatListCrashReportCard(context) }
+    AppHooks.installCrashReportCard(channel: crashReportSource, others: [crashedDictator()])
 }
 
 private func installStarsAppActions() {
