@@ -103,7 +103,6 @@ func installLoomEngines() {
     LoomMediaControl.bundledAnimations["walletNoResults"] = { walletResourceURL("ChatListNoResults", withExtension: "tgs") }
     installLoomHostFonts()
     LoomMediaControl.menuIcons.registerNames(Platform.current.application.registerNativeImage)
-    LoomImageNames.named = TelegramVectorIcons.bundledNamed
     LoomSkinHost.bundledIcons = bundledIconsContext
     PremiumStatusControl.prefetch()
     TelegramPeerAvatars.resolver = { account, peerIds in

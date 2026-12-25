@@ -124,6 +124,7 @@ public enum AppHooks {
     }
 
     public static func install(account: @escaping () -> (any AppAccountContext)?) {
+        LoomImageNames.named = TelegramVectorIcons.bundledNamed
         PeerMediaUIHooks.install(peerMediaHooks())
         PeerPickerHooks.install(peerPickerHooks())
         installPages()
