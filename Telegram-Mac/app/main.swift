@@ -115,7 +115,7 @@ let hookInstallers: [() -> Void] = [
     installPollResultsUIHooks,
     installSettingsUIHooks,
     installKeyboardShortcuts,
-    installStoriesUIHooks,
+    StoriesWiring.install,
     { ChatHistoryModelHooks.installChat() },
     installChatInterfaceUIHooks,
     installWidgetEngineService,
