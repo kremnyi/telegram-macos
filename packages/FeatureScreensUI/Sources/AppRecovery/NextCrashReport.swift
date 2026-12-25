@@ -1,14 +1,14 @@
 import Foundation
-#if os(Windows)
+#if !os(macOS)
 import CrashSignalMarker
 #endif
 
 let isCrashReportArmed: Bool = {
-    #if os(Windows)
+    #if os(macOS)
+    return false
+    #else
     guard let report = try? NextCrashReport(folder: CrashReportStore.systemReports, executablePath: Bundle.main.executablePath ?? "", homeDirectory: NSHomeDirectory(), info: Bundle.main.infoDictionary ?? [:]) else { return false }
     return armCrashReport(report.file.path, report.beginning) != 0
-    #else
-    return false
     #endif
 }()
 

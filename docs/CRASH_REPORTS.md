@@ -19,6 +19,17 @@ Windows writes no `.ips` file, so the app writes one itself. `armCrashMarker` al
 - There are no registers, no memory contents and no folder names of images. The user's folder in `procPath` is `/Users/USER`.
 - A fast fail leaves no report, just as it leaves no marker.
 
+### On Linux
+
+`armCrashMarker` arms a report on Linux too. After the marker the signal handler wakes a waiting thread, which writes it (`CrashReportLinux.c`), in the layout that Windows and Linux share (`CrashReportText.h`). It is in `Telegram Crash Reports` in `$XDG_DATA_HOME` (`~/.local/share`), readable for the user only, and has these differences from the report on Windows:
+
+- `exception.type` is the `si_code` of the signal. `codes` has the kind of access (0 read, 1 write, 8 execute) and the address of a bad memory access.
+- `usedImages[].buildID` is the whole ELF build ID (`readelf -n` shows it), and `uuid` its first 16 bytes. An image without a build ID has an empty `buildID` and zeros in `uuid`.
+- The stacks come from the unwind tables of the images (`CrashStackLinux.c`), and from frame pointers where an image has none. The images come from `/proc/self/maps` at the time of the crash, so libraries that were loaded later are in.
+- `imageOffset` counts from the first byte of the image, which is the address in the file for a program or library that can be loaded anywhere: `addr2line -f -e <file with symbols> <imageOffset in hexadecimal>`. Every frame but the first is a return address, so look up one byte less.
+- The other threads are stopped one by one with `SIGPROF`. A thread that blocks this signal is in the report without frames.
+- An overflowed stack leaves a marker and a report only on the thread that armed the marker, because only that thread has a second stack.
+
 ## Where the dSYMs come from
 
 - `buildbox/build-mac.sh` copies `Telegram.app.dSYM` and `SharedCore.framework.dSYM` out of the archive and zips them as `<app>.DSYM.zip`.
