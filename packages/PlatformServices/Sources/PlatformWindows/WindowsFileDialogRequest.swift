@@ -145,7 +145,7 @@ public struct WindowsFileDialogRequest: Equatable {
         let mapping: [String: (String, [String])] = [
             "public.image": ("Images", mediaFileExtensions(for: "public.image")),
             "public.movie": ("Videos", mediaFileExtensions(for: "public.movie")),
-            "public.audio": ("Audio", ["mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav"]),
+            "public.audio": ("Audio", mediaFileExtensions(for: "public.audio")),
         ]
         var names: [String] = []
         var combined: [String] = []

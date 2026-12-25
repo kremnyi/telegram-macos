@@ -33,7 +33,8 @@ public extension PlatformApplication {
 }
 
 package func mediaFileExtensions(for parent: String) -> [String] {
-    mediaTypes.filter { $0.parent == parent }.flatMap(\.extensions)
+    if parent == "public.audio" { return ["mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav"] }
+    return mediaTypes.filter { $0.parent == parent }.flatMap(\.extensions)
 }
 
 private let mediaTypes: [(identifier: String, parent: String, extensions: [String])] = [
