@@ -9,6 +9,7 @@ import InAppSettings
 import MediaDecodeXPC
 import TelegramMediaResources
 import TelegramContext
+import TelegramHelpers
 import TelegramUtils
 import TelegramTheme
 import ChatModeTypes
@@ -72,7 +73,7 @@ public enum Sender {
         
         
         if FastSettings.isPossibleReplaceEmojies {
-            let replacements = ChatHistoryModelHooks.shared.replaceEmojis(input.inputText, input.literalRanges)
+            let replacements = input.inputText.emojiShortcutReplacements(skipping: input.literalRanges)
             if !replacements.isEmpty {
                 var replaced = replacements.reversed().reduce(input.textInputState()) { $0.replacingCharacters(in: $1.range.location ..< NSMaxRange($1.range), with: $1.emoji) }
                 replaced.selectionRange = 0 ..< replaced.length
@@ -83,8 +84,7 @@ public enum Sender {
         var mediaReference: AnyMediaReference? = nil
         
         
-        let diceEmojis = ChatHistoryModelHooks.shared.interactiveDiceEmojis(context.appConfiguration)
-        if diceEmojis.contains(input.inputText), peerId.namespace != Namespaces.Peer.SecretChat {
+        if context.appConfiguration.diceEmojis?.contains(input.inputText) == true, peerId.namespace != Namespaces.Peer.SecretChat {
             mediaReference = AnyMediaReference.standalone(media: TelegramMediaDice(emoji: input.inputText, value: nil))
             input = ChatTextInputState(inputText: "")
         }

@@ -4,6 +4,7 @@ import Strings
 import Postbox
 import TelegramCore
 import InAppSettings
+import TelegramMedia
 import TelegramMediaImages
 import ChatModeTypes
 import FoundationUtils
@@ -73,7 +74,7 @@ public struct MessageEntryAdditionalData: ValueEquatable {
             hasher.combine(settings.automaticDownload)
             hasher.combine(settings.downloadFolder)
             hasher.combine(settings.automaticSaveDownloadedFiles)
-            hasher.combine(ChatHistoryModelHooks.shared.lockdownGeneration())
+            hasher.combine(LockdownContentPolicy.generation)
             for cat in [settings.categories.photo, settings.categories.video, settings.categories.files] {
                 hasher.combine(cat.privateChats)
                 hasher.combine(cat.groupChats)
@@ -85,10 +86,6 @@ public struct MessageEntryAdditionalData: ValueEquatable {
 
         public func isValueEqual(to other: AutoDownloadProjection) -> Bool {
             hash == other.hash
-        }
-
-        public func isDownloable(_ message: Message) -> Bool {
-            ChatHistoryModelHooks.shared.isDownloable(settings, message)
         }
     }
 
@@ -642,7 +639,7 @@ public func messageEntries(_ messagesEntries: [MessageHistoryEntry], location: C
     if peer?.restrictionText(contentSettings) != nil { return [] }
 
     var entries: [ChatHistoryEntry] = []
-    let entryAutoplayMedia = ChatHistoryModelHooks.shared.effectiveAutoplayMedia(autoplayMedia)
+    let entryAutoplayMedia = LockdownContentPolicy.restrictsAutomaticMedia ? LockdownContentPolicy.stillAutoplay : autoplayMedia
     var groupedPhotos: [ChatHistoryEntry] = []
     var groupInfo: MessageGroupInfo?
     var messagesEntries = isNotAccessible ? [] : messagesEntries

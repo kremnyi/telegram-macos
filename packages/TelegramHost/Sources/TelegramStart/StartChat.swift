@@ -1,7 +1,6 @@
 import AppWiring
 import Foundation
 import ChatCore
-import ChatHistoryModel
 import ChatInputPanel
 import ChatModeTypes
 import ChatUI
@@ -26,7 +25,6 @@ enum StartChat {
         installEntertainment { _, _, _, _, _ in }
         SceneEffectsHooks.install(.placeholder)
         ChatNavigationHooks.install(AppHooks.navigation)
-        ChatHistoryModelHooks.installChat()
         MediaRecorderHooks.installChat()
         var chat = AppHooks.chat
         chat.updateForumSidebarPane = { StartContext.current?.panes?.setTopics(owner: $1, page: $2, open: $3) }

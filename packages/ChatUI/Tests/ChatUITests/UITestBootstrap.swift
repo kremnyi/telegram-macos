@@ -15,7 +15,6 @@ import PlatformServices
 import ColorPalette
 import ThemeSettings
 import TelegramTheme
-import ChatHistoryModel
 import ChatUI
 @testable import InputDataUI
 @testable import LockdownMode
@@ -135,7 +134,6 @@ enum UITestBootstrap {
         LoomController.onReady = { $0.ready.set(.single(true)) }
         LoomController.onKeyWindowChange = { $0.isKeyWindow.set(.single($1)) }
         ChatUIHooks.install(.placeholder)
-        ChatHistoryModelHooks.install(.placeholder)
         if InputDataUIHooks.current == nil {
             InputDataUIHooks.install(.init(mainWindow: { inputWindow }))
         }
