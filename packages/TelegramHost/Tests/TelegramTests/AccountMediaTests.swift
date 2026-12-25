@@ -1,5 +1,7 @@
 import ApiCredentials
 import AppWiring
+import ChatCore
+@testable import ChatInputPanel
 import FeatureNavigation
 import Foundation
 import ImageDecodeXPC
@@ -436,6 +438,22 @@ final class AccountMediaTests: XCTestCase {
 
         let next = try open("stars.marketplace")
         XCTAssertTrue(Self.wait { next.page.loomView?.runtime.value(of: "recents") == .list([recent]) })
+    }
+
+    func testTheLockedSendButtonOfSlowModeShowsTheTimeLeft() {
+        StartTheme.install { .standart }
+        let environment = LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) }, window = PortableWindow(size: CGSize(width: 800, height: 600))
+        InputDataUIHooks.install(InputDataUIHooks(mainWindow: { window }, loomEnvironment: { _ in environment }))
+        let interaction = ChatInteraction(chatLocation: .peer(Self.account.peerId), context: StartContext(Self.account, shared: Self.shared, window: window, environment: environment))
+        let end = Int32(Date().timeIntervalSince1970) + 60
+        interaction.update { $0.updatingHeader { $0.slowMode = SlowMode(validUntil: end, timeout: 90) } }
+        let notice = { window.root.subviews.compactMap { ($0 as? LoomView)?.runtime.value(of: "text")?.asString }.last }
+        XCTAssertNil(notice())
+
+        ChatInputSendModel.slowModeTap(interaction, anchor: .init(view: window.root, rect: CGRect(x: 700, y: 500, width: 30, height: 30)))
+        XCTAssertEqual(notice(), slowModeTooltipText(90))
+        XCTAssertTrue(Self.wait { (50 ... 60).contains { notice() == slowModeTooltipText($0) } })
+        XCTAssertNotEqual(notice(), slowModeTooltipText(90))
     }
 
     func testTheRecorderOfARoundVideoOpensAndEndsTheRecording() throws {
