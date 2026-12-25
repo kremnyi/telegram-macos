@@ -1,6 +1,7 @@
 import ApiCredentials
 import AppAnalytics
 import BusinessUI
+import CallsUI
 import ChatInputText
 import ChatModeTypes
 import DataUsageUI
@@ -21,6 +22,7 @@ import QrStudioUI
 import StarsUI
 import StatisticsUI
 import SwiftSignalKit
+import TelegramCallsCore
 import TelegramContext
 import TelegramCore
 import TelegramEngineBackend
@@ -74,6 +76,8 @@ public extension LoomAppDataAccountHooks {
             _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId)) |> deliverOnMainQueue).start(next: { confirmLockdownDestructiveAction(for: window, title: clear, information: $0?._asPeer().compactDisplayTitle ?? "", action: clear, completion: done) })
         }
         countryFlag = emojiFlagForISOCountryCode
+        callEntry = CallHistory.entry
+        callLogsDirectory = callLogsPath(account: account)
         previewEmojiPack = { [weak context] ref, remove, confirm in
             context?.showStickerPacks([.emoji(ref)], mode: remove ? .groupRemove : .groupSet, confirmed: confirm)
         }

@@ -19,7 +19,7 @@ import TelegramUtils
 import XCTest
 
 final class AccountMediaTests: XCTestCase {
-    private enum Outcome<Value> {
+    enum Outcome<Value> {
         case value(Value), ended, waiting
 
         var value: Value? {
@@ -39,15 +39,16 @@ final class AccountMediaTests: XCTestCase {
     private static let photo = compressImageToJPEG(LoomPixelImage(width: 64, height: 36, bytesPerRow: 256, pixels: .init(repeating: 255, count: 256 * 36))!, quality: 0.9)!
     private static let gif = Data(base64Encoded: "R0lGODlhBgADAIIAAAAAAP8AAAD/AAAA/////wAAAAAAAAAAACH5BAUCAAAALAAAAAAGAAMAAAMMGBGBEREYEYERERiRACH5BAUDAAAALAEAAQACAAEAAAMCKJIAIfkECQAAAAAsAwAAAAMAAgAAAwU4M4MwCQAh+QQNAQAAACwAAAIABgABAAADBUhEhEQJACH5BAUFAAAALAUAAAABAAIAAAMCSJQAIfkEBQoAAAAsAAAAAAYAAwAAAwwIAIAAMAgAgAAACJAAOw==")!
     private static let photoId = LocalFileMediaResource(fileId: 9_001)
-    private static let friend = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_002))
+    static let friend = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_002))
     private static let subscriptions = DisposableSet()
-    private static var usual: PlatformServicing!, account: Account!, shared: StartShared!, settingsWereReady = false, usualDelay = MediaBox.migrationDelay, problem = "the account is not open"
+    static var account: Account!, shared: StartShared!
+    private static var usual: PlatformServicing!, settingsWereReady = false, usualDelay = MediaBox.migrationDelay, problem = "the account is not open"
 
     private var box: MediaBox { Self.account.postbox.mediaBox }
 
     override class func setUp() {
         usual = Platform.current
-        Platform.install(Platform.headless(isolatedHelpers: ProcessIsolatedBackend(directory: programs)))
+        Platform.install(Platform.headless(isolatedHelpers: ProcessIsolatedBackend(directory: programs), capturePermissions: HeadlessCapturePermissions(statuses: [.audio: .granted])))
         MediaBox.migrationDelay = 0
         do {
             let left = [leftFilm, note, copiesOfACrash.appendingPathComponent("1/opened.txt"), copiesOfARunningProcess.appendingPathComponent("1/opened.txt")]
@@ -79,7 +80,7 @@ final class AccountMediaTests: XCTestCase {
 
     override func setUpWithError() throws { _ = try XCTUnwrap(Self.account, Self.problem) }
 
-    private static func wait(_ seconds: Double = 60, until isReady: () -> Bool) -> Bool {
+    static func wait(_ seconds: Double = 60, until isReady: () -> Bool) -> Bool {
         let limit = Date(timeIntervalSinceNow: seconds)
         while !isReady() {
             guard Date() < limit else { return false }
@@ -88,7 +89,7 @@ final class AccountMediaTests: XCTestCase {
         return true
     }
 
-    private static func outcome<Value, Failure>(_ signal: Signal<Value, Failure>, _ seconds: Double = 60) -> Outcome<Value> {
+    static func outcome<Value, Failure>(_ signal: Signal<Value, Failure>, _ seconds: Double = 60) -> Outcome<Value> {
         var outcome = Outcome<Value>.waiting, hasEnded = false
         let subscription = (signal |> take(1) |> deliverOnMainQueue).start(next: { outcome = .value($0) }, error: { _ in hasEnded = true }, completed: { hasEnded = true })
         defer { subscription.dispose() }

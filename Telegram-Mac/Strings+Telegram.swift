@@ -49,10 +49,6 @@ enum L {
         static func updatedTo(_ p1: String) -> String { Localization.translate(key: "AppUpdate.UpdatedTo", hash: 0xbb5607c6b63f9ed2, [p1]) }
     }
 
-    enum appearanceSettings {
-        static var chatPreviewUserName1: String { Localization.translate(key: "AppearanceSettings.ChatPreview.UserName1", hash: 0x0d4c67feaaaf3688) }
-    }
-
     enum applyLanguage {
         static func changeLanguageAlreadyActive(_ p1: String) -> String { Localization.translate(key: "ApplyLanguage.ChangeLanguageAlreadyActive", hash: 0x89d1250ff3144d3f, [p1]) }
         static var unsufficientDataOpenPlatform: String { Localization.translate(key: "ApplyLanguage.UnsufficientDataOpenPlatform", hash: 0x9eb44ec431acbe47) }

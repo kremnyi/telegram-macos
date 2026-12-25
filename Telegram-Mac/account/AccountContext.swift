@@ -198,10 +198,6 @@ final class AccountContext: AccountContextBase {
             self.presentOutOfMemoryWarning(freeSpace: space)
         }))
 
-        account.callSessionManager.updateVersions(versions: OngoingCallContext.versions(includeExperimental: true, includeReference: true).map { version, supportsVideo -> CallSessionManagerImplementationVersion in
-            CallSessionManagerImplementationVersion(version: version, supportsVideo: supportsVideo)
-        })
-
         #endif
     }
 

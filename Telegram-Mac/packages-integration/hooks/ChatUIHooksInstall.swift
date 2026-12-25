@@ -2,6 +2,7 @@ import LoomUI
 import FeatureNavigation
 import ImageDecodeXPC
 import AppAnalytics
+import AppWiring
 import TelegramContext
 import Foundation
 import WalletUI
@@ -446,9 +447,7 @@ private func makeChatNavigationHooks() -> ChatNavigationHooks {
         reportSponsoredAd(context: context, opaqueId: opaqueId, removeAd: removeAd, window: context.window) { loadingReports.remove(opaqueId) }
     }
     hooks.roundToStandardQuality = roundToStandardQuality(size:)
-    hooks.startPhoneCall = { context, peerId, isVideo in
-        (phoneCall(context: context, peerId: peerId, isVideo: isVideo) |> deliverOnMainQueue).start(next: { applyUIPCallResult(context, $0) })
-    }
+    hooks.connectCalls()
     hooks.requestConferenceCall = { requestOrJoinConferenceCall(context: $0, initialInfo: $1, reference: $2) |> map(mapGroupCallJoinResult) }
     hooks.selectGroupCallJoiner = { selectGroupCallJoiner(context: $0, peerId: $1, completion: $2, waiting: ambientInlineWait($0.window, bound: true)) }
     hooks.applyGroupCallResult = { sharedContext, call in

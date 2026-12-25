@@ -351,11 +351,7 @@ extension AccountContext {
             block: { [weak self] peerId, block, _ in self?.loomAppDataBlock(peerId, block: block) }
         )
         hooks.connect(self)
-        hooks.callEntry = CallsUI.CallHistory.entry
-        hooks.redial = { [weak self] peer, message, conference in
-            guard let self else { return .fail("failed") }
-            return CallsUI.CallHistory.redial(context: self, peerId: peer, messageId: message, conference: conference)
-        }
+        hooks.connectCalls(self)
         hooks.newConference = { [weak self] create in
             if let self { showNewCallModal(context: self, create: create) }
         }
@@ -364,7 +360,6 @@ extension AccountContext {
         hooks.joinConference = { [weak self] info, reference in
             if let self { CallsUI.joinConference(context: self, info: info, reference: reference) }
         }
-        hooks.callLogsDirectory = callLogsPath(account: account)
         hooks.openMiniApp = { [weak self] peer in guard let self else { return false }; BrowserStateContext.get(self).open(tab: .mainapp(bot: peer, source: .generic)); return true }
         hooks.pickAutoremoveChats = { [weak self] timeout, apply in if let self { LoomScreens.present("share.modal", context: self, native: ["share": SettingsAutoremoveCallbackObject(self, currentValue: timeout, callback: apply)], window: self.window) } }
         hooks.createSupergroup = { [weak self] title, call, created in

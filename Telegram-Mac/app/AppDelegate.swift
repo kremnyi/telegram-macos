@@ -7,6 +7,7 @@ import TelegramCore
 import Foundation
 import LoomAppKit; import PlatformMac
 import AppAnalytics
+import AppWiring
 import Quartz
 import NetworkPrimitives
 import MTProtoRustEngine
@@ -48,11 +49,13 @@ var mainWindow: Window {
 final class SharedApplicationContext {
     let sharedContext: SharedAccountContext
     let notificationManager: SharedNotificationManager
-    let sharedWakeupManager: SharedWakeupManager
-    init(sharedContext: SharedAccountContext, notificationManager: SharedNotificationManager, sharedWakeupManager: SharedWakeupManager) {
+    let presence: AccountPresence
+    private let incomingCalls: IncomingCalls
+    init(sharedContext: SharedAccountContext, notificationManager: SharedNotificationManager, presence: AccountPresence) {
         self.sharedContext = sharedContext
         self.notificationManager = notificationManager
-        self.sharedWakeupManager = sharedWakeupManager
+        self.presence = presence
+        incomingCalls = IncomingCalls(sharedContext)
     }
 }
 
@@ -716,8 +719,8 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
         let sharedContext = makeSharedContext(accountManager, encryptionParameters, appEncryption, rootPath)
         let notificationsBindings = notificationBindings(sharedContext, window: window)
         let sharedNotificationManager = SharedNotificationManager(activeAccounts: sharedContext.activeAccounts |> map { ($0.0, $0.1.map { ($0.0, $0.1) }) }, accountManager: accountManager, bindings: notificationsBindings)
-        let sharedWakeupManager = SharedWakeupManager(sharedContext: sharedContext, isLocked: { sharedNotificationManager.isLocked })
-        let sharedApplicationContext = SharedApplicationContext(sharedContext: sharedContext, notificationManager: sharedNotificationManager, sharedWakeupManager: sharedWakeupManager)
+        let presence = AccountPresence(sharedContext.openAccounts, isLocked: { sharedNotificationManager.isLocked }, isSupport: { appDelegate?.supportAccountContextValue?.find($0) != nil })
+        let sharedApplicationContext = SharedApplicationContext(sharedContext: sharedContext, notificationManager: sharedNotificationManager, presence: presence)
         self.sharedApplicationContextValue = sharedApplicationContext
         self.supportAccountContextValue = .init(applicationContext: sharedApplicationContext) { [weak self] in self?.updateActiveContexts() }
         self.sharedContextPromise.set(accountManager.transaction { transaction -> (SharedApplicationContext, LoggingSettings) in
@@ -740,9 +743,6 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
 
     private func makeSharedContext(_ accountManager: AccountManager<TelegramAccountManagerTypes>, _ encryptionParameters: ValueBoxEncryptionParameters,
                                    _ appEncryption: AppEncryptionParameters, _ rootPath: String) -> SharedAccountContext {
-        let voipVersions = OngoingCallContext.versions(includeExperimental: true, includeReference: false).map { version, supportsVideo -> CallSessionManagerImplementationVersion in
-            CallSessionManagerImplementationVersion(version: version, supportsVideo: supportsVideo)
-        }
         _ = Configuration.value(for: .source)
         let application = Platform.current.application
         let appData: Signal<Data?, NoError> = Signal { subscriber in
@@ -752,7 +752,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
         } |> runOn(.concurrentBackgroundQueue())
         let systemDeviceModel = Platform.current.application.deviceModelName
         ApiEnvironment.systemDeviceModel = systemDeviceModel
-        let networkArguments = NetworkInitializationArguments(apiId: ApiEnvironment.apiId, apiHash: ApiEnvironment.apiHash, languagesCategory: ApiEnvironment.language, appVersion: ApiEnvironment.version, voipMaxLayer: OngoingCallContext.maxLayer, voipVersions: voipVersions, appData: appData, externalRequestVerificationStream: .single([:]), externalRecaptchaRequestVerification: { _, _ in return .complete() }, autolockDeadine: .single(nil), encryptionProvider: OpenSSLEncryptionProvider(), deviceModelName: ApiEnvironment.customDeviceModel ?? systemDeviceModel, useBetaFeatures: false, isICloudEnabled: false, networkEngineFactory: RustNetworkEngineFactory())
+        let networkArguments = NetworkInitializationArguments(apiId: ApiEnvironment.apiId, apiHash: ApiEnvironment.apiHash, languagesCategory: ApiEnvironment.language, appVersion: ApiEnvironment.version, voipMaxLayer: OngoingCallContext.maxLayer, voipVersions: .supported, appData: appData, externalRequestVerificationStream: .single([:]), externalRecaptchaRequestVerification: { _, _ in return .complete() }, autolockDeadine: .single(nil), encryptionProvider: OpenSSLEncryptionProvider(), deviceModelName: ApiEnvironment.customDeviceModel ?? systemDeviceModel, useBetaFeatures: false, isICloudEnabled: false, networkEngineFactory: RustNetworkEngineFactory())
         let sharedContext = SharedAccountContext(accountManager: accountManager, networkArguments: networkArguments, rootPath: rootPath, encryptionParameters: encryptionParameters, appEncryption: appEncryption) { [weak self] progress in
             guard let self else { return }
             let existing = DatabaseUpgradeOverlay.existing(in: self.window)
@@ -824,7 +824,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
         (window.contentView as? View)?.viewDidChangedEffectiveAppearance = { [weak services] in services?.appearanceChanged() }
         window.contentView?.wantsLayer = true
         sharedContext.updateStatusBarLock(notifications.isLocked)
-        notifications.didUpdateLocked = { [weak sharedContext, weak presence = application.sharedWakeupManager.presence] value in
+        notifications.didUpdateLocked = { [weak sharedContext, weak presence = application.presence] value in
             presence?.update()
             sharedContext?.updateStatusBarLock(value.isLocked)
         }

@@ -274,7 +274,7 @@ This pass revisited the open call, chat, authentication, media, update, payment 
 
 | From state | Event | Guard | To state | Effects |
 |---|---|---|---|---|
-| No call or registering an incoming call | Ringing emission | Same pending call, active call or active conference invite | Unchanged | Ignore the duplicate. Another call while the slot is reserved follows the busy path. [SharedWakeupManager](../Telegram-Mac/account/SharedWakeupManager.swift) |
+| No call or registering an incoming call | Ringing emission | Same pending call, active call or active conference invite | Unchanged | Ignore the duplicate. Another call while the slot is reserved follows the busy path. [IncomingCalls](../packages/AppWiring/Sources/AppWiring/IncomingCalls.swift) |
 | Downloading, unpacking or installing | Account or network settings change | Updater owns active work | Same driver with latest desired source queued | Preserve progress. Apply the latest source after completion or failure. A ready update keeps its driver for installation. [Updater](../Telegram-Mac/updater/AppUpdater.swift) |
 | Checking an invoice | Close sheet or progress overlay | Payment submitted | Request remains active | The overlay may close while the request delivers its outcome. Mini Apps receive the controller result even after the sheet deallocates. [Stars checkout](../packages/StarsUI/Sources/StarsUI/Star_PurchaseInApp.swift), [card checkout](../packages/StarsUI/Sources/StarsUI/PaymentsUI/PaymentsCheckoutController.swift), [Mini App bridge](../Telegram-Mac/packages-integration/hooks/BrowserHooksInstall.swift) |
 | Card payment in flight | Server requests verification | Checkout still open | Waiting for verification | Keep Pay locked through the verification. A successful return reports paid. Closing verification while the checkout is open permits retry. [Card checkout](../packages/StarsUI/Sources/StarsUI/PaymentsUI/PaymentsCheckoutController.swift) |
@@ -301,7 +301,7 @@ Build, test, and baseline evidence is in the T-00273 task logs.
 
 ## Calls
 
-Scope: `packages/TelegramCallsCore`, `packages/CallsUI`, `packages/PrivateCallScreen`, `packages/GroupCallScreenUI` (with `PushToTalk/`), `packages/CallVideoLayer` (nothing stateful worth a machine there), and call code in `Telegram-Mac/` (`account/SharedAccountContext.swift`, `account/SharedWakeupManager.swift`, `packages-integration/hooks/CallsCoreHooksInstall.swift`, `app/ApplicationContext.swift`).
+Scope: `packages/TelegramCallsCore`, `packages/CallsUI`, `packages/PrivateCallScreen`, `packages/GroupCallScreenUI` (with `PushToTalk/`), `packages/CallVideoLayer` (nothing stateful worth a machine there), the ring rule and the hooks in `packages/AppWiring` (`IncomingCalls.swift`, `CallWiring.swift`), and call code in `Telegram-Mac/` (`account/SharedAccountContext.swift`, `packages-integration/hooks/CallsCoreHooksInstall.swift`, `app/ApplicationContext.swift`).
 TelegramCore `CallSessionManager.swift` and SwiftSignalKit `Queue.swift` / `Signal_Dispatch.swift` were read only for semantics. Two of those semantics matter below:
 - `deliverOnMainQueue` runs **synchronously** when the caller is already on main (`Queue.async` checks `isCurrent()`).
 - `CallSessionState.switchedToConference` is terminal. Calling `drop` on a `.dropping`, `.terminated` or `.switchedToConference` context does nothing (`CallSessionManager.swift:864-866`).
@@ -363,16 +363,16 @@ Several side flags and objects also encode lifecycle:
 #### CALL-M2. App call registry and screen ownership
 Files:
 - `Telegram-Mac/account/SharedAccountContext.swift:618-628, 722-772`
-- `Telegram-Mac/account/SharedWakeupManager.swift:118-166`
+- `packages/AppWiring/Sources/AppWiring/IncomingCalls.swift`
 - `packages/CallsUI/Sources/CallsUI/CallScreenController.swift:170-344`
-- `Telegram-Mac/packages-integration/hooks/CallsCoreHooksInstall.swift:11-19`
+- `packages/AppWiring/Sources/AppWiring/CallWiring.swift`
 - `packages/GroupCallScreenUI/Sources/GroupCallScreenUI/GroupCallWindow.swift:70-221`
 
 **States.** `Idle` (both nil), `P2P(session)` (`crossCallSession` set), `Group(ctx)` (`crossGroupCall` set). Associated UI: `sharedContext.peerCall` (a `PeerCallScreen` whose `onCompletion != nil` means it is live and reusable), the call header in each main window, and the `GroupCallContext` window.
 
 **Invariants:**
 1. At most one of `crossCallSession` and `crossGroupCall` is set.
-2. `hasActiveCall` (`:722-724`) is true iff a live call exists. SharedWakeupManager relies on this to auto-reject a second incoming call (`SharedWakeupManager.swift:145-148`), and `makeNewCallConfirmation` relies on it to prompt (`PCallLaunch.swift:125-139`).
+2. `hasActiveCall` (`:722-724`) is true iff a live call exists. `IncomingCalls` relies on this to auto-reject a second incoming call (`IncomingCalls.swift`), and `makeNewCallConfirmation` relies on it to prompt (`PCallLaunch.swift:125-139`).
 3. Only the owner of a registry slot may clear it.
 4. `endCurrentCall()` completes once the current call has ended.
 
@@ -381,7 +381,7 @@ Files:
 | Event | Effect | Code |
 |---|---|---|
 | `PCallSession.init` | Register `crossCallSession` on main before updating call headers. | [PCallSession](../packages/TelegramCallsCore/Sources/TelegramCallsCore/PCallSession.swift), [SharedAccountContext](../Telegram-Mac/account/SharedAccountContext.swift) |
-| incoming ringing state | if `hasActiveCall` is false, create a `PCallSession` and `showCallWindow`; otherwise drop the incoming call as `.missed` unless `p2pCall.internalId == state.id` | `SharedWakeupManager.swift:141-166` |
+| incoming ringing state | if `hasActiveCall` is false, create a `PCallSession` and `showCallWindow`; otherwise drop the incoming call as `.missed` unless `p2pCall.internalId == state.id` | `IncomingCalls.swift` |
 | `callScreen(result)` | reuse `sharedContext.peerCall` if `onCompletion != nil`; set `contextObject = session` and `onCompletion = { peerCall = nil }` | `CallScreenController.swift:309-332` |
 | `PCallSession.didSetCanBeRemoved = true` | `dropCrossCall()`, which nils **both** slots | `PCallSession.swift:372-378`; `SharedAccountContext.swift:730-733` |
 | `endCurrentCall()` | group: `leaveSignal()`; p2p: `swap(nil)`, then `hangUpCurrentCall() \|> filter{$0} \|> take(1)` | `SharedAccountContext.swift:735-742` |

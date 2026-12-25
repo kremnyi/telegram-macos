@@ -45,6 +45,7 @@ open class AppContext<Shared: SharedAccountContextProtocol>: AccountContextCore<
         reactions = Reactions(engine)
         repliesPeerId = engine.account.testingEnvironment ? test_repliesPeerId : prod_repliesPeerId
         super.init(engine: engine, sharedContext: sharedContext, window: window, isSupport: isSupport, isExternal: isExternal, initialData: initialData, walletAvailability: walletAvailability, configurationChanged: configurationChanged)
+        account.callSessionManager.updateVersions(versions: .supported)
         connectReactions()
         observeChatThemes()
         DispatchQueue.global(qos: .userInitiated).async {

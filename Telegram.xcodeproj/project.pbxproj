@@ -464,7 +464,6 @@
 		9F3D5F6000000000000B0003 /* UpdateSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F3D5F6000000000000A0003 /* UpdateSelection.swift */; };
 		9F3D5F6000000000000B0004 /* UpdateVerification.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F3D5F6000000000000A0004 /* UpdateVerification.swift */; };
 		9F4EEF8421D4F59C002C3B33 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9F4EEF8321D4F59C002C3B33 /* Accelerate.framework */; };
-		9F7B740F2229618E006610E4 /* SharedWakeupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F7B740E2229618E006610E4 /* SharedWakeupManager.swift */; };
 		9F7B741122296FD7006610E4 /* SharedNotificationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F7B741022296FD7006610E4 /* SharedNotificationManager.swift */; };
 		9F7D422A22240404007B68BB /* AccountContext.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F7D422922240403007B68BB /* AccountContext.swift */; };
 		43EC10849B6A163CFF28F2CC /* AccountContext+UIActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F23E8BB864BDAF5DC25E351 /* AccountContext+UIActions.swift */; };
@@ -644,7 +643,6 @@
 		440D4FCF2D61E243EFA4AB47 /* StoriesUI in Frameworks */ = {isa = PBXBuildFile; productRef = A98D4E6AB0807C52D9939D93 /* StoriesUI */; };
 		7B27329A7087080525860916 /* StoriesHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C067DC7CBBA6BF3CC30396D /* StoriesHooksInstall.swift */; };
 		203539E61CF29A531AFDC6B6 /* CallsUI in Frameworks */ = {isa = PBXBuildFile; productRef = B8A8E44F7300232B017AAAB2 /* CallsUI */; };
-		75E1BBB0E8DE1E22DA422942 /* PhoneCallUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5EF451D9A332FE0060F1453 /* PhoneCallUIHooksInstall.swift */; };
 		29B9B2CF4D64B3C4CF4AEA48 /* SettingsUI in Frameworks */ = {isa = PBXBuildFile; productRef = F31F9758C68E1A13DB8606A5 /* SettingsUI */; };
 		4814A4962B44210D05A4FD0F /* SettingsHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82B79FE406ED26EC2F7FE23 /* SettingsHooksInstall.swift */; };
 		AA003FE78476E3AAB311DCEE /* SelectColorHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36702F59ACDC7A0D22A78301 /* SelectColorHooksInstall.swift */; };
@@ -1624,7 +1622,6 @@
 		9F4EEF8321D4F59C002C3B33 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
 		9F52E74E2074C12B0048791C /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		9F6FF3212248E298004364FE /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
-		9F7B740E2229618E006610E4 /* SharedWakeupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedWakeupManager.swift; sourceTree = "<group>"; };
 		9F7B741022296FD7006610E4 /* SharedNotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedNotificationManager.swift; sourceTree = "<group>"; };
 		726D2C319EBD3AB2BA2C237F /* AccountManagerSetup.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AccountManagerSetup.swift; sourceTree = "<group>"; };
 		1831E0E490D7F5382369C6ED /* DatabaseKeyRotation.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DatabaseKeyRotation.swift; sourceTree = "<group>"; };
@@ -1856,7 +1853,6 @@
 		2FD2BC3FF098C98F5A635E4E /* StoriesUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StoriesUI; path = packages/StoriesUI; sourceTree = "<group>"; };
 		5C067DC7CBBA6BF3CC30396D /* StoriesHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StoriesHooksInstall.swift; sourceTree = "<group>"; };
 		44F792B8755200C11C5F0E23 /* CallsUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CallsUI; path = packages/CallsUI; sourceTree = "<group>"; };
-		D5EF451D9A332FE0060F1453 /* PhoneCallUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PhoneCallUIHooksInstall.swift; sourceTree = "<group>"; };
 		E290D3695C428CE372E3F646 /* SettingsUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SettingsUI; path = packages/SettingsUI; sourceTree = "<group>"; };
 		B82B79FE406ED26EC2F7FE23 /* SettingsHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsHooksInstall.swift; sourceTree = "<group>"; };
 		36702F59ACDC7A0D22A78301 /* SelectColorHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SelectColorHooksInstall.swift; sourceTree = "<group>"; };
@@ -2870,7 +2866,6 @@
 				E64BED76F5F0416925F8157C /* AccountContextConformance.swift */,
 				9F7D422B222415C9007B68BB /* SharedAccountContext.swift */,
 				27CEA34C27B2A31B00472CB1 /* SupportAccountContext.swift */,
-				9F7B740E2229618E006610E4 /* SharedWakeupManager.swift */,
 				9F7B741022296FD7006610E4 /* SharedNotificationManager.swift */,
 			);
 			path = account;
@@ -3359,7 +3354,6 @@
 				B3EBE4DBE4891EF6D05DB56D /* PaymentsHooksInstall.swift */,
 				18EEEEECCB8B6B4E8A8F6EC6 /* PeerInfoUIHooksInstall.swift */,
 				9C1F24D0F391AAC0AE763B9D /* PeerMediaUIHooksInstall.swift */,
-				D5EF451D9A332FE0060F1453 /* PhoneCallUIHooksInstall.swift */,
 				953824681CBF476B8C6CF677 /* PollResultsHooksInstall.swift */,
 				3207948EA9B8B9EFBC842BCD /* PremiumHooksInstall.swift */,
 				F5BDEA4EE74639A6D3776ABC /* PreviewSenderUIHooksInstall.swift */,
@@ -5100,7 +5094,6 @@
 				4814A4962B44210D05A4FD0F /* SettingsHooksInstall.swift in Sources */,
 				FA4AEE626AEDCF5BC3EA8C7C /* ThemeRendering.swift in Sources */,
 				AA003FE78476E3AAB311DCEE /* SelectColorHooksInstall.swift in Sources */,
-				75E1BBB0E8DE1E22DA422942 /* PhoneCallUIHooksInstall.swift in Sources */,
 				7B27329A7087080525860916 /* StoriesHooksInstall.swift in Sources */,
 				B858DDF89E01C93F3D256DE9 /* DataUsageHooksInstall.swift in Sources */,
 				92B1EF15A38DB8ED0BECBDDB /* WallpaperHooksInstall.swift in Sources */,
@@ -5150,7 +5143,6 @@
 				292D78AE5009669021D1D476 /* FeatureControllerAliases.swift in Sources */,
 				27CEA34D27B2A31B00472CB1 /* SupportAccountContext.swift in Sources */,
 				9F7B741122296FD7006610E4 /* SharedNotificationManager.swift in Sources */,
-				9F7B740F2229618E006610E4 /* SharedWakeupManager.swift in Sources */,
 				9F3D5F6000000000000B0000 /* AppUpdater.swift in Sources */,
 				9F3D5F6000000000000B0001 /* UpdateDriver.swift in Sources */,
 				9F3D5F6000000000000B0002 /* ChannelUpdateDriver.swift in Sources */,
