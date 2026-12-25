@@ -1,4 +1,5 @@
 import Foundation
+import ChatCore
 import InputTextView
 import ChatPermissions
 import ImageDecodeXPC

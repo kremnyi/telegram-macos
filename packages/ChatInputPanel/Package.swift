@@ -13,7 +13,7 @@ let deps: [(String, String)] = [
     ("ChatModeTypes", "../ChatModeTypes"),
     ("DocumentXPC", "../DocumentXPC"),
     ("FeatureNavigation", "../FeatureNavigation"),
-    ("HiddenChats", "../HiddenChats"),
+    ("HTMLBubbles", "../HTMLBubbles"),
     ("InlineStickerLayer", "../InlineStickerLayer"),
     ("InputDataUI", "../InputDataUI"),
     ("InputTextView", "../InputTextView"),

@@ -1,3 +1,4 @@
+import ChatCore
 import Foundation
 import TelegramCore
 import Postbox
@@ -331,15 +332,15 @@ public func richTextOutgoing(from page: InstantPage) -> (blocks: [RichTextOutgoi
         mediaMap[id] = media
         return id
     }
-    func emitMedia(_ kind: String, id: MediaId, caption: InstantPageCaption, spoiler: Bool = false) {
-        guard let media = page.media[id]?._asMedia() else { return }
+    func emitMedia(_ kind: String, _ block: InstantPageBlock, caption: InstantPageCaption, spoiler: Bool = false) {
+        guard let media = page.attachedMedia(block).first else { return }
         out.append(.media(kind: kind, mediaID: register(media), caption: runs(from: caption.text), spoiler: spoiler))
     }
     func emitGroup(_ kind: String, items: [InstantPageBlock], caption: InstantPageCaption) {
         let items: [(String, Bool)] = items.compactMap { item in
             switch item {
-            case let .image(id, _, _, _, spoiler), let .video(id, _, _, _, spoiler):
-                return page.media[id].map { (register($0._asMedia()), spoiler) }
+            case let .image(_, _, _, _, spoiler), let .video(_, _, _, _, spoiler):
+                return page.attachedMedia(item).first.map { (register($0), spoiler) }
             default: return nil
             }
         }
@@ -348,13 +349,11 @@ public func richTextOutgoing(from page: InstantPage) -> (blocks: [RichTextOutgoi
     }
     func append(_ block: InstantPageBlock) {
         switch block {
-        case let .image(id, caption, _, _, spoiler): emitMedia("image", id: id, caption: caption, spoiler: spoiler)
-        case let .video(id, caption, _, _, spoiler): emitMedia("video", id: id, caption: caption, spoiler: spoiler)
-        case let .audio(id, caption): emitMedia("audio", id: id, caption: caption)
-        case let .document(id, caption): emitMedia("file", id: id, caption: caption)
-        case let .map(latitude, longitude, _, _, caption):
-            let media = TelegramMediaMap(latitude: latitude, longitude: longitude, heading: nil, accuracyRadius: nil, venue: nil, liveBroadcastingTimeout: nil, liveProximityNotificationRadius: nil)
-            out.append(.media(kind: "map", mediaID: register(media), caption: runs(from: caption.text), spoiler: false))
+        case let .image(_, caption, _, _, spoiler): emitMedia("image", block, caption: caption, spoiler: spoiler)
+        case let .video(_, caption, _, _, spoiler): emitMedia("video", block, caption: caption, spoiler: spoiler)
+        case let .audio(_, caption): emitMedia("audio", block, caption: caption)
+        case let .document(_, caption): emitMedia("file", block, caption: caption)
+        case let .map(_, _, _, _, caption): emitMedia("map", block, caption: caption)
         case let .collage(items, caption): emitGroup("collage", items: items, caption: caption)
         case let .slideshow(items, caption): emitGroup("slideshow", items: items, caption: caption)
         case let .details(title, blocks, expanded):
