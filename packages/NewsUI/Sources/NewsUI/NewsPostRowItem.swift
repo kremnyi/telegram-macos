@@ -548,7 +548,7 @@ final class NewsPostRowItem: NewsRow {
             "key": .int(key), "reader": .bool(isReader), "expanded": .bool(isExpanded),
             "locked": .bool(post.locksDisplayMode), "protected": .bool(post.message.isCopyProtected()),
             "swipes": .bool(swipes), "forYou": .bool(post.presentationScope == 0),
-            "hasLink": .bool(link != nil), "shareableLink": .bool(link.flatMap(URL.init(string:)) != nil),
+            "hasLink": .bool(link != nil), "shareableLink": .bool(Platform.current.sharing.isAvailable && link.flatMap(URL.init(string:)) != nil),
             "joined": .bool(post.isJoined), "inNews": .bool(post.isInNews),
         ])
     }
