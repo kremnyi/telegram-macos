@@ -1,3 +1,4 @@
+import FeatureNavigation
 import Foundation
 import InputDataUI
 import LoomCore
@@ -5,6 +6,7 @@ import LoomUI
 import PlatformServices
 import Postbox
 import SwiftSignalKit
+import TelegramContext
 import TelegramCore
 import TelegramHelpers
 @testable import TelegramStart
@@ -14,7 +16,7 @@ import XCTest
 final class FeatureScreensTests: XCTestCase {
     private static let folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-" + UUID().uuidString)
     private static let me = peerId(Namespaces.Peer.CloudUser, 7_770_001), friend = peerId(Namespaces.Peer.CloudUser, 7_770_002)
-    private static let group = peerId(Namespaces.Peer.CloudGroup, 7_770_100), channel = peerId(Namespaces.Peer.CloudChannel, 7_770_200)
+    private static let group = peerId(Namespaces.Peer.CloudGroup, 7_770_100), channel = peerId(Namespaces.Peer.CloudChannel, 7_770_200), community = peerId(Namespaces.Peer.CloudChannel, 7_770_300)
     private static var usual: PlatformServicing!, start: TelegramStart!, problem = "the chats are not open"
 
     private static var navigation: LoomNavigationHost? { start?.window.rootController as? LoomNavigationHost }
@@ -96,5 +98,23 @@ final class FeatureScreensTests: XCTestCase {
         LoomScreens.present("boost.giveaway", context: context, native: ["peerId": Self.channel, "isGroup": false])
         let form = try page("boost.giveaway")
         XCTAssertTrue(Self.wait { field("title", field("peer", value("setup", form))) == "Lab Channel" })
+    }
+
+    func testACommunityOpensWithItsChatsAndIsInTheListOfChats() throws {
+        let context = try XCTUnwrap(Self.context, Self.problem)
+        let town = TelegramCommunity(id: Self.community, accessHash: nil, title: "Lab Town", photo: [], creationDate: 1, participationStatus: .member, flags: [],
+                                     collapsedInDialogs: false, adminRights: nil, defaultBannedRights: nil)
+        let chats = CachedCommunityData(about: nil, photo: nil, linkedPeers: [.init(peerId: Self.channel, visible: true)], adminsCount: nil, pendingRequests: nil, peerStatusSettings: nil)
+        try store {
+            $0.updatePeersInternal([town]) { $1 }
+            $0.updatePeerCachedData(peerIds: [Self.community]) { _, _ in chats }
+        }
+        AppActions.perform(.featureShowCommunityView, context, Self.community)
+        let page = try page("community.view")
+        XCTAssertTrue(Self.wait { field("title", field("chats", value("community", page))?.asList?.first) == "Lab Channel" })
+        var snapshot: CommunityViewSnapshot?
+        let feed = AppActions.perform(.featureCommunityViewSnapshot, context, (Self.community, false))?.start(next: { snapshot = $0 })
+        defer { feed?.dispose() }
+        XCTAssertTrue(Self.wait { snapshot?.community?.title == "Lab Town" && snapshot?.peers[Self.channel] != nil })
     }
 }
