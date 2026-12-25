@@ -2,6 +2,7 @@ import AppWiring
 import ChatCore
 import Foundation
 import AppAnalytics
+import AppWiring
 import Postbox
 import TelegramCore
 import SwiftSignalKit
@@ -316,12 +317,7 @@ func installStoriesUIHooks() {
                 return peer.isUser ? "user" : peer.isGroup || peer.isSupergroup ? "group" : "channel"
             }, updateAvatars: input.updateAvatars, showBoost: input.showBoost, repostMedia: input.repostMedia, rewrite: input.rewrite, prepare: input.prepare)
     }
-    hooks.storyViewers = { context, input in
-        guard let context = context as? AccountContext else { return nil }
-        return context.loomAppData.storyViewers(peerId: input.peerId, story: input.story, isChannel: input.isChannel, premium: context.isPremium, timestamp: Int(context.timestamp), list: input.list, images: input.images, visible: input.visible, storyBlocks: { [weak context] in context?.storiesBlockedPeersContext }, name: { $0.compactDisplayTitle })
-    }
-    hooks.resolveStory = { ($0 as? AccountContext)?.loomAppData.resolveStory($1) ?? .single(nil) }
-    hooks.storyViewer = { context, state, dispatch in (context as? AccountContext)?.loomAppData.storyViewer(state: state, dispatch: dispatch) }
+    StoriesWiring.installViewer(into: &hooks)
     hooks.storyEditor = { context, state, peers in (context as? AccountContext)?.loomAppData.storyEditor(state: state, peers: peers) }
     hooks.storySearch = { context, source, existing, tiles in
         (context as? AccountContext)?.loomAppData.storySearch(source: source, existing: existing, tiles: tiles)
@@ -344,7 +340,6 @@ func installStoriesUIHooks() {
     hooks.makeStorySearchMap = { coordinate, presentation in
         makeStorySearchMapHost(coordinate: coordinate, appearance: presentation.colors.appearance)
     }
-    hooks.fixUndefinedEmojies = { text, entities in fixingUndefinedEmojies(text, entities: entities) }
     hooks.makeStoryEntertainment = { context, size, presentation, analyticsContext in
         guard let context = context as? AccountContext else { return nil }
         return StoryEntertainmentHostImpl(context: context, size: size, presentation: presentation, analyticsContext: analyticsContext)
@@ -365,7 +360,6 @@ func installStoriesUIHooks() {
         }, onClose: onClose, presentation: presentation, name: name)
         window.show(source)
     }
-    hooks.animatedEmojies = { context, emojis in context.diceCache.animatedEmojies(for: Set(emojis)) }
     hooks.startStoryRecording = { context, analyticsContext, journey, isAudio, autohold, sendMedia, sendRecordingMedia, resetState in
         let state: ChatRecordingState = isAudio ? ChatRecordingAudioState(context: context, liveUpload: false, autohold: autohold) : ChatRecordingVideoState(context: context, liveUpload: false, autohold: autohold)
         state.inheritAnalyticsContext(analyticsContext)

@@ -433,6 +433,7 @@
   "TelegramStart -> NotificationsCore": "Shows the notifications of the open accounts, as the app target does on the Mac",
   "TelegramStart -> SettingsUI": "The start code links the screens it opens by id, as the app target does on the Mac",
   "TelegramStart -> ChatUI": "Opens a chat and connects its hooks, as the app target does on the Mac",
+  "TelegramStart -> StoriesUI": "Registers the viewer of stories and links its screens, as the app target does on the Mac",
   "TelegramStart -> AvatarEditorUI": "The start code links the screens it opens by id, as the app target does on the Mac",
   "TelegramStart -> ChannelSettingsUI": "The start code links the screens it opens by id, as the app target does on the Mac",
   "TelegramStart -> ImageCanvasUI": "The start code links the screens it opens by id, as the app target does on the Mac",
