@@ -129,11 +129,11 @@ public enum ChatCompactThinkingLine {
         return children
     }
 
-    public static func observe(stableId: AnyHashable, key: Int, owner: ChatLoomDrawnRows, listStorage: AnyObject, tick: @escaping () -> String?) {
+    public static func observe(stableId: AnyHashable, key: Int, owner: ChatLoomDrawnRows, list: ChatLoomDrawnRowHost, tick: @escaping () -> String?) {
         guard case let .record(plan)? = tracks[stableId]?.plan, let dotsSince = plan["dotsSince"]?.asDouble,
               let interval = planner?.value(of: "dotInterval")?.asDouble else { return }
         let state = owner.cardState
-        state.listStorage = listStorage
+        state.list = list
         state.observe(key, "\(observeId).\(dotsSince)", signal: { ticks(interval: interval, tick: tick) })
     }
 

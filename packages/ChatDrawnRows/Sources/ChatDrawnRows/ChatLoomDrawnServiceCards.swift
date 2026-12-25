@@ -199,7 +199,7 @@ extension ChatLoomDrawnCard {
 }
 
 public final class ChatLoomDrawnCardState {
-    public weak var listStorage: AnyObject?
+    public weak var list: ChatLoomDrawnRowHost?
     private struct Slot: Hashable {
         let key: Int
         let id: String
@@ -221,7 +221,7 @@ public final class ChatLoomDrawnCardState {
             guard let self else { return }
             let previous = self.values[slot] as? T
             self.values[slot] = value
-            if previous != value { ChatDrawnRowsHooks.shared.republishCardKeys(self.listStorage, [key]) }
+            if previous != value { self.list?.republishDrawn(keys: [key]) }
         }))
     }
 

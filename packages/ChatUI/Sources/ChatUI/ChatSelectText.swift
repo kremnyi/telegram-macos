@@ -54,8 +54,7 @@ struct SelectContainer {
     fileprivate let copyHeader: ChatSelectionCopyHeader?
 }
 
-final class SelectManager {
-    static let didChangeNotification = Notification.Name("SelectManagerDidChange")
+final class SelectManager: ChatDrawnSelectManager {
     fileprivate weak var chatInteraction: ChatInteraction?
     private(set) lazy var focus = Hosts.current.focusAnchor(copied: { [weak self] in self?.copy() }, resigned: { [weak self] in self?.removeAll() })
     
@@ -157,7 +156,7 @@ final class SelectManager {
             }
             return []
         }
-        NotificationCenter.default.post(name: SelectManager.didChangeNotification, object: self)
+        NotificationCenter.default.post(name: ChatLoomDrawnRowNative.selectionDidChange, object: self)
     }
 
     public var isEmpty:Bool {
@@ -308,16 +307,8 @@ final class SelectManager {
         }
     }
 
-    func findAll(_ stableId:AnyHashable) -> [(NSRange, Int)] {
-        return ranges.with { ranges -> [(NSRange, Int)] in
-            var list: [(NSRange, Int)] = []
-            for range in ranges {
-                if range.stableId == stableId {
-                    list.append((range.container.range, range.container.index))
-                }
-            }
-            return list
-        }
+    func contains(_ range: NSRange, stableId: AnyHashable) -> Bool {
+        ranges.with { $0.contains { $0.stableId == stableId && $0.container.range == range } }
     }
     
 }
@@ -326,12 +317,6 @@ let selectManager:SelectManager = SelectManager()
 
 public func initializeSelectManager() {
     _ = selectManager.isEmpty
-}
-
-func chatTextSelectionDidDrag(from start: NSPoint, to location: NSPoint) -> Bool {
-    let dx = location.x - start.x
-    let dy = location.y - start.y
-    return dx * dx + dy * dy > 4 * 4
 }
 
 public typealias ChatSelectionCoordinates = ChatHistoryDocumentCoordinates

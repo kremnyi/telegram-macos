@@ -34,7 +34,6 @@ public struct ChatCompactRowsHooks {
     public var activateSticker: (ChatCompactStickerItem) -> Bool = { _ in false }
     public var restrictCopyingWhen: (TextViewInteractions, Message, ChatInteraction, @escaping () -> Bool) -> Void = { _, _, _, _ in }
     public var isRichShowMoreExpanded: (MessageId) -> Bool = { _ in false }
-    public var historyListItem: (AnyObject, Int) -> HostedRowItem? = { _, _ in nil }
     public var serviceAction: (ChatHistoryEntry) -> TelegramMediaAction? = { _ in nil }
     public var makeServiceContent: (Message, TelegramMediaAction, ChatInteraction, any AccountContextProtocol, ChatHistoryEntry, TelegramPresentationTheme, ChatTextComposer) -> (any ChatCompactServicePayload)? = { _, _, _, _, _, _, _ in nil }
     public var applyBoldMarkup: (ChatTextComposer) -> Void = { _ in }

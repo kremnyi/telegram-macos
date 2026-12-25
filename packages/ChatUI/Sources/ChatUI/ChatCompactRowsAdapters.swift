@@ -25,7 +25,6 @@ private let installChatCompactRowsHooksOnce: Void = {
     hooks.activateSticker = { ChatLoomDrawnStickerActions.activate($0) }
     hooks.restrictCopyingWhen = restrictCopying(_:message:chatInteraction:isBlocked:)
     hooks.isRichShowMoreExpanded = ChatLoomRichShowMore.isExpanded
-    hooks.historyListItem = { ($0 as? ChatLoomHistoryList)?.item(for: $1) }
     hooks.serviceAction = ChatLoomHistoryServiceItem.action(in:)
     hooks.makeServiceContent = ChatServiceContent.make
     hooks.applyBoldMarkup = ChatServiceContent.applyBoldMarkup(to:)
@@ -65,7 +64,7 @@ extension ChatCompactCardGeometry {
 
 extension ChatCompactThinkingLine {
     static func observe(_ item: ChatCompactTextItem, key: Int, owner: ChatLoomDrawnRows, list: ChatLoomHistoryList) {
-        observe(stableId: item.stableId, key: key, owner: owner, listStorage: list) { [weak list] in
+        observe(stableId: item.stableId, key: key, owner: owner, list: list) { [weak list] in
             (list?.item(for: key) as? ChatCompactTextItem)?.thinkingTick()
         }
     }
