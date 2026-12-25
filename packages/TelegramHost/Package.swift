@@ -112,6 +112,8 @@ let package = Package(
             "TelegramStart",
             .product(name: "ApiCredentials", package: "ApiCredentials"),
             .product(name: "AppWiring", package: "AppWiring"),
+            .product(name: "ChatListUI", package: "ChatListUI"),
+            .product(name: "ChatModeTypes", package: "ChatModeTypes"),
             .product(name: "FeatureNavigation", package: "FeatureNavigation"),
             .product(name: "FeatureScreensUI", package: "FeatureScreensUI"),
             .product(name: "HiddenChats", package: "HiddenChats"),
@@ -134,6 +136,7 @@ let package = Package(
             .product(name: "TelegramScreenBackend", package: "TelegramCoreBackend"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
             .product(name: "TelegramUtils", package: "TelegramUtils"),
+            .product(name: "ThemeTestSupport", package: "TelegramTheme"),
         ] + platform + securityKeys, exclude: linuxTests),
     ]
 )
