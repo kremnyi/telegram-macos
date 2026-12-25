@@ -246,4 +246,22 @@ final class PortablePageStrip: PageStrip {
         }
     }
 }
+
+public extension PopupWindow where Self: PortableWindow {
+    func fill(with panel: LoomMenuPanel, named name: String) {
+        self.name = name
+        panel.frame = root.bounds
+        root.addSubview(panel)
+    }
+}
+
+extension PortableHosts {
+    func frameOnScreen(_ layer: LoomHostLayer, in host: LoomHost) -> CGRect? {
+        guard let window = host.hostView?.hostWindow, let layer = layer as? SimpleLayer else { return nil }
+        let outermost = sequence(first: layer, next: \.superlayer).reduce(layer) { $1 }, bounds = layer.bounds
+        guard let view = outermost.hostView else { return nil }
+        let start = layer.convert(CGPoint(x: bounds.minX, y: bounds.minY), to: outermost), end = layer.convert(CGPoint(x: bounds.maxX, y: bounds.maxY), to: outermost)
+        return window.convertToScreen(view.convert(CGRect(origin: start, size: CGSize(width: end.x - start.x, height: end.y - start.y)).standardized, to: nil))
+    }
+}
 #endif

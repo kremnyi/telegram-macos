@@ -575,8 +575,11 @@ public final class EmojiesLoomSession: LoomBoundLibrary {
                   let (source, start) = sources[item.fileId],
                   viewport.contains(view.rect(of: media)),
                   let slot = media.appKitLayer,
-                  let hosted = hostedPool[hostedKey(for: media)], hosted.layer.superlayer === slot,
-                  let carry = hosted.carry(source, from: slot.convert(start, from: root), into: slot) else { return }
+                  let hosted = hostedPool[hostedKey(for: media)], hosted.layer.superlayer === slot else { return }
+            let origin = slot.convert(start.origin, from: root)
+            let corner = slot.convert(CGPoint(x: start.maxX, y: start.maxY), from: root)
+            let frame = CGRect(origin: origin, size: CGSize(width: corner.x - origin.x, height: corner.y - origin.y)).standardized
+            guard let carry = hosted.carry(source, from: frame, into: slot) else { return }
             sources[item.fileId] = nil
             carried[cell.style.id] = carry
         }
@@ -649,7 +652,8 @@ public final class EmojiesLoomSession: LoomBoundLibrary {
     private var liveAncestors = Set<ObjectIdentifier>()
     private var liveAncestorsResetScheduled = false
 
-    private func isLive(_ hosted: LoomLayerProvider) -> Bool {
+    private func isLive(_ hosted: EmojiesHostedLayer) -> Bool {
+        #if os(macOS)
         guard let host = hosted.layer.superlayer, var current = host.superlayer else { return false }
         let root = view?.layer
         var visited: [ObjectIdentifier] = []
@@ -667,6 +671,9 @@ public final class EmojiesLoomSession: LoomBoundLibrary {
             }
             current = next
         }
+        #else
+        return hosted.isAttached
+        #endif
     }
 
     private func rememberLiveAncestors(_ ids: [ObjectIdentifier]) {
@@ -1021,6 +1028,7 @@ private final class EmojiesHostedLayer: LoomLayerProvider {
     private let spec: EmojiesMediaSpec
     let playback: EmojiesPlayback
     private weak var view: PlatformHost?
+    var isAttached: Bool { view != nil }
     private var sticker: InlineStickerItemLayer?
     private var stars: StarsEffectLayer?
     private var lastSize: CGSize = .zero
@@ -1066,7 +1074,7 @@ private final class EmojiesHostedLayer: LoomLayerProvider {
         guard let sticker, stars == nil, let slot = slot.appKitLayer, source.playback != nil || source.layer is InlineStickerItemLayer,
               source.layer.superlayer != nil,
               !source.layer.bounds.isEmpty, !slot.bounds.isEmpty else { return nil }
-        let carried = Hosts.current.mountFilling(source.layer, in: slot)
+        let carried = source.layer.mountFilling(slot)
         let carry = ReactionCarry(layer: carried, start: start, end: carried.frame)
         sticker.isPlayable = false
         if let inline = source.layer as? InlineStickerItemLayer {
@@ -1196,12 +1204,16 @@ private final class EmojiesHostedLayer: LoomLayerProvider {
         current.masksToBounds = true
         current.isVisibleForFetching = true
         current.isPlayable = playback.visibility(playable).layerPlayable()
+        #if os(macOS)
         if stars != nil {
             layer.addSublayer(current)
         } else {
             if let rootLayer { rootLayer.superlayer?.replaceSublayer(rootLayer, with: current) }
             rootLayer = current
         }
+        #else
+        layer.addSublayer(current)
+        #endif
         sticker = current
     }
 }

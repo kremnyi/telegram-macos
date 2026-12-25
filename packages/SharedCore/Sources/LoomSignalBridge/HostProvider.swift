@@ -65,6 +65,7 @@ public protocol HostProvider: AnyObject {
     func pageStrip() -> PageStrip
     func confirmCritical(_ title: String, _ text: String, keep: String, destroy: String) -> Bool
     func layerMount(_ layer: LoomHostLayer, frame: CGRect) -> LayerMount
+    func frameOnScreen(_ layer: LoomHostLayer, in host: LoomHost) -> CGRect?
     #if os(macOS)
     func floatingOverlay(frame: CGRect, title: String) -> FloatingOverlayWindow
     func openMenuFrames(in window: PlatformWindow) -> [CGRect]
@@ -72,14 +73,25 @@ public protocol HostProvider: AnyObject {
     func galleryWindow(_ frame: CGRect, title: String, on screen: PlatformScreen?) -> StageWindow
     func playbackWindow(_ frame: CGRect, on screen: PlatformScreen, routingKeysTo parent: HandlerWindow?) -> StageWindow
     func picture(_ image: LoomImage) -> PlatformImage
-    func frameOnScreen(_ layer: LoomHostLayer, in host: LoomHost) -> CGRect?
     func lineFragments(of paragraph: LoomTextKitParagraph) -> [(frame: CGRect, text: String)]
-    func mountFilling(_ layer: LoomHostLayer, in slot: LoomHostLayer) -> SimpleLayer
     #endif
 }
 
 public extension HostProvider {
     func beforeCommit(_ action: @escaping () -> Void) -> () -> Void { beforeCommit(order: 1_999_999, idle: false, action) }
+}
+
+public extension LoomPlatformLayer {
+    func mountFilling(_ slot: LoomPlatformLayer) -> SimpleLayer {
+        let container = SimpleLayer()
+        container.frame = slot.bounds
+        slot.addSublayer(container)
+        container.addSublayer(self)
+        let end = container.bounds
+        position = CGPoint(x: end.minX + end.width * anchorPoint.x, y: end.minY + end.height * anchorPoint.y)
+        setAffineTransform(.init(scaleX: end.width / bounds.width, y: end.height / bounds.height))
+        return container
+    }
 }
 
 public protocol HostProviding: AnyObject {

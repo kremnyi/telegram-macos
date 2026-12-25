@@ -410,7 +410,7 @@ public final class EntertainmentPanel: LoomScreenLibrary {
         guard !pagerWheelRejected else {
             return .rejected
         }
-        return loomView.pagerWheel(event) ? .invoked : .rejected
+        return event.loomEvent.map { loomView.pagerWheel($0) } == true ? .invoked : .rejected
     }
 
     private func canPage(with event: PlatformInputEvent, in loomView: LoomView) -> Bool {

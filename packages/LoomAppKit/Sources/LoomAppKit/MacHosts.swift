@@ -282,10 +282,5 @@ private final class HandlerPlugin: PointerPlugin {
         return true
     }
 
-    func mountFilling(_ layer: LoomHostLayer, in slot: LoomHostLayer) -> SimpleLayer {
-        guard let layer = layer.appKitLayer, let slot = slot.appKitLayer else { return SimpleLayer() }
-        return layer.mountFilling(slot)
-    }
-
     func layerMount(_ layer: LoomHostLayer, frame: CGRect) -> LayerMount { LoomLayerMount(layer: layer, frame: frame) }
 }
