@@ -25,6 +25,13 @@ final class MainWindow {
         columns.emptyPage = { [weak self] in self?.empty ?? empty }
         panes.bind(turnWallpaper: appearance.turnWallpaper)
         panes.installKeys(in: window)
+        panes.foldersMoved = { [weak window, weak panes] delta, right in
+            guard let window, let panes else { return }
+            let movable = ProcessInfo.processInfo.environment["WAYLAND_DISPLAY"]?.isEmpty != false
+            let change = folderWindow(window.frame, screen: window.visibleScreenFrame, fixed: window.isFullScreen == true, width: panes.foldersWidth, delta: delta, onRight: right, movable: movable)
+            window.minSize = change.minimum
+            if let frame = change.frame { window.setFrame(frame, display: true) }
+        }
         var hooks = FeatureNavigationHooks.shared
         hooks.isEmptyChatController = { $0 === empty }
         FeatureNavigationHooks.install(hooks)

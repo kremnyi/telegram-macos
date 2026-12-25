@@ -19,6 +19,18 @@ import TelegramCore
 import TelegramUtils
 import WindowChrome
 
+public func folderWindow(_ frame: CGRect, screen: CGRect?, fixed: Bool, width: CGFloat, delta: CGFloat, onRight: Bool, movable: Bool = true) -> (frame: CGRect?, minimum: CGSize) {
+    var minimum = CGSize(width: 380 + width, height: 550)
+    guard let screen, !screen.isEmpty else { return (nil, minimum) }
+    minimum.width = min(minimum.width, screen.width)
+    minimum.height = min(minimum.height, screen.height)
+    guard delta != 0, !fixed else { return (nil, minimum) }
+    guard frame.height < screen.height || (frame.minX > screen.minX && frame.maxX < screen.maxX) else { return (nil, minimum) }
+    let size = min(screen.width, max(minimum.width, frame.width + delta))
+    let x = onRight ? frame.minX : frame.maxX - size
+    return (CGRect(x: movable ? min(max(screen.minX, x), screen.maxX - size) : frame.minX, y: frame.minY, width: size, height: frame.height), minimum)
+}
+
 public final class MainPanes<Context: AppAccountContext> {
     public let columns: WindowColumns
     public var layoutWillChange: ((SplitViewState) -> Void)?
