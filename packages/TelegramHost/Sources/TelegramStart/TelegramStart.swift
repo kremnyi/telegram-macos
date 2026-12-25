@@ -85,6 +85,7 @@ public final class TelegramStart {
         TelegramPeerAvatars.install()
         ChatListUIHooks.install(.placeholder)
         StartChat.install()
+        StartStories.install()
         TelegramUtilsHooks.install(TelegramUtilsHooks(isLite: { [shared] in shared.isLite($0) }, topicFile: ForumUI.makeIconFile, topicImage: makeTopicIcon, generalTopicImage: makeGeneralTopicIcon))
         window.rootController = navigation
         navigation.loadViewIfNeeded(window.root.bounds)

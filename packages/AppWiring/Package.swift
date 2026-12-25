@@ -6,7 +6,7 @@ let deps: [(String, String)] = [
     ("ApiCredentials", "../ApiCredentials"), ("AppAnalytics", "../AppAnalytics"), ("BusinessUI", "../BusinessUI"), ("CallsUI", "../CallsUI"), ("ChatCore", "../ChatCore"), ("ChatExportUI", "../ChatExportUI"), ("ChatHistoryModel", "../ChatHistoryModel"), ("ChatListUI", "../ChatListUI"), ("ChatMessageContent", "../ChatMessageContent"), ("ChatModeTypes", "../ChatModeTypes"), ("DataUsageUI", "../DataUsageUI"),
     ("EntertainmentUI", "../EntertainmentUI"), ("FeatureNavigation", "../FeatureNavigation"), ("GroupCallScreenUI", "../GroupCallScreenUI"), ("HiddenChats", "../HiddenChats"), ("InlineStickerLayer", "../InlineStickerLayer"), ("InputDataUI", "../InputDataUI"), ("InputTextView", "../InputTextView"), ("PollResultsUI", "../PollResultsUI"),
     ("LoomTelegram", "../LoomTelegram"), ("LoomTelegramAPI", "../LoomTelegramAPI"), ("MediaRecorder", "../MediaRecorder"), ("NewsUI", "../NewsUI"), ("PeerMediaUI", "../PeerMediaUI"), ("PeerModerationUI", "../PeerModerationUI"), ("PlatformServices", "../PlatformServices"),
-    ("PremiumUI", "../PremiumUI"), ("PreviewSenderUI", "../PreviewSenderUI"), ("QrStudioUI", "../QrStudioUI"), ("SceneEffects", "../SceneEffects"), ("SharedCore", "../SharedCore"), ("StarsUI", "../StarsUI"), ("StatisticsUI", "../StatisticsUI"), ("TelegramCallsCore", "../TelegramCallsCore"), ("TelegramContext", "../TelegramContext"), ("TelegramHelpers", "../TelegramHelpers"), ("TelegramMedia", "../TelegramMedia"), ("TelegramMediaImages", "../TelegramMediaImages"),
+    ("PremiumUI", "../PremiumUI"), ("PreviewSenderUI", "../PreviewSenderUI"), ("QrStudioUI", "../QrStudioUI"), ("SceneEffects", "../SceneEffects"), ("SharedCore", "../SharedCore"), ("StarsUI", "../StarsUI"), ("StatisticsUI", "../StatisticsUI"), ("StoriesUI", "../StoriesUI"), ("TelegramCallsCore", "../TelegramCallsCore"), ("TelegramContext", "../TelegramContext"), ("TelegramHelpers", "../TelegramHelpers"), ("TelegramMedia", "../TelegramMedia"), ("TelegramMediaImages", "../TelegramMediaImages"),
     ("TelegramTheme", "../TelegramTheme"), ("TelegramUtils", "../TelegramUtils"), ("UniqueGiftBackground", "../UniqueGiftBackground"),
 ]
 
@@ -30,6 +30,7 @@ let package = Package(
             .product(name: "LoomUI", package: "Loom"),
             .product(name: "PollResultsUI", package: "PollResultsUI"),
             .product(name: "SharedCore", package: "SharedCore"),
+            .product(name: "StoriesUI", package: "StoriesUI"),
         ]),
     ]
 )

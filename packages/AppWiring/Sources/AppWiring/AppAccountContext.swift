@@ -9,5 +9,6 @@ import TelegramEngineBackend
 public protocol AppAccountContext: AccountContextProtocol, DiceCacheContextProviding, LoomUIContextProviding {
     var loomAppData: LoomAppDataAccountBackend { get }
     var mediaContentSettings: ValuePromise<ContentSettingsConfiguration> { get }
+    var storiesBlockedPeersContext: BlockedPeersContext { get }
     func updateGlobalPeer()
 }
