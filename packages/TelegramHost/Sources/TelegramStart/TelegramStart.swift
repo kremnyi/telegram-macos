@@ -45,6 +45,7 @@ public final class TelegramStart {
     private var signIn: SignIn?
     private var context: StartContext?
     private var main: MainWindow?
+    private var restricted: RestrictedAccountPage?
     private var pages: LoomNavigationHost { main?.pages ?? navigation }
     private lazy var environment = LoomUIEnvironment(themeKey: { ObjectIdentifier(theme) }, retheme: { $0.theme = AppTheme.loomTheme(theme) }) { [libraries] in libraries.context() }
 
@@ -80,7 +81,7 @@ public final class TelegramStart {
         WindowChrome.install()
         LoomScreenConfiguration.missingLibrary = { [unowned self] in
             warn($0)
-            if main != nil || context == nil { libraries.unavailable() }
+            if main != nil || restricted != nil || context == nil { libraries.unavailable() }
         }
         LoomScreenConfiguration.missingScreen = LoomScreenConfiguration.missingLibrary
         NavigationBarStyle.makeContext = { [unowned self] in environment.refreshTheme() }
@@ -126,13 +127,15 @@ public final class TelegramStart {
             if let self, let sample, let account = request?.account { OfflineAccountSeed.run(sample, account: account, accountManager: shared.accountManager, folder: folder.path) }
             #endif
         }))
-        subscriptions.add((accounts.states |> map { $0.primary } |> distinctUntilChanged(isEqual: { $0 === $1 }) |> deliverOnMainQueue).start(next: { [weak self] in self?.show($0, first: screen, state: state) }))
+        subscriptions.add((accounts.states |> map { $0.primary } |> distinctUntilChanged(isEqual: { $0 === $1 }) |> mapToSignal { account in
+            RestrictedAccountPage.isNeeded(for: account) |> map { (account, $0) }
+        } |> deliverOnMainQueue).start(next: { [weak self] in self?.show($0, isRestricted: $1, first: screen, state: state) }))
         accounts.start()
     }
 
-    private func show(_ account: Account?, first screen: String?, state: [String: Value]) {
+    private func show(_ account: Account?, isRestricted: Bool, first screen: String?, state: [String: Value]) {
         main?.close()
-        main = nil
+        (main, restricted) = (nil, nil)
         if let context {
             context.cleanup()
             LoomPopovers.closeAll(in: window)
@@ -140,10 +143,10 @@ public final class TelegramStart {
             LoomMenuPresenter.closeAll()
         }
         context = account.map { StartContext($0, shared: shared, window: window, environment: environment) }
-        main = context.map { MainWindow($0, window: window) }
-        navigation.view.isHidden = main != nil
+        if isRestricted { restricted = context.flatMap { RestrictedAccountPage($0) } } else { main = context.map { MainWindow($0, window: window) } }
+        navigation.view.isHidden = context != nil
         if main == nil { window.rootController = navigation }
-        guard context != nil, let screen, !open(screen, state: state) else { return }
+        guard main != nil, let screen, !open(screen, state: state) else { return }
         unopened = screen
         warn("\(screen) can't be opened")
         window.close()

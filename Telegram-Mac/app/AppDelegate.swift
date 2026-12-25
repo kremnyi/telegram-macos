@@ -7,6 +7,7 @@ import TelegramCore
 import Foundation
 import LoomAppKit; import PlatformMac
 import AppAnalytics
+import AppWiring
 import Quartz
 import NetworkPrimitives
 import MTProtoRustEngine
@@ -832,7 +833,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
 
     private enum PrimarySession { case active(AuthorizedApplicationContext), restricted(AccountContext) }
 
-    private var restrictedScreen: LoomScreenController?
+    private var restrictedPage: RestrictedAccountPage?
 
     private func observeAccounts(primary: Signal<PrimarySession?, NoError>, signIn: Signal<UnauthorizedApplicationContext?, NoError>) {
         let pending = MetaDisposable()
@@ -845,27 +846,9 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
                 pending.set((context.ready |> deliverOnMainQueue).start(next: { [weak self] _ in self?.selectPrimary(context) }))
             case let .restricted(context):
                 self.selectPrimary(nil)
-                let window = context.window
-                LoomModals.closeAll(in: window)
-                let shared = context.sharedContext
-                guard let screen = LoomScreens.controller("sessions.restricted", context: context, onResult: { value in
-                    if let id = value.asString.flatMap(Int64.init) {
-                        shared.switchToAccount(id: AccountRecordId(rawValue: id), action: nil)
-                    }
-                }) as? LoomScreenController else { return }
-                self.restrictedScreen = screen
-                screen.isEmbeddedPage = true
-                screen.loadViewIfNeeded(window.contentView?.bounds ?? .zero)
-                screen.view.autoresizingMask = [.width, .height]
-                screen.viewWillAppear(false)
-                window.contentView?.addSubview(screen.view, positioned: .below, relativeTo: window.contentView?.subviews.first)
-                screen.viewDidAppear(false)
-                pending.set((shared.activeAccountsWithInfo |> deliverOnMainQueue).start(next: { [weak screen] _, accounts in
-                    screen?.set("alternatives", .list(accounts.filter { $0.account.id != context.account.id }.map {
-                        ["id": .string(String($0.account.id.int64)), "title": .string($0.peer.displayTitle)]
-                    }))
-                }))
-                window.makeKeyAndOrderFront(self)
+                LoomModals.closeAll(in: context.window)
+                self.restrictedPage = RestrictedAccountPage(context)
+                context.window.makeKeyAndOrderFront(self)
                 self.revealLaunchWindow()
             case nil: self.selectPrimary(nil)
             }
@@ -879,12 +862,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
         #if DEBUG
         LaunchTimeline.mark("context.ready")
         #endif
-        if let screen = restrictedScreen {
-            screen.viewWillDisappear(false)
-            screen.view.removeFromSuperview()
-            screen.viewDidDisappear(false)
-            restrictedScreen = nil
-        }
+        restrictedPage = nil
         let changed = currentApplicationContext !== context
         if let previous = currentApplicationContext {
             LocalAgentActionService.shared.stop()
@@ -994,9 +972,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
             return launch |> mapToSignal { result -> Signal<PrimarySession?, NoError> in
                 guard let result else { return .single(nil) }
                 let account = result.account
-                return TelegramEngine(account: account).accountData.simBindState()
-                |> map { $0?.restricted == true } |> distinctUntilChanged |> deliverOnMainQueue
-                |> map { restricted -> PrimarySession? in
+                return RestrictedAccountPage.isNeeded(for: account) |> deliverOnMainQueue |> map { restricted -> PrimarySession? in
                     let (settings, initialData) = result.initialData
                     let folders = result.folders
                     #if DEBUG
