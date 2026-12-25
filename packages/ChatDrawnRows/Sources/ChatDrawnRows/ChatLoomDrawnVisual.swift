@@ -292,10 +292,6 @@ public struct ChatLoomVisualBubble {
     public var timers: [(countdown: Countdown, outer: CGFloat)] = []
     public var texts: [DrawnText] = []
 
-    public static func isCandidate(_ row: HostedRowItem) -> Bool {
-        ChatDrawnRowsHooks.shared.isLocationRow(row)
-    }
-
     public static func progress(_ status: Status?, isVideo: Bool, grouped: Bool, sentGrouped: Bool) -> Progress? {
         guard let status else { return nil }
         let shown: MediaResourceStatus
@@ -366,7 +362,6 @@ public struct ChatLoomVisualBubble {
         }
         if let file = media as? TelegramMediaFile {
             return file.isVideo && !file.isInstantVideo && !file.probablySticker
-                && ChatDrawnRowsHooks.shared.isInteractiveVideoContent(file)
         }
         return false
     }

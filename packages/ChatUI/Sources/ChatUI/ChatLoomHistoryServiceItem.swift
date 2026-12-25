@@ -19,12 +19,6 @@ import InputTextView
 import LocalAnimations
 import Foundation; import FoundationUtils; import Colors
 
-protocol ChatHistoryServiceRow: ChatHistoryMessageRow {
-    func serviceLayout(width: CGFloat, textSize: CGSize) -> LoomRecord
-    var serviceText: ChatHostSelectableText { get }
-    var servicePill: Value { get }
-}
-
 final class ChatLoomHistoryServiceItem: HostedRowItem, ChatHistoryServiceRow, ChatServiceCardRow, ChatReactionsRow {
     private static let preparationQueue = DispatchQueue(label: "chat.history.service.text", qos: .userInitiated)
 
