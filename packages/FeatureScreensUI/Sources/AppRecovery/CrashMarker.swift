@@ -8,7 +8,7 @@ private func crashMarkerPath(_ folder: String) -> String { folder + "/" + "crash
 public struct CrashMarker: Equatable {
     public let signal: Int32, elapsed: Double
     public let bundleVersion, queueLabel, threadName: String?, timestamp: Int32
-    public var isInstantCrash: Bool { elapsed < instantCrashInterval }
+    public var isInstantCrash: Bool { elapsed <= instantCrashInterval }
 }
 
 public func armCrashMarker(folder: String) {
@@ -50,9 +50,9 @@ private func crashMarkerValue(_ line: Substring, key: String) -> String? {
 
 public func takeCrashMarker(folder: String, log: (String) -> Void) -> CrashMarker? {
     let marker = readCrashMarker(folder: folder)
-    clearCrashMarker(folder: folder)
+    if marker == nil { clearCrashMarker(folder: folder) }
     guard let marker else { return nil }
-    log("the previous run crashed: signal \(marker.signal) after \(marker.elapsed) s, build \(marker.bundleVersion ?? "unknown"), queue \(marker.queueLabel ?? "unknown"), thread \(marker.threadName ?? "unnamed")")
+    log("the last run crashed: signal \(marker.signal) after \(marker.elapsed) s, build \(marker.bundleVersion ?? "unknown"), queue \(marker.queueLabel ?? "unknown"), thread \(marker.threadName ?? "unnamed")")
     if marker.isInstantCrash {
         log("crashed on the previous launch, showing recovery")
         disarmCrashMarker()

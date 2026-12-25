@@ -136,7 +136,7 @@ public final class CrashRecoveryWindowController {
     }
 
     private func close() {
-        window.closeInterceptor = nil
+        window.closeInterceptor = { false }
         Analytics.shared.screens.hideStandalone(owner: self)
         if confirmingReset { Analytics.shared.screens.hideStandalone(owner: window) }
         disposable.dispose()
@@ -193,7 +193,7 @@ public final class CrashRecoveryWindowController {
         if let completion {
             self.completion = nil
             close()
-            content.onEmit = nil
+            content.onEmit = { _, _ in }
             content.removeFromSuperview()
             completion(result)
         } else {
