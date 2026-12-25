@@ -287,6 +287,8 @@ private final class HeadlessPanel: PlatformPanel {
 }
 
 private final class HeadlessFilePanels: PlatformFilePanels, PlatformSharing {
+    let isAvailable = false
+
     func open(_ request: PlatformOpenPanelRequest, host: PlatformPanelHost, willPresent: ((PlatformPanel) -> Void)?,
               completion: @escaping (PlatformPanelResult<[URL]>) -> Void) -> PlatformPanel {
         completion(.failed)

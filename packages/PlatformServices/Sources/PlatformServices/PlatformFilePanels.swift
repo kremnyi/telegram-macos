@@ -223,6 +223,11 @@ public enum PlatformShareItem {
 }
 
 public protocol PlatformSharing: AnyObject {
+    var isAvailable: Bool { get }
     func showPicker(items: [PlatformShareItem], relativeTo rectInWindow: CGRect, in window: AnyObject, preferredEdge: PlatformRectEdge,
                     completion: ((Bool) -> Void)?)
+}
+
+public extension PlatformSharing {
+    var isAvailable: Bool { true }
 }
