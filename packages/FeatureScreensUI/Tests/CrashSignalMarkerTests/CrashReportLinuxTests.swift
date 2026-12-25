@@ -121,6 +121,14 @@ extension CrashSignalMarkerTests {
         XCTAssertFalse([String(planted), String(planted, radix: 16), "Pattern!", "!nrettaP"].contains { text.contains($0) }, text)
     }
 
+    func testASentSignalEndsTheProcessAlsoAfterAnEarlierHandlerThatReturns() throws {
+        XCTAssertEqual(try crash("sent", "returning").ending, Ending(reason: .exit, status: 7, said: "returned"))
+        let crashed = try reported("sent", "arm returning")
+        XCTAssertEqual(crashed.ending, Ending(reason: .uncaughtSignal, status: 11, said: "returned"))
+        XCTAssertNotNil(crashed.report)
+        check(crashed.marker, signal: 11)
+    }
+
     func testAWorkerOfDispatchIsInTheReportWithItsStack() throws {
         let program = try Program(child), report = try XCTUnwrap(reported("worker").report), stacks = report.threads.dropFirst().map { functions($0, report, program) }
         XCTAssertTrue(stacks.contains { $0.contains("pauseOnQueue") && $0.contains("libdispatch.so") }, "\(stacks)")

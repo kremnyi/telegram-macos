@@ -113,6 +113,8 @@ static void previousHandler(int signalNumber) {
     raise(signalNumber);
 }
 
+static void returningHandler(int signalNumber) { say("returned"); }
+
 static void installPrevious(void) {
     int signals[] = { SIGABRT, SIGBUS, SIGILL, SIGSEGV, SIGTRAP };
     for (size_t i = 0; i < sizeof(signals) / sizeof(signals[0]); i++) {
@@ -347,6 +349,9 @@ void crashThisProcess(const char *markerPath, const char *kind, const char *thre
 #endif
     Crash arguments = { kind, thread, queue };
     if (strstr(mode, "previous") != NULL) { installPrevious(); }
+#if defined(__linux__)
+    if (strstr(mode, "returning") != NULL) { signal(SIGSEGV, returningHandler); }
+#endif
     if (strstr(mode, "arm") != NULL) { armCrashSignalMarker(markerPath, "28\n3288"); }
     if (strstr(mode, "disarmed") != NULL) { disarmCrashSignalMarker(); }
     if (strstr(mode, "again") != NULL) { armCrashSignalMarker(markerPath, "28\n3288"); }

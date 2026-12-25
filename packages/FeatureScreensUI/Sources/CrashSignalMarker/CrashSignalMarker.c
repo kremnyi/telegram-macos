@@ -115,6 +115,10 @@ static void handleCrashSignal(int signalNumber, siginfo_t *info, void *context) 
         sigaddset(&unblocked, endingSignal);
         pthread_sigmask(SIG_UNBLOCK, &unblocked, NULL);
         raise(endingSignal);
+#if defined(__linux__)
+        signal(endingSignal, SIG_DFL);
+        raise(endingSignal);
+#endif
     }
     errno = savedErrno;
 }
