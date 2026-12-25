@@ -90,4 +90,11 @@ final class FeatureScreensTests: XCTestCase {
         XCTAssertTrue(try page("channel.admins").handle("open", ["events"]))
         XCTAssertNotNil(try page("channel.eventlog"))
     }
+
+    func testTheFormForAGiveawayOpensWithItsChannel() throws {
+        let context = try XCTUnwrap(Self.context, Self.problem)
+        LoomScreens.present("boost.giveaway", context: context, native: ["peerId": Self.channel, "isGroup": false])
+        let form = try page("boost.giveaway")
+        XCTAssertTrue(Self.wait { field("title", field("peer", value("setup", form))) == "Lab Channel" })
+    }
 }
