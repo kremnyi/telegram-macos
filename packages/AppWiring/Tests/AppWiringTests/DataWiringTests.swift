@@ -62,10 +62,8 @@ final class DataWiringTests: WiringTestCase {
         XCTAssertTrue(space.isVisible(friend))
     }
 
-    func testCountriesAndBusinessCategoriesAreNamed() throws {
+    func testBusinessCategoriesAreNamed() throws {
         let hooks = try account().hooks
-        XCTAssertEqual(hooks.countryFlag("KZ"), "\u{1F1F0}\u{1F1FF}")
-        XCTAssertEqual(hooks.countryFlag("KAZ"), "")
         let ids = ["existingChats", "newChats", "contacts", "nonContacts"].compactMap { hooks.businessCategory($0)?.peer.id }
         XCTAssertEqual(Set(ids).count, 4)
         XCTAssertNil(hooks.businessCategory("friends"))

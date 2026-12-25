@@ -69,7 +69,7 @@ extension LoomAppDataAccountBackend {
         default: title = ""; isGroup = false
         }
         return .record([
-            "id": .peerKey(peer.id), "title": .string(title), "avatar": .string(hooks.avatarName(peer.id)),
+            "id": .peerKey(peer.id), "title": .string(title), "avatar": .string(peer.id.avatarName),
             "private": .bool(peer.addressName == nil), "group": .bool(isGroup),
         ])
     }
