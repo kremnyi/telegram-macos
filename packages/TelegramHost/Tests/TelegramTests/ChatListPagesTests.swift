@@ -65,6 +65,8 @@ extension AccountMediaTests {
 
     private func edit(_ change: @escaping (Transaction) -> Void) { _ = Self.outcome(Self.account.postbox.transaction(change)) }
 
+    private func hide(_ chats: [PeerId]) { _ = Self.outcome(HiddenChatsStorage.update(postbox: Self.account.postbox, userId: Self.account.peerId) { _ in HiddenChatsSettings(peerIds: chats) }) }
+
     private func message(_ id: Int32, in chat: PeerId, thread: PeerId? = nil, _ text: String, at timestamp: Int32, media: [Media] = []) -> StoreMessage {
         StoreMessage(id: MessageId(peerId: chat, namespace: Namespaces.Message.Cloud, id: id), customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: thread?.toInt64(), timestamp: timestamp, flags: [], tags: [], globalTags: [],
                      localTags: [], forwardInfo: nil, authorId: thread ?? chat, text: text, attributes: [], media: media)
@@ -134,9 +136,9 @@ extension AccountMediaTests {
         XCTAssertTrue(shows("title", ["Alice Cooper", "Bob Marley"]))
         XCTAssertTrue(shows("pinned", ["true", "false"]))
 
-        _ = Self.outcome(HiddenChatsStorage.update(postbox: account.postbox, userId: account.peerId) { _ in HiddenChatsSettings(peerIds: [Self.friend]) })
+        hide([Self.friend])
         XCTAssertTrue(shows("title", ["Bob Marley"]))
-        _ = Self.outcome(HiddenChatsStorage.update(postbox: account.postbox, userId: account.peerId) { _ in .empty })
+        hide([])
         XCTAssertTrue(shows("title", ["Alice Cooper", "Bob Marley"]))
     }
 
@@ -178,6 +180,26 @@ extension AccountMediaTests {
         XCTAssertTrue(settles { list.filterValue.tabs.contains(Self.folder) })
         XCTAssertTrue(page.handle("joined", [["name": "Lab", "joinedCount": 0, "folderId": 15]]))
         XCTAssertTrue(settles { list.filterValue.filter == Self.folder })
+    }
+
+    func testThePageOfACommunityShowsItsChatsWithoutTheHiddenOnes() throws {
+        _ = Self.main
+        let id = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(7_770_300)), chats = [Self.friend, Self.bob]
+        let community = TelegramCommunity(id: id, accessHash: nil, title: "Lab town", photo: [], creationDate: 0, participationStatus: .member, flags: [.isCreator], collapsedInDialogs: nil, adminRights: nil, defaultBannedRights: nil)
+        let links = CachedCommunityData(about: nil, photo: nil, linkedPeers: chats.map { .init(peerId: $0, visible: true) }, adminsCount: nil, pendingRequests: nil, peerStatusSettings: nil)
+        let peers = try chats.reduce(into: [:]) { $0[$1] = EnginePeer(try XCTUnwrap(Self.outcome(Self.account.postbox.loadedPeerWithId($1)).value)) }
+        AppActions.register(.featureCommunityViewSnapshot) { _, request in .single(CommunityViewSnapshot(community: request.0 == id ? community : nil, cachedData: links, peers: peers, memberCounts: [:], previews: [:])) }
+
+        let page = try self.page("chatlist.community", state: ["communityId": .string(String(id.toInt64()))])
+        XCTAssertTrue(settles { texts(page, "items", "title") == ["Alice Cooper", "Bob Marley"] })
+        XCTAssertEqual(field(page.loomView?.runtime.value(of: "data"), "title"), "Lab town")
+        let dialogs = try XCTUnwrap(hooks().communityDialogs(LoomCall(origin: page.loomView) { _, _ in }))
+        XCTAssertTrue(dialogs.id == id && dialogs.admin() && dialogs.peer(Self.bob) == peers[Self.bob])
+
+        hide([Self.friend])
+        XCTAssertTrue(settles { texts(page, "items", "title") == ["Bob Marley"] })
+        hide([])
+        XCTAssertTrue(settles { texts(page, "items", "title").count == 2 })
     }
 
     func testThePageOfAFolderLinkKnowsWhichChatsCanBeShared() throws {

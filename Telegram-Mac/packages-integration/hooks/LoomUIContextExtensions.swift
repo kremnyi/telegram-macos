@@ -412,7 +412,6 @@ extension AccountContext {
               return screen.hostObject(key + ".catalog") { create(source) } }
         }
         hooks.attachments = AttachmentComposer.draft
-        hooks.communityDialogs = binding("communityDialogs") { (d: CommunityDialogs) in (d.id, d.feed, d.previous, d.cache, d.message, d.peer, { d.admin }, d.remember, { ChatListRowItem.dialogClock }) }
         hooks.chatThemes = binding("themes.chat") { (assets: ChatThemeAssets) in assets.binding(LoomAppDataAccountBackend.chatThemeId) }
         hooks.moderation = binding("messages.moderation", \GroupMessageSelection.binding)
         hooks.composeRich = binding("messages.composeRich") { (draft: RichMessageDraft) in draft.generate }
