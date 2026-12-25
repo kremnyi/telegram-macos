@@ -47,7 +47,7 @@ private let installChatHeaderPanelsHooksOnce: Void = {
             ChatLoomDrawnWebpageMedia.emojiImage(file, account: account, size: size, scale: scale, textColor: color)
         },
         fieldMotionDuration: ChatInputSendModel.fieldMotionDuration,
-        scrambleSymbols: ChatDictationTextEffect.allSymbols,
+        scrambleSymbols: ChatScrambleText.allSymbols,
         makeSearchInputContextHelper: { interaction in
             ChatSearchInputContextHelperAdapter(chatInteraction: interaction)
         },

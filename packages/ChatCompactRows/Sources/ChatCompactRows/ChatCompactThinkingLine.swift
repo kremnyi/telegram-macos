@@ -1,5 +1,6 @@
 import Colors
 import Foundation
+import ChatCore
 import ChatDrawnRows
 import LoomUI; import PlatformServices
 import InputDataUI
@@ -66,8 +67,8 @@ public enum ChatCompactThinkingLine {
         let now = PlatformClock.now
         let track = makeTrack(key, now: now)
         guard let planner, planner.handle("update", [track.plan, .string(status), .double(now),
-                                                        .double(ChatCompactRowsHooks.shared.scrambleDuration),
-                                                        .list(ChatCompactRowsHooks.shared.scrambleAllSymbols.map(Value.string))]),
+                                                        .double(ChatScrambleText.duration),
+                                                        .list(ChatScrambleText.allSymbols.map(Value.string))]),
               let plan = planner.value(of: "plan"), case let .record(data) = plan else { return false }
         track.plan = plan
         track.lastSeen = now
