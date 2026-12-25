@@ -406,23 +406,12 @@ extension AccountContext {
             let preview = SettingsHooks.shared.themePreviewPNG(palette, theme.wallpaper.wallpaper, theme.backgroundMode)
             return (nil, palette.toString, preview, { cloud in updateThemeInteractivetly(accountManager: manager) { $0.withUpdatedCloudTheme(cloud) } })
         }
-        hooks.savedDialogs = {
-            let dialogs = chatListViewForLocation(chatListLocation: .savedMessagesChats(peerId: account.peerId), location: .Initial(0, nil), filter: nil, account: account)
-            return combineLatest(dialogs, HiddenChatsContext.context(for: account).visibility) |> deliverOnPrepareQueue
-            |> map { update, visibility in (visibility.apply(to: update.list), visibility.isPrivate, ChatListRowItem.dialogClock) }
-        }
-        hooks.dialogFields = { [weak self] item in
-            guard let self else { return [:] }
-            return ChatListRowItem.dialogFields(peer: item.renderedPeer.peer?._asPeer(), peerId: item.renderedPeer.peerId, messages: item.messages.map { $0._asMessage() },
-                                                renderedPeer: item.renderedPeer, pinned: item.chatListIndex.pinningIndex != nil, muted: item.isMuted, context: self)
-        }
         func binding<T: AnyObject, U>(_ name: String, _ read: @escaping (T) -> U) -> (LoomCall) -> U? { { ($0.host() ?? $0.ownerScreen?.hostObject(name) as T?).map(read) } }
         func media<T: AnyObject, U: AnyObject>(_ key: String, _ create: @escaping (T) -> U) -> (LoomCall) -> U? {
             { guard let screen = $0.ownerScreen, let source: T = screen.host() ?? screen.hostObject(key) else { return nil }
               return screen.hostObject(key + ".catalog") { create(source) } }
         }
         hooks.attachments = AttachmentComposer.draft
-        hooks.downloads = binding("downloads") { (source: DownloadResources) in (source.entries, source.query, source.bind, { $0.file }, source.attributes, source.status, source.perform) }
         hooks.communityDialogs = binding("communityDialogs") { (d: CommunityDialogs) in (d.id, d.feed, d.previous, d.cache, d.message, d.peer, { d.admin }, d.remember, { ChatListRowItem.dialogClock }) }
         hooks.chatThemes = binding("themes.chat") { (assets: ChatThemeAssets) in assets.binding(LoomAppDataAccountBackend.chatThemeId) }
         hooks.moderation = binding("messages.moderation", \GroupMessageSelection.binding)

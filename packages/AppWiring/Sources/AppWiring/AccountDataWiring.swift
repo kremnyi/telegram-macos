@@ -44,6 +44,7 @@ public extension LoomAppDataAccountHooks {
 
     mutating func connect(_ context: any AppAccountContext) {
         let account = context.account
+        connectChatList(context)
         copyPollText = { text, entities in
             if !copyPollTextWithEmoji(text, entities: entities) { Platform.current.pasteboard.copy(text) }
         }
@@ -151,7 +152,6 @@ public extension LoomAppDataAccountHooks {
         restrictGiftResaleToStars = { StarsHooks.shared.restrictGiftResaleToStars }
         newsSettings = NewsLoomScreens.settingsBinding
         newsFeed = NewsLoomScreens.feedBinding
-        func binding<T: AnyObject, U>(_ name: String, _ read: @escaping (T) -> U) -> (LoomCall) -> U? { { ($0.host() ?? $0.ownerScreen?.hostObject(name) as T?).map(read) } }
         func media<T: AnyObject, U: AnyObject>(_ key: String, _ create: @escaping (T) -> U) -> (LoomCall) -> U? {
             { guard let screen = $0.ownerScreen, let source: T = screen.host() ?? screen.hostObject(key) else { return nil }
               return screen.hostObject(key + ".catalog") { create(source) } }
