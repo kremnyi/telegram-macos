@@ -20,7 +20,6 @@ let installTestThemeOnce: Void = {
 }()
 
 final class ChatHistoryEntrySortTests: XCTestCase {
-    override class func setUp() { ChatHistoryModelHooks.install(.placeholder) }
     private let peerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(41))
     private func entry(_ value: Int32, timestamp: Int32, kind: Int) -> ChatHistoryEntry {
         let index = MessageIndex(id: MessageId(peerId: self.peerId, namespace: Namespaces.Message.Cloud, id: value), timestamp: timestamp)
