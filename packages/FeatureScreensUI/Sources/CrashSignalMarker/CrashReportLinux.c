@@ -312,8 +312,8 @@ static void bindFunctions(void) {
     readCrashRegisters(&request.context, &here.uc_mcontext);
     collectImages();
     addCurrentTime();
-    addThread(0, reportThread, &request.context, 4);
-    isStoppable(reportThread);
+    addThread(0, currentThread(), &request.context, 4);
+    isStoppable(currentThread());
     writeReportText(-1);
     sigfillset(&action.sa_mask);
     sigaction(SIGPROF, NULL, &action);
@@ -332,8 +332,8 @@ static void bindFunctions(void) {
 static void *reportMain(void *argument) {
     uint64_t requests;
     pthread_setname_np(pthread_self(), "crash-report");
-    reportThread = currentThread();
     bindFunctions();
+    reportThread = currentThread();
     finishReport();
     while (read(reportRequested, &requests, sizeof(requests)) != sizeof(requests)) {
     }
