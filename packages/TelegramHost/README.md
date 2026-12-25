@@ -49,6 +49,7 @@ PDF files get no preview outside the Mac yet, and a GIF can't be sent as a film:
 | `--open <screen id>` | opens this screen instead of the sign-in and connects no account. With `--sample` a screen that is not in the program or needs a caller is named on stderr and the program ends with 1. With an account it opens beside the chat list, and a card over it |
 | `--sample <folder>` | in a Debug build, signs in to a made-up account with a few chats and no connection, the one that `TG_OFFLINE_SEED` opens on the Mac. Photos and files of its messages come from the folder, which may be empty. With `--open` the screen opens in this account |
 | `--peer <id>` | with `--sample`, the chat that `--open chat.screen` shows, by its peer id |
+| `--story <peer id>` | with `--sample` and `TG_OFFLINE_SEED_STORIES=1` (the people of the made-up account have stories then), opens the story viewer with the stories of that person once the account is open, as a tap on the ring in the chat list does |
 | `--production` | signs in on Telegram's real servers instead of the test servers |
 | `--day`, `--night` | ignores the appearance of the system |
 
