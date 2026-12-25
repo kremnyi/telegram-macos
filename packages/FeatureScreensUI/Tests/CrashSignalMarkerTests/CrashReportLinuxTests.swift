@@ -40,7 +40,7 @@ extension CrashSignalMarkerTests {
         let program = try Program(child), signals = [4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 11: "SIGSEGV"], badWrite = "0x0000000000000001, 0x0000000000000010"
         for (kind, codes, top) in [
             ("null", badWrite, "crash"), ("trap", "", "crash"), ("breakpoint", "", "crash"), ("leaf", badWrite, "libc.so.6"), ("jump", "0x0000000000000008, 0x0000000000000010", nil),
-            ("abort", "", "libc.so.6"), ("malloc", "", "libc.so.6"), ("loader", badWrite, "crash"), ("sandbox", badWrite, "crash"), ("queue", badWrite, "crash"), ("queue abort", "", "libc.so.6"), ("overflow", nil, "overflow"),
+            ("abort", "", "libc.so.6"), ("sent", "", "libc.so.6"), ("malloc", "", "libc.so.6"), ("loader", badWrite, "crash"), ("sandbox", badWrite, "crash"), ("queue", badWrite, "crash"), ("queue abort", "", "libc.so.6"), ("overflow", nil, "overflow"),
         ] as [(String, String?, String?)] {
             for threads in kind == "overflow" ? [0] : [0, 1] {
                 let message = "\(kind) \(threads)", plain = try crash(kind, threads: threads, "plain"), crashed = try reported(kind, threads: threads)
@@ -109,6 +109,13 @@ extension CrashSignalMarkerTests {
         let program = try Program(child), report = try XCTUnwrap(reported("handler").report), thread = try XCTUnwrap(report.threads.last), stack = functions(thread, report, program)
         XCTAssertEqual(report.threads.count, 2)
         XCTAssertEqual(stack.filter { $0 != "libc.so.6" && $0 != "announceAndPause" }, ["pauseInHandler", "interruptItself"], "\(stack)")
+    }
+
+    func testAStackEndsAtTheFirstAddressOutsideOfTheImages() throws {
+        let plain = try crash("outside", "plain"), crashed = try reported("outside"), report = try XCTUnwrap(crashed.report)
+        XCTAssertEqual(crashed.ending, plain.ending)
+        XCTAssertEqual(report.threads[0].frames.map { report.usedImages[$0.imageIndex].source }, ["A"])
+        XCTAssertFalse(report.threads[0].frames.contains { $0.imageOffset == 0x5061_7474_6572_6e21 })
     }
 
     func testAWorkerOfDispatchIsInTheReportWithItsStack() throws {

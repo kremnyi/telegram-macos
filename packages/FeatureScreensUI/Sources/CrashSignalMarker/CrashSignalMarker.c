@@ -50,8 +50,9 @@ static void waitForCrashMarker(void) {
 }
 
 static void handleCrashSignal(int signalNumber, siginfo_t *info, void *context) {
-    int savedErrno = errno, endingSignal = signalNumber;
+    int savedErrno = errno, endingSignal = signalNumber, returnsToTheFault = signalNumber != SIGSYS;
 #if defined(__linux__)
+    returnsToTheFault = returnsToTheFault && info->si_code > 0;
     endFailedCrashReport();
 #endif
     if (crashMarkerArmed && __sync_lock_test_and_set(&crashMarkerWritten, 1) != 0) {
@@ -108,7 +109,7 @@ static void handleCrashSignal(int signalNumber, siginfo_t *info, void *context) 
     for (size_t i = 0; i < CRASH_SIGNAL_COUNT; i++) {
         sigaction(crashSignals[i], &previousCrashActions[i], NULL);
     }
-    if (signalNumber == SIGSYS || endingSignal != signalNumber) {
+    if (!returnsToTheFault || endingSignal != signalNumber) {
         sigset_t unblocked;
         sigemptyset(&unblocked);
         sigaddset(&unblocked, endingSignal);

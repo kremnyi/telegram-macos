@@ -177,7 +177,7 @@ static unsigned long long programCounter(const CrashRegisters *registers) { retu
 
 static int unwindFrame(CrashRegisters *registers, int isFirst) {
     size_t image = findImage(programCounter(registers) - (registers->isExact ? 0 : 1));
-    return unwindCrashFrame(registers, image < imageCount ? images[image].details.unwindTable : 0);
+    return unwindCrashFrame(registers, image < imageCount ? images[image].details.unwindTable : 0) && findImage(programCounter(registers)) < imageCount;
 }
 
 static const char *readThreadFile(pid_t thread, const char *name) {

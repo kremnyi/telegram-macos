@@ -143,6 +143,7 @@ static void nameThread(const char *name) {
 #include <malloc.h>
 #include <semaphore.h>
 #include <stddef.h>
+#include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -194,6 +195,19 @@ static void forbidReadingMemory(void) {
     syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &filter);
 }
 
+static void crashOutsideOfImages(void) {
+    volatile uint64_t words[4] = { 0, 0x5061747465726e21, 0, 0 };
+    unsigned char *page = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+#if defined(__aarch64__)
+    mprotect(page, 4096, PROT_READ | PROT_EXEC);
+    __asm__ volatile("mov x29, %0\n br %1" : : "r"(words), "r"(page) : "memory");
+#else
+    memcpy(page, "\x0f\x0b", 2);
+    mprotect(page, 4096, PROT_READ | PROT_EXEC);
+    __asm__ volatile("mov %0, %%rbp\n jmp *%1" : : "r"(words), "r"(page) : "memory");
+#endif
+}
+
 static pid_t findThread(const char *name) {
     DIR *threads = opendir("/proc/self/task");
     for (struct dirent *entry; (entry = readdir(threads)) != NULL;) {
@@ -227,6 +241,11 @@ static void crashByOwnMeans(const char *kind) {
     if (strcmp(kind, "sandbox") == 0) { forbidReadingMemory(); }
     if (strcmp(kind, "loader") == 0) { startThread(holdLoaderLock); }
     if (strcmp(kind, "blocked") == 0) { startThread(blockSignals); }
+    if (strcmp(kind, "outside") == 0) { crashOutsideOfImages(); }
+    if (strcmp(kind, "sent") == 0) {
+        raise(SIGSEGV);
+        _exit(7);
+    }
     if (strcmp(kind, "worker") == 0) {
         dispatch_async_f(dispatch_get_global_queue(0, 0), NULL, pauseOnQueue);
         sem_wait(&started);
