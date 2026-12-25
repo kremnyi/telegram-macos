@@ -19,7 +19,6 @@ public struct ChatUIHooks {
     public var sponsoredHistory: (any AccountContextProtocol, PeerId) -> (messages: Signal<(Int32?, [Message]), NoError>, actions: LoomSponsoredActions) = { _, _ in
         (.never(), LoomSponsoredActions(viewed: { _ in }, opened: { _, _ in }, removed: { _ in }))
     }
-    public var inlineResults: (any AccountContextProtocol) -> LoomInlineResults<ChatContextResultCollection> = { _ in .mock([:]) }
     public typealias DraftMessages = (
         load: (MessageId) -> Signal<Message?, NoError>,
         enqueue: (PeerId, EnqueueMessage) -> Signal<[MessageId?], NoError>,

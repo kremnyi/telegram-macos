@@ -227,7 +227,7 @@ public final class InputContextHelper {
         let inlinePaging = Atomic<Bool>(value: false)
         let loadInlinePage: () -> Void = { [weak self] in
             guard let self, case let .contextRequestResult(peer, oldCollection?)? = currentResult, let nextOffset = oldCollection.nextPageOffset else { return }
-            self.loadMoreDisposable.set((ChatCoreHooks.inlineResults(context, oldCollection.botId, self.chatInteraction.peerId, oldCollection.query, nextOffset) |> delay(inlineNextPageDelay, queue: Queue.mainQueue())).start(next: { [weak self] collection in
+            self.loadMoreDisposable.set((context.inlineResults(bot: oldCollection.botId, chat: self.chatInteraction.peerId, query: oldCollection.query, offset: nextOffset) |> delay(inlineNextPageDelay, queue: Queue.mainQueue())).start(next: { [weak self] collection in
                 guard let self, let collection else { return }
                 let newResult = ChatPresentationInputQueryResult.contextRequestResult(peer, oldCollection.withAdditionalCollection(collection))
                 currentResult = newResult
