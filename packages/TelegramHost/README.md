@@ -48,6 +48,6 @@ PDF files get no preview outside the Mac yet, and a GIF can't be sent as a film:
 | `--production` | signs in on Telegram's real servers instead of the test servers |
 | `--day`, `--night` | ignores the appearance of the system |
 
-`TelegramStart` hands the animations of stickers and of the pages to `LottieRenderService` (`lottie:` names of bundled animations through `LocalAnimationLayers`, the pages of `AuthUI` through their own layers), and the avatars and photos of an account to `ImageDecodeService` (`StartContext.loomImages`). The program never draws an animation or decodes a picture itself: where a helper is missing or can't lock itself down, they stay empty, and the next one tries again.
+`TelegramStart` hands the animations of stickers and of the pages to `LottieRenderService` (`lottie:` names of bundled animations through `LocalAnimationLayers`, the pages of `AuthUI` through their own layers), the avatars and photos of an account to `ImageDecodeService` (`StartContext.loomImages`), and the 3D models of a chat to `ModelPreviewService` (`ModelPreviewStore`). The program never draws an animation, decodes a picture or reads a model itself. Where one of the first two is missing, or a helper can't lock itself down, the place stays empty and the next one tries again. Where `ModelPreviewService` is missing, a 3D file is a file like any other.
 
 The options of a window in [Loom's desktop kit](../Loom/Devkit/desktop/README.md), such as `--size`, `--click`, `--shot` and `--tree`, work too. The tests use them to read what the window shows.
