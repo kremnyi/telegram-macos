@@ -17,6 +17,18 @@ import TelegramTheme
 
 public let graphicsThreadPool = ThreadPool(threadCount: 5, threadPriority: 1)
 
+public func avatarTrace(_ text: String) {
+    let stamp = Int(ProcessInfo.processInfo.systemUptime * 1000)
+    FileHandle.standardError.write(Data("AVT \(stamp) \(Thread.isMainThread ? "main" : "work") \(text)\n".utf8))
+}
+
+public func avatarTraceInk(_ image: LoomPixelImage?) -> String {
+    guard let image else { return "NIL" }
+    var ink = 0, at = 3
+    while at < image.pixels.count { if image.pixels[at] != 0 { ink += 1 }; at += 4 }
+    return "\(image.width)x\(image.height) ink=\(ink)"
+}
+
 public enum PeerPhoto {
     case peer(Peer, TelegramMediaImageRepresentation?, PeerNameColor?, [String], Message?, CGFloat?)
     case topic(EngineMessageHistoryThread.Info, Bool)
@@ -146,7 +158,13 @@ public func peerAvatarImage(account: Account, photo: PeerPhoto, displayDimension
             let symbol = emptyAvatarCacheKey(letters: displayLetters, font: font, cornerRadius: resolvedCornerRadius, bottomColor: color.bottom)
             return deferred {
                 if let cached = cachedEmptyPeerPhotoImage(peer.id, symbol: symbol, color: color.top, size: displayDimensions, scale: scale, isForum: isForum, isMonoforum: isMonoforum) { return .single((cached, false)) }
-                let emptyPhoto = Signal<LoomPixelImage?, NoError> { s in s.putNext(emptyAvatarImage(displayDimensions, type: .peer(colors: (color.top.cgColor, color.bottom.cgColor), letter: displayLetters, font: font, cornerRadius: resolvedCornerRadius), bubble: isMonoforum, scale: scale)); s.putCompletion(); return EmptyDisposable }
+                avatarTrace("queued \(displayLetters) \(displayDimensions.width)")
+                let emptyPhoto = Signal<LoomPixelImage?, NoError> { s in
+                    avatarTrace("drawing \(displayLetters) \(displayDimensions.width)")
+                    let made = emptyAvatarImage(displayDimensions, type: .peer(colors: (color.top.cgColor, color.bottom.cgColor), letter: displayLetters, font: font, cornerRadius: resolvedCornerRadius), bubble: isMonoforum, scale: scale)
+                    avatarTrace("drawn \(displayLetters) \(displayDimensions.width) \(avatarTraceInk(made))")
+                    s.putNext(made); s.putCompletion(); return EmptyDisposable
+                }
                 return (synchronousLoad ? emptyPhoto : emptyPhoto |> runOn(graphicsThreadPool)) |> mapToSignal { image in
                     guard let image else { return .single((nil, false)) }
                     return cacheEmptyPeerPhoto(image: image, peerId: peer.id, symbol: symbol, color: color.top, size: displayDimensions, scale: scale, isForum: isForum, isMonoforum: isMonoforum) |> map { (image, false) }

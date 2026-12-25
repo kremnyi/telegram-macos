@@ -19,14 +19,19 @@ public final class TelegramPeerAvatars: LoomPeerAvatarSource, LoomPeerLookup {
         init(peerId: PeerId, size: CGSize, scale: CGFloat, font: LoomFont?, forceForum: Bool, update: @escaping (LoomPixelImage?, Bool) -> Void) {
             self.peerId = peerId; self.size = size; self.scale = scale; self.font = font; self.forceForum = forceForum; self.update = update
         }
-        func deliver(_ image: LoomPixelImage?, animated: Bool) { hasDeliveredImage = image != nil; update(image, animated) }
+        var tag: String { "\(peerId.id._internalGetInt64Value()) \(size.width) load=\(UInt(bitPattern: ObjectIdentifier(self).hashValue) % 100_000)" }
+        func deliver(_ image: LoomPixelImage?, animated: Bool) { avatarTrace("deliver \(tag) \(avatarTraceInk(image))"); hasDeliveredImage = image != nil; update(image, animated) }
         @discardableResult func reset() -> UInt64? {
             generation &+= 1; let version = generation; let previous = disposable; disposable = nil; previous?.dispose()
             return !cancelled && generation == version ? version : nil
         }
-        func cancel() { cancelled = true; reset() }
+        func cancel() { avatarTrace("cancel \(tag)"); cancelled = true; reset() }
         func subscribe(_ version: UInt64, _ start: (@escaping (LoomPixelImage?, Bool) -> Void) -> Disposable?) {
-            let sub = start { [weak self] img, anim in guard let self, generation == version else { return }; deliver(img, animated: anim) }
+            let sub = start { [weak self] img, anim in
+                guard let self else { avatarTrace("late: load is gone"); return }
+                guard generation == version else { avatarTrace("late: \(tag) version \(version) now \(generation)"); return }
+                deliver(img, animated: anim)
+            }
             if generation == version { disposable = sub } else { sub?.dispose() }
         }
         deinit { disposable?.dispose() }
@@ -212,6 +217,7 @@ public final class TelegramPeerAvatars: LoomPeerAvatarSource, LoomPeerLookup {
         guard let parsed = PeerAvatarName(name) else { return nil }
         let load = Load(peerId: parsed.peerId, size: size, scale: scale, font: parsed.letters.map { .avatar($0) }, forceForum: parsed.forceForum, update: update)
         let id = ObjectIdentifier(load)
+        avatarTrace("asked \(load.tag) source=\(UInt(bitPattern: ObjectIdentifier(self).hashValue) % 100_000) known=\(peers[load.peerId] != nil)")
         loads[load.peerId, default: [:]][id] = load
         start(load)
         return LoomImageRequest { [weak self, weak load] in
@@ -270,10 +276,11 @@ public final class TelegramPeerAvatars: LoomPeerAvatarSource, LoomPeerLookup {
         let main = !roundsForumAvatars && peer.isMonoForum ? (peer as? TelegramChannel)?.linkedMonoforumId.flatMap { peers[$0] } : nil
         let font = load.font ?? placeholderFont(load.size)
         if let cached = Self.cachedImage(peer, main: main, size: load.size, scale: load.scale, font: font, roundsForumAvatars: roundsForumAvatars, forceForum: load.forceForum) {
-            load.deliver(cached, animated: false); return
+            avatarTrace("cached \(load.tag)"); load.deliver(cached, animated: false); return
         }
         let sig = Self.avatarSignal(peer, main: main, account: acc, size: load.size, scale: load.scale, font: font, syncPlaceholder: loadsPlaceholdersSynchronously, roundsForumAvatars: roundsForumAvatars, forceForum: load.forceForum, genCap: !load.hasDeliveredImage)
-        load.subscribe(version) { update in sig.start(next: { image, animated in LoomImagePipeline.deliverOnMain { update(image, animated) } }) }
+        avatarTrace("start \(load.tag) version \(version)")
+        load.subscribe(version) { update in sig.start(next: { image, animated in avatarTrace("sent \(avatarTraceInk(image))"); LoomImagePipeline.deliverOnMain { update(image, animated) } }) }
     }
 
     private static func deletedImage(_ peer: Peer, size: CGSize, scale: CGFloat) -> LoomPixelImage? {
