@@ -2,6 +2,7 @@ import ApiCredentials
 import AppWiring
 import Foundation
 import ImageDecodeXPC
+import InAppSettings
 import InputDataUI
 import IsolatedProcess
 import LoomCore
@@ -17,6 +18,27 @@ import TelegramMediaResources
 @testable import TelegramStart
 import TelegramUtils
 import XCTest
+
+private final class ChosenPlace: PlatformFilePanels, PlatformPanel {
+    let url: URL
+    private(set) var name: String?, window: AnyObject?
+
+    init(_ url: URL) { self.url = url }
+
+    func cancel() {}
+
+    func open(_: PlatformOpenPanelRequest, host _: PlatformPanelHost, willPresent _: ((PlatformPanel) -> Void)?, completion: @escaping (PlatformPanelResult<[URL]>) -> Void) -> PlatformPanel {
+        completion(.cancelled)
+        return self
+    }
+
+    func save(_ request: PlatformSavePanelRequest, host: PlatformPanelHost, willPresent _: ((PlatformPanel) -> Void)?, completion: @escaping (PlatformPanelResult<URL>) -> Void) -> PlatformPanel {
+        name = request.nameFieldStringValue
+        if case let .above(owner) = host { window = owner }
+        completion(.chosen(url))
+        return self
+    }
+}
 
 final class AccountMediaTests: XCTestCase {
     private enum Outcome<Value> {
@@ -404,6 +426,25 @@ final class AccountMediaTests: XCTestCase {
         for id in 100 ..< 150 { box.fetchedResource(LocalFileVideoMediaResource(randomId: Int64(id), path: Self.film.path), parameters: nil).start().dispose() }
         XCTAssertEqual(read(LocalFileVideoMediaResource(randomId: 149, path: Self.film.path)).value, try Data(contentsOf: Self.film))
         XCTAssertTrue(Self.wait(5) { (100 ..< 150).allSatisfy { !Self.files.fileExists(atPath: temporaryMediaFolder + "\($0).mp4") } })
+    }
+
+    func testSaveAsAndShowInFinderCopyAFile() throws {
+        let window = PortableWindow(size: CGSize(width: 800, height: 600)), place = ChosenPlace(Self.folder.appendingPathComponent("saved.sh")), downloads = Self.folder.appendingPathComponent("Downloads")
+        let program = Self.file("setup.sh", LocalFileMediaResource(fileId: 21), "text/x-sh"), text = Data("echo hello".utf8), usual = Platform.current
+        InputDataUIHooks.install(InputDataUIHooks(mainWindow: { window }))
+        Platform.install(Platform.headless(filePanels: place))
+        defer { Platform.install(usual) }
+        box.storeResourceData(program.resource.id, data: text, synchronous: true)
+
+        saveAs(program, account: Self.account)
+        XCTAssertTrue(Self.wait { (try? Data(contentsOf: place.url)) == text })
+        XCTAssertEqual(place.name, "setup.sh")
+        XCTAssertTrue(place.window === window)
+
+        try Self.files.createDirectory(at: downloads, withIntermediateDirectories: true)
+        _ = Self.outcome(updateMediaDownloadSettingsInteractively(postbox: Self.account.postbox) { $0.withUpdatedDownloadFolder(downloads.path) })
+        showInFinder(program, account: Self.account)
+        XCTAssertTrue(Self.wait { (try? Data(contentsOf: downloads.appendingPathComponent("setup.sh"))) == text })
     }
 
     func testTheRecorderOfARoundVideoOpensAndEndsTheRecording() throws {
