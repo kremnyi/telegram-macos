@@ -82,6 +82,26 @@ final class PageWiringTests: WiringTestCase {
         cancel()
     }
 
+    func testReactionWithoutAPanelPlaysOverTheIconAndLetsClicksThrough() throws {
+        AppHooks.install { nil }
+        let context = try account()
+        window.setFrameOrigin(CGPoint(x: 350, y: 180))
+        let icon = CGRect(x: 120, y: 80, width: 20, height: 24)
+        let center = CGPoint(x: icon.midX, y: icon.midY)
+        let hit = try XCTUnwrap(window.host(at: center))
+        let count = window.root.subviews.count
+
+        FeatureSceneEffectsHooks.playReaction(777, size: CGSize(width: 160, height: 120), over: icon, in: window, context: context)
+
+        XCTAssertEqual(window.root.subviews.count, count + 1)
+        let effect = try XCTUnwrap(window.root.subviews.last as? LoomView)
+        XCTAssertEqual(effect.frame, CGRect(x: 50, y: 32, width: 160, height: 120))
+        XCTAssertTrue(window.host(at: center) === hit)
+        effect.onEmit?("finished", [])
+        XCTAssertNil(effect.superview)
+        XCTAssertEqual(window.root.subviews.count, count)
+    }
+
     func testSceneEffectsHooksAreInstalled() throws {
         defer { LocalBundleResources.install(StubBundleResources([:])) }
         let fallbackBytes = Data([0x1f, 0x8b, 0x08, 0x02])
