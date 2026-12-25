@@ -4,7 +4,7 @@ import PackageDescription
 
 let hostLibrary = Context.environment["LOOM_HOST_LIBRARY"] ?? Context.packageDirectory + "/../Loom/Devkit/gpui/target/release"
 let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
-let packages = ["ApiCredentials", "AppWiring", "AuthUI", "FeatureNavigation", "InputDataUI", "LocalAnimations", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "PlatformIsolation", "SettingsUI", "SharedCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
+let packages = ["ApiCredentials", "AppWiring", "AuthUI", "FeatureNavigation", "HiddenChats", "InputDataUI", "LocalAnimations", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "PlatformIsolation", "SettingsUI", "SharedCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
 
 let shared = ["AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatInputPanel", "ChatListUI", "ChatModeTypes", "ChatUI", "InstantPageRendering", "MediaRecorder", "SceneEffects"]
 
@@ -79,7 +79,9 @@ let package = Package(
             "TelegramStart",
             .product(name: "ApiCredentials", package: "ApiCredentials"),
             .product(name: "AppWiring", package: "AppWiring"),
+            .product(name: "ChatListUI", package: "ChatListUI"),
             .product(name: "FeatureNavigation", package: "FeatureNavigation"),
+            .product(name: "HiddenChats", package: "HiddenChats"),
             .product(name: "InputDataUI", package: "InputDataUI"),
             .product(name: "IsolatedProcess", package: "PlatformIsolation"),
             .product(name: "LoomCompiler", package: "Loom"),
@@ -93,6 +95,7 @@ let package = Package(
             .product(name: "TelegramEngineBackend", package: "TelegramCoreBackend"),
             .product(name: "TelegramHelpers", package: "TelegramHelpers"),
             .product(name: "TelegramMedia", package: "TelegramMedia"),
+            .product(name: "TelegramScreenBackend", package: "TelegramCoreBackend"),
             .product(name: "TelegramUtils", package: "TelegramUtils"),
         ] + platform, exclude: linuxTests),
     ]
