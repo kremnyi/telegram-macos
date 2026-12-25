@@ -1,61 +1,95 @@
 #if os(Linux)
 import Foundation
+import PlatformServices
 
 public final class LinuxX11ShareServer: LinuxX11ShareSystem {
-    private let display: LinuxX11Display
-    private let authority: URL
+    private let connect: () -> LinuxX11Connection?
 
-    public init?(environment: [String: String] = ProcessInfo.processInfo.environment) {
+    init(connect: @escaping () -> LinuxX11Connection?) {
+        self.connect = connect
+    }
+
+    public convenience init?(environment: [String: String] = ProcessInfo.processInfo.environment) {
         guard let display = LinuxX11Display(environment: environment) else { return nil }
-        self.display = display
-        authority = URL(fileURLWithPath: environment["XAUTHORITY"] ?? (environment["HOME"] ?? "") + "/.Xauthority")
+        let authority = URL(fileURLWithPath: environment["XAUTHORITY"] ?? (environment["HOME"] ?? "") + "/.Xauthority")
+        self.init {
+            var name = [CChar](repeating: 0, count: 256)
+            gethostname(&name, name.count - 1)
+            let host = name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+            let cookie = display.cookie(in: [UInt8]((try? Data(contentsOf: authority)) ?? Data()), host: host)
+            return LinuxX11Connection(path: display.socketPath, screen: display.screen, cookie: cookie)
+        }
     }
 
     public func read() -> (monitors: [LinuxX11ShareMonitor], windowsFromFrontToBack: [LinuxX11ShareWindow]) {
-        var name = [CChar](repeating: 0, count: 256)
-        gethostname(&name, name.count - 1)
-        let host = name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-        let cookie = display.cookie(in: [UInt8]((try? Data(contentsOf: authority)) ?? Data()), host: host)
-        guard let connection = LinuxX11Connection(path: display.socketPath, screen: display.screen, cookie: cookie) else { return ([], []) }
+        guard let connection = connect() else { return ([], []) }
         return (connection.monitors(), connection.windowsFromFrontToBack())
+    }
+
+    public func pictures(of source: (kind: PlatformShareSource.Kind, number: UInt32), _ settings: PlatformSharePreviewSettings) -> () -> LinuxX11SharePicture? {
+        var connection: LinuxX11Connection?
+        return { [connect] in
+            guard Platform.current.workspace.isScreenLocked != true else {
+                connection = nil
+                return nil
+            }
+            if connection?.isOpen != true { connection = connect() }
+            return source.kind == .screen ? connection?.picture(ofMonitor: Int(source.number), settings) : connection?.picture(ofWindow: source.number, settings)
+        }
     }
 }
 
-private final class LinuxX11Connection {
-    private let socket = LinuxDescriptor(Foundation.socket(AF_UNIX, streamSocket, 0))
+final class LinuxX11Connection {
+    private static let microsecondsToPaintWhatWasCovered: useconds_t = 100_000
+
+    private let socket: LinuxDescriptor
     private var sequence: UInt16 = 0
     private var root: UInt32 = 0
     private var rootSize = (width: 0, height: 0)
+    private var readableVisuals: Set<UInt32> = []
+    private var isRedirected = false
+    private(set) var isOpen = true
 
-    init?(path: String, screen: Int, cookie: (name: [UInt8], data: [UInt8])) {
+    convenience init?(path: String, screen: Int, cookie: (name: [UInt8], data: [UInt8])) {
+        let socket = LinuxDescriptor(Foundation.socket(AF_UNIX, streamSocket, 0))
+        guard socket.number >= 0, connect(socket.number, HandoverSocket.address(of: path), socklen_t(MemoryLayout<sockaddr_un>.size)) == 0 else { return nil }
+        self.init(socket, screen: screen, cookie: cookie)
+    }
+
+    init?(_ socket: LinuxDescriptor, screen: Int, cookie: (name: [UInt8], data: [UInt8])) {
+        self.socket = socket
         let versionAndCounts: [UInt8] = [11, 0, cookie.name.count, cookie.data.count, 0].flatMap(Self.word)
         let setup: [UInt8] = [0x6c, 0] + versionAndCounts + Self.padded(cookie.name) + Self.padded(cookie.data)
-        guard socket.number >= 0, connect(socket.number, HandoverSocket.address(of: path), socklen_t(MemoryLayout<sockaddr_un>.size)) == 0,
-              HandoverSocket.write(setup, to: socket), let head = receive(8), head[0] == 1, let body = receive(head.word(at: 6) * 4) else { return nil }
+        guard HandoverSocket.write(setup, to: socket), let head = receive(8), head[0] == 1, let body = receive(head.word(at: 6) * 4),
+              screen < Int(body.byte(at: 20)) else { return nil }
+        let isLittleEndian = body.byte(at: 22) == 0
         var offset = 32 + (body.word(at: 16) + 3) / 4 * 4 + 8 * Int(body.byte(at: 21))
-        guard screen < Int(body.byte(at: 20)) else { return nil }
-        for _ in 0 ..< screen {
+        for _ in 0 ... screen {
+            root = body.long(at: offset)
+            rootSize = (body.word(at: offset + 20), body.word(at: offset + 22))
             let depths = body.byte(at: offset + 39)
             offset += 40
-            for _ in 0 ..< depths { offset += 8 + 24 * body.word(at: offset + 2) }
+            for _ in 0 ..< depths {
+                let visuals = body.word(at: offset + 2)
+                offset += 8
+                for _ in 0 ..< visuals {
+                    if isLittleEndian, [8, 12, 16].map({ body.long(at: offset + $0) }) == [0xff0000, 0xff00, 0xff] { readableVisuals.insert(body.long(at: offset)) }
+                    offset += 24
+                }
+            }
         }
-        root = body.long(at: offset)
-        rootSize = (body.word(at: offset + 20), body.word(at: offset + 22))
         guard root != 0 else { return nil }
     }
 
     func monitors() -> [LinuxX11ShareMonitor] {
         let whole = [LinuxX11ShareMonitor(number: 0, monitor: LinuxMonitor(name: "", geometry: LinuxRect(x: 0, y: 0, width: Double(rootSize.width), height: Double(rootSize.height))))]
-        let extensionName = [UInt8]("RANDR".utf8)
-        guard let randr = reply(98, 0, Self.word(extensionName.count) + Self.word(0) + extensionName), randr.byte(at: 8) != 0 else { return whole }
-        let opcode = randr.byte(at: 9)
-        guard let version = reply(opcode, 0, Self.long(1) + Self.long(5)), version.long(at: 8) > 1 || version.long(at: 8) == 1 && version.long(at: 12) >= 5,
-              let list = reply(opcode, 42, Self.long(root) + [1, 0, 0, 0]) else { return whole }
+        guard let randr = opcode(of: "RANDR"), let version = reply(randr, 0, Self.long(1) + Self.long(5)),
+              version.long(at: 8) > 1 || version.long(at: 8) == 1 && version.long(at: 12) >= 5, let list = reply(randr, 42, Self.long(root) + [1, 0, 0, 0]) else { return whole }
         var offset = 32
         return (0 ..< min(Int(list.long(at: 12)), 64)).map { _ in
             let start = offset
             offset += 24 + 4 * list.word(at: start + 6)
-            let geometry = LinuxRect(x: Double(Int16(truncatingIfNeeded: list.word(at: start + 8))), y: Double(Int16(truncatingIfNeeded: list.word(at: start + 10))),
+            let geometry = LinuxRect(x: Double(list.signedWord(at: start + 8)), y: Double(list.signedWord(at: start + 10)),
                                      width: Double(list.word(at: start + 12)), height: Double(list.word(at: start + 14)))
             let atom = list.long(at: start)
             return LinuxX11ShareMonitor(number: Int(atom), monitor: LinuxMonitor(name: name(of: atom), geometry: geometry, isPrimary: list.byte(at: start + 4) != 0))
@@ -78,6 +112,51 @@ private final class LinuxX11Connection {
                                        name: text(window, 39), fullName: LinuxX11Display.text(property(window, fullName).value),
                                        width: geometry.word(at: 16), height: geometry.word(at: 18))
         }
+    }
+
+    func picture(ofMonitor number: Int, _ settings: PlatformSharePreviewSettings) -> LinuxX11SharePicture? {
+        guard let geometry = monitors().first(where: { $0.number == number })?.monitor.geometry else { return nil }
+        return picture(of: root, (Int(geometry.x), Int(geometry.y), Int(geometry.width), Int(geometry.height)), settings)
+    }
+
+    func picture(ofWindow window: UInt32, _ settings: PlatformSharePreviewSettings) -> LinuxX11SharePicture? {
+        guard let geometry = reply(14, 0, Self.long(window)) else {
+            isRedirected = false
+            return nil
+        }
+        isRedirected = isRedirected || redirect(window)
+        return isRedirected ? picture(of: window, (0, 0, geometry.word(at: 16), geometry.word(at: 18)), settings) : nil
+    }
+
+    private func redirect(_ window: UInt32) -> Bool {
+        guard let composite = opcode(of: "Composite"), reply(composite, 0, Self.long(0) + Self.long(4)) != nil,
+              send(composite, 1, Self.long(window) + [1, 0, 0, 0]) else { return false }
+        usleep(Self.microsecondsToPaintWhatWasCovered)
+        return true
+    }
+
+    private func picture(of drawable: UInt32, _ area: (x: Int, y: Int, width: Int, height: Int), _ settings: PlatformSharePreviewSettings) -> LinuxX11SharePicture? {
+        let pointer = settings.showsCursor ? pointer(over: drawable, area.x, area.y) : nil
+        return LinuxX11SharePicture(width: area.width, height: area.height, settings) { top, count in
+            let place = [area.x, area.y + top, area.width, count].flatMap(Self.word)
+            guard let image = reply(73, 2, Self.long(drawable) + place + Self.long(.max)), readableVisuals.contains(image.long(at: 8)) else { return nil }
+            var rows = Array(image.dropFirst(32))
+            pointer?.draw(on: &rows, from: top, width: area.width)
+            return rows
+        }
+    }
+
+    private func pointer(over drawable: UInt32, _ x: Int, _ y: Int) -> LinuxX11SharePointer? {
+        guard let fixes = opcode(of: "XFIXES"), reply(fixes, 0, Self.long(4) + Self.long(0)) != nil,
+              let place = reply(38, 0, Self.long(drawable)), place.byte(at: 1) == 1, let shape = reply(fixes, 4, []) else { return nil }
+        return LinuxX11SharePointer(left: place.signedWord(at: 20) - shape.word(at: 16) - x, top: place.signedWord(at: 22) - shape.word(at: 18) - y,
+                                    width: shape.word(at: 12), height: shape.word(at: 14), bgra: shape.dropFirst(32))
+    }
+
+    private func opcode(of name: String) -> UInt8? {
+        let bytes = [UInt8](name.utf8)
+        guard let found = reply(98, 0, Self.word(bytes.count) + Self.word(0) + bytes), found.byte(at: 8) != 0 else { return nil }
+        return found.byte(at: 9)
     }
 
     private func atom(_ name: String) -> UInt32 {
@@ -105,15 +184,21 @@ private final class LinuxX11Connection {
         return LinuxX11Display.text(value, isLatin1: type == 31)
     }
 
-    private func reply(_ opcode: UInt8, _ detail: UInt8, _ body: [UInt8]) -> [UInt8]? {
+    private func send(_ opcode: UInt8, _ detail: UInt8, _ body: [UInt8]) -> Bool {
         let padded = Self.padded(body)
-        guard HandoverSocket.write([opcode, detail] + Self.word(1 + padded.count / 4) + padded, to: socket) else { return nil }
+        isOpen = isOpen && HandoverSocket.write([opcode, detail] + Self.word(1 + padded.count / 4) + padded, to: socket)
         sequence &+= 1
+        return isOpen
+    }
+
+    private func reply(_ opcode: UInt8, _ detail: UInt8, _ body: [UInt8]) -> [UInt8]? {
+        guard send(opcode, detail, body) else { return nil }
         while let head = receive(32) {
             let extra = head[0] == 1 || head[0] & 0x7f == 35 ? Int(head.long(at: 4)) * 4 : 0
-            guard extra <= 1 << 22, let rest = receive(extra) else { return nil }
+            guard extra <= LinuxX11SharePicture.largestAnswer, let rest = receive(extra) else { break }
             if head[0] <= 1, head.word(at: 2) == Int(sequence) { return head[0] == 1 ? head + rest : nil }
         }
+        isOpen = false
         return nil
     }
 
@@ -124,7 +209,7 @@ private final class LinuxX11Connection {
             let left = end - ProcessInfo.processInfo.systemUptime
             guard left > 0 else { return nil }
             do {
-                bytes += try socket.read(upTo: count - bytes.count, for: left) ?? []
+                bytes += try socket.read(upTo: min(count - bytes.count, 1 << 18), for: left) ?? []
             } catch {
                 return nil
             }
@@ -140,6 +225,7 @@ private final class LinuxX11Connection {
 private extension [UInt8] {
     func byte(at offset: Int) -> UInt8 { indices.contains(offset) ? self[offset] : 0 }
     func word(at offset: Int) -> Int { Int(byte(at: offset)) | Int(byte(at: offset + 1)) << 8 }
+    func signedWord(at offset: Int) -> Int { Int(Int16(truncatingIfNeeded: word(at: offset))) }
     func long(at offset: Int) -> UInt32 { UInt32(word(at: offset)) | UInt32(word(at: offset + 2)) << 16 }
 }
 #endif

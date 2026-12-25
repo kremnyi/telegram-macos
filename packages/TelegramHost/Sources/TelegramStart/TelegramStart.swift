@@ -87,6 +87,7 @@ public final class TelegramStart {
         LoomModals.makeContext = NavigationBarStyle.makeContext
         InputDataUIHooks.install(InputDataUIHooks(mainWindow: { [window] in window }, loomEnvironment: { [unowned self] _ in environment }))
         TelegramPeerAvatars.install()
+        StartShareSurface.install()
         ChatListUIHooks.install(.placeholder)
         StartChat.install()
         TelegramUtilsHooks.install(TelegramUtilsHooks(isLite: { [shared] in shared.isLite($0) }, topicFile: ForumUI.makeIconFile, topicImage: makeTopicIcon, generalTopicImage: makeGeneralTopicIcon))

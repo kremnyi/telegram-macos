@@ -70,7 +70,7 @@ extension PlatformVideoFrame {
         }
     }
 
-    var image: PlatformImage? {
+    public var image: PlatformImage? {
         let weights = MediaColorWeights(look)
         let gain = MediaColorWeights.fixed(1 / weights.luma), base = weights.base
         let red = MediaColorWeights.fixed(2 * (1 - weights.red) / weights.chroma), blue = MediaColorWeights.fixed(2 * (1 - weights.blue) / weights.chroma)
