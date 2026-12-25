@@ -82,6 +82,7 @@ package = Package(
     platforms: [.macOS(.v10_13)],
     products: [
         .library(name: "FeatureScreensUI", targets: ["FeatureScreensUI"]),
+        .library(name: "AppRecovery", targets: ["AppRecovery"]),
     ],
     dependencies: [
         .package(name: "LockdownMode", path: "../LockdownMode"),

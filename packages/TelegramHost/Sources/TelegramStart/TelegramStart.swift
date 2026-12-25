@@ -1,4 +1,5 @@
 import ApiCredentials
+import AppRecovery
 import Foundation
 import FoundationUtils
 import Localization
@@ -15,6 +16,7 @@ public final class TelegramStart {
     public static let size = CGSize(width: 900, height: 640)
 
     public let window: PortableWindow
+    private let folder: URL
     public var unopened: String? { app?.unopened }
     private let screenScale = StartScale(frame: .zero)
     private var app: StartApp?
@@ -38,9 +40,11 @@ public final class TelegramStart {
     }
 
     public init(folder: URL, size: CGSize, isDark: Bool? = nil, usesTestServers: Bool = true, links: [String] = [], warn: @escaping (String) -> Void) throws {
+        self.folder = folder
         ApiEnvironment.ownFolder = folder
         DateUtils.setDateLocalizationFunc { _NSLocalizedString($0) }
         let folder = try StartFolder(folder, links: links, warn: warn), language = AppLanguage(in: folder.url)
+        armCrashMarker(folder: folder.url.path)
         System.updateScaleFactor(Platform.current.screens.main?.backingScaleFactor ?? System.backingScale)
         window = PortableWindow(size: size)
         window.backingScaleFactor = System.backingScale
@@ -71,5 +75,12 @@ public final class TelegramStart {
         if let app { action(app) } else { waiting.append(action) }
     }
 
-    public func finish() { app?.finish() }
+    /// A run that ends with an error no longer leaves a crash report for the exit.
+    public static func disarmCrashReports() { disarmCrashMarker() }
+
+    public func finish() {
+        app?.finish()
+        disarmCrashMarker()
+        clearCrashMarker(folder: folder.path)
+    }
 }

@@ -13,7 +13,7 @@ public struct CrashMarker: Equatable {
 
 public func armCrashMarker(folder: String) {
     armCrashSignalMarker(crashMarkerPath(folder), Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")
-    #if os(Windows)
+    #if !os(macOS)
     DispatchQueue.global(qos: .userInitiated).async { _ = isCrashReportArmed }
     #endif
 }

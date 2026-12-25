@@ -67,6 +67,7 @@ let package = Package(
     targets: [
         .target(name: "TelegramStart", dependencies: [
             .product(name: "ApiCredentials", package: "ApiCredentials"),
+            .product(name: "AppRecovery", package: "FeatureScreensUI"),
             .product(name: "AppWiring", package: "AppWiring"),
             .product(name: "AuthUI", package: "AuthUI"),
             .product(name: "CallsUI", package: "CallsUI"),
