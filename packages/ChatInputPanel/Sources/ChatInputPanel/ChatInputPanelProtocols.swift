@@ -100,7 +100,7 @@ public struct ChatInputPanelHooks {
 }
 
 extension ChatInteraction {
-    var voiceTranscription: ChatVoiceTranscription? {
+    public var voiceTranscription: ChatVoiceTranscription? {
         get { voiceTranscriptionStorage as? ChatVoiceTranscription }
         set { voiceTranscriptionStorage = newValue }
     }

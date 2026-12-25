@@ -5,19 +5,15 @@ import TelegramContext
 import InputDataUI
 import LoomCore
 
-func closeDeletedSavedChat(context: any AccountContextProtocol, threadId: Int64) {
-    SavedChatControllerRegistry.shared.remove(accountId: context.account.id, peerId: context.peerId, threadId: threadId)
-}
-
-final class SavedChatControllerRegistry {
-    static let shared = SavedChatControllerRegistry()
+public final class SavedChatControllerRegistry {
+    public static let shared = SavedChatControllerRegistry()
     private var controllers = LoomWeakSet<LoomScreenController>()
 
-    func add(_ controller: LoomScreenController) {
+    public func add(_ controller: LoomScreenController) {
         controllers.insert(controller)
     }
 
-    func remove(accountId: AccountRecordId, peerId: PeerId, threadId: Int64) {
+    public func remove(accountId: AccountRecordId, peerId: PeerId, threadId: Int64) {
         let matches = controllers.live.filter { controller in
             guard let controller = controller.pageSession as? ChatInterfaceController else { return false }
             let interaction = controller.chatInteraction

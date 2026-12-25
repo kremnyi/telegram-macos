@@ -1,6 +1,7 @@
 import Foundation
 import InputDataUI
 import AppAnalytics
+import ChatCore
 import SwiftSignalKit
 import InputView
 import Foundation; import InputTextView
@@ -35,7 +36,7 @@ public protocol ChatVoiceTranscriptionPanelHost: AnyObject {
     func showTranscriptionAura(context: any AccountContextProtocol) -> ChatVoiceTranscriptionLoom?
 }
 
-public final class ChatVoiceTranscription {
+public final class ChatVoiceTranscription: ChatVoiceDictation {
     public enum Audio {
         case recording(ChatRecordingAudioState)
         case clip(Data, trimRange: Range<Double>?)

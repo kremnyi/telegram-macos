@@ -1,4 +1,5 @@
 import ChatMessageRules
+import Postbox
 import TelegramCore
 import XCTest
 
@@ -37,5 +38,22 @@ final class ChatRichTextDraftStoreTests: XCTestCase {
         let document = try XCTUnwrap(ChatRichTextDraftEntry.assistantDocument(page))
         XCTAssertEqual(ChatRichTextDraftEntry.assistantPage(from: document), page)
         XCTAssertNil(ChatRichTextDraftEntry.assistantPage(from: Data([1, 2, 3])))
+    }
+
+    func testTheMediaOfAnArticleComeInTheOrderOfTheText() {
+        func id(_ value: Int64) -> MediaId { MediaId(namespace: 0, id: value) }
+        func picture(_ value: Int64) -> InstantPageBlock { .image(id: id(value), caption: caption, url: nil, webpageId: nil, spoiler: false) }
+        let caption = InstantPageCaption(text: .plain("Caption"), credit: .empty)
+        let media = Dictionary(uniqueKeysWithValues: (1 ... 12).map { value -> (MediaId, EngineMedia) in
+            (id(value), EngineMedia(TelegramMediaImage(imageId: id(value), representations: [], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])))
+        })
+        let blocks: [InstantPageBlock] = [
+            .paragraph(.plain("Text")), .document(id: id(12), caption: caption), picture(99), picture(3), .collage(items: [picture(11), .audio(id: id(4), caption: caption), picture(98), picture(2)], caption: caption),
+            .map(latitude: 55.5, longitude: 37.25, zoom: 10, dimensions: PixelDimensions(width: 10, height: 10), caption: caption),
+            .slideshow(items: [picture(1)], caption: caption), .audio(id: id(10), caption: caption),
+        ]
+        let page = InstantPage(blocks: blocks, media: media, isComplete: true, rtl: false, url: "", views: nil), found = page.blocks.flatMap(page.attachedMedia)
+        XCTAssertEqual(found.map { $0.id?.id }, [12, 3, 11, 2, nil, 1, 10])
+        XCTAssertEqual((found[4] as? TelegramMediaMap)?.longitude, 37.25)
     }
 }
