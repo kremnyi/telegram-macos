@@ -1,8 +1,9 @@
+import InAppSettings
 import TelegramCore
 import Postbox
 import SwiftSignalKit
 
-extension TelegramApplicationIcons.Icon {
+public extension TelegramApplicationIcons.Icon {
     var isPremium: Bool {
         if let fileName = file.fileName, fileName.contains("Premium") {
             return true
@@ -13,10 +14,10 @@ extension TelegramApplicationIcons.Icon {
     static let defaultIconName = "Default.icns"
 }
 
-final class DockControl {
+public final class DockControl {
     private let promise: ValuePromise<TelegramApplicationIcons> = .init()
 
-    var icons: Signal<TelegramApplicationIcons, NoError> {
+    public var icons: Signal<TelegramApplicationIcons, NoError> {
         return promise.get()
     }
 

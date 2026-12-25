@@ -7,6 +7,7 @@ import ChatModeTypes
 import ChatUI
 import Foundation
 import ImageDecodeXPC
+import InAppSettings
 import InputDataUI
 import IsolatedProcess
 import LoomCore
@@ -424,6 +425,60 @@ final class AccountMediaTests: XCTestCase {
         for id in 100 ..< 150 { box.fetchedResource(LocalFileVideoMediaResource(randomId: Int64(id), path: Self.film.path), parameters: nil).start().dispose() }
         XCTAssertEqual(read(LocalFileVideoMediaResource(randomId: 149, path: Self.film.path)).value, try Data(contentsOf: Self.film))
         XCTAssertTrue(Self.wait(5) { (100 ..< 150).allSatisfy { !Self.files.fileExists(atPath: temporaryMediaFolder + "\($0).mp4") } })
+    }
+
+    private struct StoredIcon: PostboxCoding {
+        let file: TelegramMediaFile, reference: MessageReference
+
+        init(_ file: TelegramMediaFile, _ reference: MessageReference) { (self.file, self.reference) = (file, reference) }
+
+        init(decoder: PostboxDecoder) { fatalError() }
+
+        func encode(_ encoder: PostboxEncoder) {
+            encoder.encodeObject(file, forKey: "f")
+            encoder.encodeObject(reference, forKey: "r")
+        }
+    }
+
+    private func icns(_ type: String, side: Int) -> Data {
+        let element = { (type: String, bytes: Data) in Data(type.utf8) + (0 ..< 4).map { UInt8(truncatingIfNeeded: (bytes.count + 8) >> (24 - 8 * $0)) } + bytes }
+        return element("icns", element(type, Data(repeating: 255, count: side * side * 4)))
+    }
+
+    func testTheApplicationShowsTheChosenIconAlsoAfterARestart() throws {
+        try needs("ImageDecodeService")
+        let small = LocalFileMediaResource(fileId: 9_101), large = LocalFileMediaResource(fileId: 9_102)
+        box.storeResourceData(small.id, data: icns("is32", side: 16), synchronous: true)
+        box.storeResourceData(large.id, data: icns("il32", side: 32), synchronous: true)
+        let peer = try XCTUnwrap(Self.outcome(Self.account.postbox.loadedPeerWithId(Self.friend)).value)
+        let reference = MessageReference(peer: peer, author: nil, id: MessageId(peerId: Self.friend, namespace: Namespaces.Message.Cloud, id: 1), timestamp: 0, incoming: false, secret: false, threadId: nil)
+        let encoder = PostboxEncoder(), key = ValueBoxKey(length: 1)
+        encoder.encodeObjectArray([("Small.icns", small), ("Large.icns", large)].map { StoredIcon(Self.file($0, $1, "image/icns"), reference) }, forKey: "i")
+        key.setInt8(0, value: 0)
+        let icons = CodableEntry(legacyValue: TelegramApplicationIcons(decoder: PostboxDecoder(buffer: encoder.makeReadBufferAndReset())))
+        _ = Self.outcome(Self.account.postbox.transaction { $0.putItemCacheEntry(id: ItemCacheEntryId(collectionId: Namespaces.CachedItemCollection.applicationIcons, key: key), entry: icons) })
+
+        let choose = { (name: String) in _ = Self.outcome(updateDockSettings(accountManager: Self.shared.accountManager) { $0.withUpdatedIcon(name) }) }
+        let shows = { (side: CGFloat?) in Self.wait { Platform.current.application.icon?.size.width == side } }
+
+        choose("Small.icns")
+        let first = showAccount()
+        XCTAssertTrue(shows(16))
+        XCTAssertEqual(Platform.current.application.icon?.bitmap(pixelSize: CGSize(width: 8, height: 8))?.pixels?.premultipliedRGBA, Data(repeating: 255, count: 8 * 8 * 4))
+        first.cleanup()
+
+        choose("Large.icns")
+        let second = showAccount()
+        XCTAssertTrue(shows(32))
+        choose("Missing.icns")
+        _ = Self.outcome(dockSettings(accountManager: Self.shared.accountManager) |> filter { $0.iconSelected == "Missing.icns" })
+        XCTAssertEqual(Platform.current.application.icon?.size.width, 32)
+        choose("Large.icns")
+        choose("Small.icns")
+        XCTAssertTrue(shows(16))
+        choose("Default.icns")
+        XCTAssertTrue(shows(nil))
+        second.cleanup()
     }
 
     private func showAccount() -> StartContext {

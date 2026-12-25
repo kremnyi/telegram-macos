@@ -1,10 +1,20 @@
 import Foundation
 import ImageDecodeXPC
-import LoomUI
 import PlatformServices
 import Postbox
 
 final class Dock {
+    private final class Icon: PlatformApplicationIcon {
+        let image: PlatformImage
+        var size: CGSize { CGSize(width: image.width, height: image.height) }
+
+        init(_ image: PlatformImage) { self.image = image }
+
+        func bitmap(pixelSize: CGSize) -> PlatformImage? {
+            pixelSize == size ? image : image.resized(width: Int(pixelSize.width), height: Int(pixelSize.height))
+        }
+    }
+
     private static let iconQueue = DispatchQueue(label: "org.telegram.custom-app-icon", qos: .utility)
     private static weak var iconUpdate: DispatchWorkItem?
     private static var appliedPath: String?
@@ -48,7 +58,7 @@ final class Dock {
             return (pendingIcon?.path, generation)
         }
         guard let path else { return }
-        let image = MediaBoxContent.read(path: path).flatMap { isolatedCGImage(data: $0) }
+        let image = MediaBoxContent.read(path: path).flatMap { isolatedRaster(data: $0) }
         DispatchQueue.main.async {
             guard currentGeneration == generation else { return }
             requestLock.withLock { pendingIcon = nil }
@@ -57,20 +67,16 @@ final class Dock {
         }
     }
 
-    private static func icon(_ image: ImageDecodeImage?) -> PlatformApplicationIcon? {
-        image.flatMap { LoomImage($0, size: CGSize(width: $0.width, height: $0.height)).identity as? PlatformApplicationIcon }
-    }
-
-    private static func apply(image: ImageDecodeImage?, path: String?) {
-        Platform.current.application.icon = icon(image)
+    private static func apply(image: PlatformImage?, path: String?) {
+        let icon = image.map(Icon.init)
+        Platform.current.application.icon = icon
         appliedPath = path
         hasAppliedIcon = true
 
         iconUpdate?.cancel()
         let bundlePath = Bundle.main.bundlePath
-        let persistentImage = icon(image)
         let update = DispatchWorkItem {
-            if !Platform.current.workspace.setIcon(persistentImage, forFile: bundlePath) {
+            if bundlePath.hasSuffix(".app"), !Platform.current.workspace.setIcon(icon, forFile: bundlePath) {
                 NSLog("Failed to persist the custom application icon at %@", bundlePath)
             }
         }
