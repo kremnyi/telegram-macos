@@ -16,6 +16,7 @@ typedef struct {
     int isExact;
 } CrashRegisters;
 
+int prepareCrashMemory(void);
 int readCrashMemory(void *result, uint64_t address, size_t size);
 void readCrashRegisters(CrashRegisters *registers, const mcontext_t *context);
 int unwindCrashFrame(CrashRegisters *registers, uint64_t unwindTable);

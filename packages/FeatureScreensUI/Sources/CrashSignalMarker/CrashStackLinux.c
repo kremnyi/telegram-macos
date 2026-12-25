@@ -1,6 +1,9 @@
 #if defined(__linux__)
 #define _GNU_SOURCE
 #include "CrashStackLinux.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <signal.h>
 #include <string.h>
 #include <sys/uio.h>
 #include <unistd.h>
@@ -29,9 +32,31 @@ typedef struct {
     Reader common, own;
 } Entry;
 
+static int memoryPipe[2] = { -1, -1 };
+static int isPipeNeeded;
+
+int prepareCrashMemory(void) { return pipe2(memoryPipe, O_CLOEXEC | O_NONBLOCK) == 0; }
+
+static int readThroughPipe(char *result, uint64_t address, size_t size) {
+    while (size > 0) {
+        ssize_t count = write(memoryPipe[1], (const void *)address, size < 512 ? size : 512);
+        if (count <= 0 || read(memoryPipe[0], result, (size_t)count) != count) {
+            return 0;
+        }
+        result += count;
+        address += (uint64_t)count;
+        size -= (size_t)count;
+    }
+    return 1;
+}
+
 int readCrashMemory(void *result, uint64_t address, size_t size) {
     struct iovec local = { result, size }, remote = { (void *)address, size };
-    return process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == (ssize_t)size;
+    if (!isPipeNeeded && process_vm_readv(getpid(), &local, 1, &remote, 1, 0) == (ssize_t)size) {
+        return 1;
+    }
+    isPipeNeeded = isPipeNeeded || errno == ENOSYS || errno == EPERM;
+    return isPipeNeeded && readThroughPipe(result, address, size);
 }
 
 void readCrashRegisters(CrashRegisters *registers, const mcontext_t *context) {

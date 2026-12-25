@@ -136,9 +136,14 @@ static void nameThread(const char *name) {
 
 #if defined(__linux__)
 #include <dirent.h>
+#include <errno.h>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
 #include <link.h>
 #include <malloc.h>
 #include <semaphore.h>
+#include <stddef.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
 
@@ -172,6 +177,18 @@ static void *interruptItself(void *argument) {
     return argument;
 }
 
+static void forbidReadingMemory(void) {
+    struct sock_filter rules[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, SYS_process_vm_readv, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    };
+    struct sock_fprog filter = { sizeof(rules) / sizeof(rules[0]), rules };
+    prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+    syscall(SYS_seccomp, SECCOMP_SET_MODE_FILTER, SECCOMP_FILTER_FLAG_TSYNC, &filter);
+}
+
 static pid_t findThread(const char *name) {
     DIR *threads = opendir("/proc/self/task");
     for (struct dirent *entry; (entry = readdir(threads)) != NULL;) {
@@ -202,6 +219,7 @@ static void crashByOwnMeans(const char *kind) {
         *(volatile size_t *)(block + malloc_usable_size(block)) = SIZE_MAX;
         block = malloc(100000);
     }
+    if (strcmp(kind, "sandbox") == 0) { forbidReadingMemory(); }
     if (strcmp(kind, "loader") == 0) { startThread(holdLoaderLock); }
     if (strcmp(kind, "blocked") == 0) { startThread(blockSignals); }
     if (strcmp(kind, "handler") == 0) { startThread(interruptItself); }
@@ -235,8 +253,9 @@ static void crash(void *argument) {
     if (strcmp(kind, "heap") == 0) { holdHeapOnAnotherThread(); }
     if (strcmp(kind, "tables") == 0) { changeUnwindTablesOnOtherThreads(); }
     if (strcmp(kind, "registers") == 0) { crashWithDamagedRegisters(); }
-    if (strcmp(kind, "queue") == 0) {
+    if (strncmp(kind, "queue", 5) == 0) {
         for (int word = 2; word < 16; word++) { ((volatile uintptr_t *)crashQueue)[word] = 16; }
+        if (strcmp(kind, "queue abort") == 0) { abort(); }
     }
     crashByOwnMeans(kind);
     *(volatile int *)16 = 1;

@@ -40,7 +40,7 @@ extension CrashSignalMarkerTests {
         let program = try Program(child), signals = [4: "SIGILL", 5: "SIGTRAP", 6: "SIGABRT", 11: "SIGSEGV"], badWrite = "0x0000000000000001, 0x0000000000000010"
         for (kind, codes, top) in [
             ("null", badWrite, "crash"), ("trap", "", "crash"), ("breakpoint", "", "crash"), ("leaf", badWrite, "libc.so.6"), ("jump", "0x0000000000000008, 0x0000000000000010", nil),
-            ("abort", "", "libc.so.6"), ("malloc", "", "libc.so.6"), ("loader", badWrite, "crash"), ("queue", badWrite, "crash"), ("overflow", nil, "overflow"),
+            ("abort", "", "libc.so.6"), ("malloc", "", "libc.so.6"), ("loader", badWrite, "crash"), ("sandbox", badWrite, "crash"), ("queue", badWrite, "crash"), ("queue abort", "", "libc.so.6"), ("overflow", nil, "overflow"),
         ] as [(String, String?, String?)] {
             for threads in kind == "overflow" ? [0] : [0, 1] {
                 let message = "\(kind) \(threads)", plain = try crash(kind, threads: threads, "plain"), crashed = try reported(kind, threads: threads)
@@ -50,7 +50,7 @@ extension CrashSignalMarkerTests {
                 XCTAssertEqual([report.procPath, report.exception.signal], [Self.reportedPath, signals[Int(plain.ending.status)]], message)
                 XCTAssertTrue(codes == nil || codes == report.exception.codes, "\(message) \(report.exception.codes)")
                 XCTAssertEqual(thread.triggered, true)
-                XCTAssertEqual([thread.name, thread.queue], ["mtproto-?1", kind == "queue" ? "" : "org.telegram.??"], message)
+                XCTAssertEqual([thread.name, thread.queue], ["mtproto-?1", kind.hasPrefix("queue") ? "" : "org.telegram.??"], message)
                 XCTAssertEqual(stack.first, top, "\(message) \(stack)")
                 if kind == "overflow" {
                     XCTAssertEqual(stack, Array(repeating: "overflow", count: 256))
@@ -81,6 +81,14 @@ extension CrashSignalMarkerTests {
         XCTAssertEqual(Set(report.usedImages.map(\.base)).count, report.usedImages.count)
         XCTAssertFalse(report.usedImages.contains { $0.name?.contains("/") == true })
         for frame in report.threads.flatMap(\.frames) { XCTAssertLessThan(frame.imageOffset, report.usedImages[frame.imageIndex].size) }
+    }
+
+    func testAReportHasTheTimeOfTheCrash() throws {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS Z"
+        let start = Date(timeIntervalSinceNow: -1), report = try XCTUnwrap(reported("null").report), time = try XCTUnwrap(formatter.date(from: report.captureTime), report.captureTime)
+        XCTAssertTrue((start ... Date(timeIntervalSinceNow: 1)).contains(time), report.captureTime)
     }
 
     func testCrashesOnSeveralThreadsLeaveOneWholeReport() throws {

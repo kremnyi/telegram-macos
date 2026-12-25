@@ -82,7 +82,7 @@ static void readSymbolsIdentifier(CrashImage *image, uint64_t address, uint64_t 
     }
 }
 
-static uint64_t readImage(CrashImage *image, uint64_t start, const char *path) {
+static uint64_t readImage(CrashImage *image, uint64_t start) {
     static Elf64_Phdr headers[programHeaderCapacity];
     Elf64_Ehdr header;
     if (!readCrashMemory(&header, start, sizeof(header)) || memcmp(header.e_ident, ELFMAG, SELFMAG) != 0 || header.e_ident[EI_CLASS] != ELFCLASS64
@@ -96,7 +96,6 @@ static uint64_t readImage(CrashImage *image, uint64_t start, const char *path) {
     if (first == end) {
         return 0;
     }
-    memset(image, 0, sizeof(*image));
     uint64_t shift = start - (first->p_vaddr - first->p_offset), code = 0;
     image->base = start;
     for (const Elf64_Phdr *part = headers; part < end; part++) {
@@ -111,14 +110,22 @@ static uint64_t readImage(CrashImage *image, uint64_t start, const char *path) {
             readSymbolsIdentifier(image, address, part->p_filesz, part->p_align);
         }
     }
+    return code;
+}
+
+static void readImageName(CrashImage *image, const char *path) {
     const char *slash = strrchr(path, '/'), *name = slash != NULL ? slash + 1 : path, *deleted = strstr(name, " (deleted)");
     size_t length = deleted != NULL ? (size_t)(deleted - name) : strlen(name), limit = sizeof(image->name) - 1;
     appendCrashText(image->name, 0, length < limit ? length : limit, name);
-    return code;
+}
+
+static int isPartOf(const CrashImage *image, uint64_t start, const CrashImage *part) {
+    return start - image->base < image->size && strcmp(image->name, part->name) == 0;
 }
 
 static void addMapping(const char *line) {
     static uint64_t code;
+    static CrashImage found;
     uint64_t start = readHexadecimal(&line);
     line++;
     uint64_t end = readHexadecimal(&line);
@@ -127,7 +134,12 @@ static void addMapping(const char *line) {
     uint64_t offset = readHexadecimal(&line);
     const char *path = strpbrk(line, "/[");
     if (imageCount < imageCapacity && path != NULL && isReadable && offset == 0) {
-        code = readImage(&images[imageCount], start, path);
+        memset(&found, 0, sizeof(found));
+        readImageName(&found, path);
+        if (!(code != 0 && isPartOf(&images[imageCount], start, &found)) && !(imageCount > 0 && isPartOf(&images[imageCount - 1], start, &found))) {
+            code = readImage(&found, start);
+            images[imageCount] = found;
+        }
     }
     if (code != 0 && isExecutable && code >= start && code < end) {
         code = 0;
@@ -410,7 +422,7 @@ int armCrashReport(const char * _Nonnull path, const char * _Nonnull beginning) 
     pthread_attr_setstacksize(&attributes, 256 << 10);
     pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
     pthread_sigmask(SIG_SETMASK, &blocked, &previous);
-    int isStarted = reportRequested >= 0 && reportFinished >= 0 && pthread_create(&thread, &attributes, reportMain, NULL) == 0;
+    int isStarted = reportRequested >= 0 && reportFinished >= 0 && prepareCrashMemory() && pthread_create(&thread, &attributes, reportMain, NULL) == 0;
     pthread_sigmask(SIG_SETMASK, &previous, NULL);
     pthread_attr_destroy(&attributes);
     uint64_t starts;
