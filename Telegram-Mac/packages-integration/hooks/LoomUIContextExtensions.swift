@@ -59,10 +59,6 @@ extension AccountContext {
     func telegramReadLibraries(grants: Set<TelegramReadPermission> = []) -> LoomLibraries {
         TelegramReadLibrary.make(backend: LoomTelegramEngineReadBackend(engine: engine, accountManager: sharedContext.accountManager, visibility: LoomAppDataAccountHooks.visibility(account)), grants: grants)
     }
-
-    func loomTelegramReadBackend(visibility: Signal<HiddenChatsVisibility, NoError>) -> LoomTelegramEngineReadBackend {
-        LoomTelegramEngineReadBackend(engine: engine, accountManager: sharedContext.accountManager, visibility: visibility |> map(\.readVisibility))
-    }
 }
 
 extension AccountContext: AgentSettingsProviding {

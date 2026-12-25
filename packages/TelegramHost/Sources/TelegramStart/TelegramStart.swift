@@ -136,6 +136,7 @@ public final class TelegramStart {
         }
         context = account.map { StartContext($0, shared: shared, window: window, environment: environment) }
         main = context.map { MainWindow($0, window: window) }
+        TelegramLoomApps.activate(context, passcode: shared.accountManager.accessChallengeData() |> map(\.data.isLockable)) { [weak shared] in shared?.tray.refresh() }
         navigation.view.isHidden = main != nil
         if main == nil { window.rootController = navigation }
         guard context != nil, let screen, !open(screen, state: state) else { return }

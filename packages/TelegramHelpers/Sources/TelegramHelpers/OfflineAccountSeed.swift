@@ -6,7 +6,7 @@ import SwiftSignalKit
 import TelegramCore
 
 public enum OfflineAccountSeed {
-    private static var started = false
+    private static var started: Set<AccountRecordId> = []
     private static let disposable = MetaDisposable()
 
     static let selfId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_001))
@@ -15,8 +15,7 @@ public enum OfflineAccountSeed {
     static let groupId = PeerId(namespace: Namespaces.Peer.CloudGroup, id: PeerId.Id._internalFromInt64Value(7_770_100))
 
     public static func run(_ fixtures: String, account: UnauthorizedAccount, accountManager: AccountManager<TelegramAccountManagerTypes>, folder: String?, pixelSize: @escaping (String) -> PixelDimensions? = { _ in nil }) {
-        guard !started else { return }
-        started = true
+        guard started.insert(account.id).inserted else { return }
         let deadProxy = ProxyServerSettings(host: "127.0.0.1", port: 9, connection: .socks5(username: nil, password: nil))
         let proxy = updateProxySettingsInteractively(accountManager: accountManager, { _ in
             return ProxySettings(enabled: true, servers: [deadProxy], activeServer: deadProxy, useForCalls: false)

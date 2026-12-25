@@ -21,7 +21,7 @@ final class StartShared: SharedAccountCore, SharedAccountContextProtocol {
     private let listener: AnyObject?
     let systemProxy: SystemProxyFollower
     var callStatusBarMenuItems: (() -> [ContextMenuItem])? { didSet { Queue.mainQueue().async { [weak self] in self?.tray.refresh() } } }
-    private lazy var tray = StartTray(self)
+    private(set) lazy var tray = StartTray(self)
 
     init(accountManager: AccountManager<TelegramAccountManagerTypes>, key: AppEncryptionParameters, lock: PlatformFileLock, listener: AnyObject?, systemProxy: SystemProxyFollower) {
         (appEncryptionValue, self.lock, self.listener, self.systemProxy) = (key, lock, listener, systemProxy)
