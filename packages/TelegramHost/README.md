@@ -17,6 +17,8 @@ The program uses Telegram's test servers unless it gets `--production`.
 
 A crash leaves a marker in the folder and a report in `Telegram Crash Reports` in the data folder of the user ([crash reports](../../docs/CRASH_REPORTS.md#on-linux)); a clean end removes the marker.
 
+Shortcuts changed on the Keyboard Shortcuts page are kept for the next start: `KeyboardShortcutsCatalog.install()` gives the list and the store to both apps. Two keys that the Mac takes from its menu bar are in `StartMenuKeys`: Ctrl+Q ends the program and Ctrl+M minimises the window.
+
 One copy runs for each folder. A second start with a `tg:` link hands it to the running copy and ends with 0 (`StartLinks`). The link is the first argument after the program's own options, as the desktop file passes it, or stands behind `--`, as the command in the Windows registry does. Nothing behind `--` is read as an option. Without a link the second start stops with a message. `openLinks` in `TelegramStart` gets the links and is empty until the main window can open them.
 
 It connects through the SOCKS5 proxy of the system, unless the user chose a proxy (`SystemProxyFollower` in `PlatformServices`). The setting `usesSystemProxy` turns that off.
