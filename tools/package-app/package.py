@@ -526,7 +526,7 @@ class App:
         for name, source in self.licenses.items():
             shutil.copy2(named_files(self.tree, source)[0], output / name)
         for folder in (products, *self.helpers):
-            for pattern in ("*.bundle", "*.resources"):
+            for pattern in ("*.bundle", "*.resources", "Assets.xcassets"):
                 for bundle in folder.glob(pattern):
                     if not (output / bundle.name).exists():
                         shutil.copytree(bundle, output / bundle.name)

@@ -63,6 +63,29 @@ def build_helpers(output, jobs):
             build_helper(output, jobs, package, name)
 
 
+def app_resources():
+    resources = [
+        *(ROOT / "Resources/tgs").rglob("*.tgs"),
+        *(ROOT / "Resources/lottie").glob("*.json"),
+        *(ROOT / "Resources/lottie").glob("*.tgs"),
+        *(file for folder in ("notifies", "premium", "sounds") for file in (ROOT / "Resources" / folder).glob("[!.]*")),
+        *(ROOT / "Resources/data" / name for name in ("PhoneCountries.txt", "builtin-wallpaper-svg", "mime-types.txt", "countries")),
+        ROOT / "Telegram-Mac/Assets.xcassets/AppIcon.appiconset/Logo_64.png",
+    ]
+    names = {}
+    for file in resources:
+        key = file.name.casefold()
+        if key in names:
+            sys.exit(f"Duplicate resource name: {names[key]} and {file}")
+        names[key] = file
+    return resources
+
+
+def copy_plane(output):
+    plane = Path("Assets.xcassets/PlaneLogoPlain.dataset")
+    shutil.copytree(ROOT / "Telegram-Mac" / plane, output / plane, dirs_exist_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Builds Telegram for Linux or Windows, or for macOS in a window that gpui draws, from packages/ and prints where it is.")
     parser.add_argument("--engine", type=Path, default=os.environ.get("TELEGRAM_ENGINE"), help="the folder of tools/engine/stage.py (default: TELEGRAM_ENGINE)")
@@ -101,7 +124,8 @@ def main():
     run("swift", "build", *(["--build-tests"] if options.test else []), *flags, **folders)
     output = Path(run("swift", "build", *flags, "--show-bin-path", output=subprocess.PIPE, **folders).strip())
     (output / "Info.plist").write_bytes(plistlib.dumps(app_information(PACKAGE, options.configuration.capitalize())))
-    resources = [*(ROOT / "Resources/tgs").rglob("*.tgs"), *(file for folder in ("notifies", "premium", "sounds") for file in (ROOT / "Resources" / folder).glob("[!.]*")), *(ROOT / "Resources/data" / name for name in ("PhoneCountries.txt", "builtin-wallpaper-svg", "mime-types.txt", "countries")), ROOT / "Telegram-Mac/Assets.xcassets/AppIcon.appiconset/Logo_64.png"]
+    resources = app_resources()
+    copy_plane(output)
     files = [ROOT / "Telegram-Mac/en.lproj", *resources]
     if system == "Windows":
         build_windows_helper(output, options.jobs)

@@ -230,6 +230,27 @@ class TelegramPackageTests(unittest.TestCase):
             self.assertGreater((output / "en.lproj/Localizable.strings").stat().st_size, 0)
             self.assertEqual({path.name for path in output.glob("*.lproj")}, {path.parent.name for path in (REPOSITORY / "Telegram-Mac").glob("*.lproj/Localizable.strings")})
 
+    def test_chat_list_animations_are_bundled_by_name(self):
+        build = package.load(HOST / "build.py")
+        files = {path.name: path for path in build.app_resources()}
+        swipes = HOST.parent / "ChatListUI/Sources/ChatListUI/Loom/chatlist.swipes.loom"
+        names = {name for name in swipes.read_text("utf-8").split('"') if name.startswith("anim_")}
+        self.assertTrue(names)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertGreater(files[name + ".json"].stat().st_size, 0)
+        self.assertTrue(json.loads(files["archiveAvatar.json"].read_bytes())["layers"])
+
+    def test_animation_names_cannot_hide_each_other(self):
+        build = package.load(HOST / "build.py")
+        with tempfile.TemporaryDirectory() as scratch, patch.object(build, "ROOT", Path(scratch)):
+            for name in ("tgs/example.tgs", "lottie/Example.tgs"):
+                file = build.ROOT / "Resources" / name
+                file.parent.mkdir(parents=True)
+                file.touch()
+            with self.assertRaisesRegex(SystemExit, "Duplicate resource name"):
+                build.app_resources()
+
     def test_the_build_script_finds_its_neighbours_when_it_is_loaded_from_elsewhere(self):
         path = [entry for entry in sys.path if Path(entry).resolve() != HOST]
         self.addCleanup(os.chdir, os.getcwd())
@@ -278,6 +299,7 @@ class LinuxPackageTests(unittest.TestCase):
                      "Helpers/.build/release/Fonts_Fonts.resources/math.otf", "Helpers/.build/release/Some_Some.bundle/other.loomb",
                      "app/data/de.lproj/Localizable.strings", "app/data/duck.tgs", "app/data/zoneinfo/zones.res"):
             self.put(name)
+        package.load(HOST / "build.py").copy_plane(self.root / "app/.build/debug")
         self.link("app/.build/debug/en.lproj", "app/data/en.lproj")
         self.link("app/.build/debug/duck.tgs", "app/data/duck.tgs")
         self.link("app/.build/debug/Some.h", "app/.build/modules/Some.h")
@@ -286,6 +308,7 @@ class LinuxPackageTests(unittest.TestCase):
             app.collect(self.output, self.root / "app/.build/debug", None)
         self.assertEqual({path.relative_to(self.output).as_posix() for path in self.output.rglob("*") if path.is_file()},
                          {"Telegram.bin", "Helper", "LICENSE.txt", "duck.tgs", "en.lproj/Localizable.strings", "de.lproj/Localizable.strings",
+                          "Assets.xcassets/PlaneLogoPlain.dataset/Contents.json", "Assets.xcassets/PlaneLogoPlain.dataset/PlaneLogoPlain.tgs",
                           "zoneinfo/zones.res", "Some_Some.bundle/screen.loomb", "Fonts_Fonts.resources/math.otf", "telegram.desktop", "telegram.png", "add-to-menu"})
         self.assertEqual([path for path in self.output.rglob("*") if path.is_symlink()], [])
 
