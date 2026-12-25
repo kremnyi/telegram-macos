@@ -54,12 +54,13 @@ final class StartContext: AppContext<StartShared>, AppAccountContext, LoomBacken
         return LoomAppDataAccountBackend(engine: engine, hooks: hooks)
     }()
 
-    init(_ account: Account, shared: StartShared, window: PlatformWindow, environment: LoomUIEnvironment) {
+    init(_ account: Account, shared: StartShared, window: PlatformWindow, environment: LoomUIEnvironment, restricted: Bool = false) {
         loomUI = environment
         super.init(engine: TelegramEngine(account: account), sharedContext: shared, window: window)
         observePremiumProducts(.single([]))
-        Self.current = self
-        follow(in: window)
+        Self.current = restricted ? nil : self
+        follow(in: window, restricted: restricted)
+        guard !restricted else { return }
         subscriptions.add(showLimitedAccountNotices(self))
     }
 }

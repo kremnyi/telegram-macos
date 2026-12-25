@@ -73,7 +73,6 @@ let helperTests: [Target.Dependency] = [
     .product(name: "TelegramApi", package: "TelegramEngine"),
     .product(name: "TelegramCallsCore", package: "TelegramCallsCore"),
     .product(name: "TelegramScreenBackend", package: "TelegramCoreBackend"),
-    .product(name: "ThemeTestSupport", package: "TelegramTheme"),
 ]
 #endif
 
@@ -154,6 +153,7 @@ let package = Package(
             .product(name: "TelegramHelpers", package: "TelegramHelpers"),
             .product(name: "TelegramMedia", package: "TelegramMedia"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
+            .product(name: "ThemeTestSupport", package: "TelegramTheme"),
             .product(name: "TelegramUtils", package: "TelegramUtils"),
         ] + platform + securityKeys + helperTests, exclude: linuxTests),
     ]
