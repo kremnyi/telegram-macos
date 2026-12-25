@@ -189,6 +189,32 @@ final class LoomRichInputCounterTests: XCTestCase {
         XCTAssertTrue(surface.usesAppKitAccessibility)
     }
 
+    func testCommittedTextAndPasteFollowTheCurrentRichFieldFilter() throws {
+        func filtered(_ option: String) -> Element {
+            let rich = Prop(.rich, .constant(.record([option: .bool(true)])))
+            return LoomRuntime(document: Document(nodes: [Node(kind: .textField, props: [rich])])).root
+        }
+        let reactions = filtered("reactions")
+        let control = LoomRichInputControl(reactions, changed: { _ in })
+        let (window, editor) = try mount(control, element: reactions)
+        defer { withExtendedLifetime(window) {} }
+        let input = try text(of: editor)
+        func type(_ text: String) { input.insertText(text, replacementRange: input.selectedRange()) }
+        type("👍")
+        input.setSelectedRange(NSRange(location: 0, length: 2))
+        type("abc")
+        XCTAssertEqual(input.string, "👍")
+        type("")
+        XCTAssertEqual(input.string, "")
+        control.update(filtered("digits"), theme: .light, animated: false)
+        try paste("12", into: editor)
+        type("3a")
+        XCTAssertEqual(input.string, "12")
+        control.update(field(""), theme: .light, animated: false)
+        type("abc")
+        XCTAssertEqual(input.string, "abc")
+    }
+
     func testPasteCountsTheNativeUTF16ValueWithoutAddingAnAccessibilityStop() throws {
         let initial = field("abcdefgh")
         var published: Value?

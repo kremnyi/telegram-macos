@@ -121,6 +121,23 @@ final class MessageFieldTests: XCTestCase {
         XCTAssertEqual(session.selectedRange, NSRange(location: 6, length: 5))
     }
 
+    func testCharacterFilterLeavesEditingCommandsToTheEditor() {
+        session.interactions.filterCharacters = digitsOnlyFilterAllows
+        session.typeText("123")
+        press("left")
+        press("backspace")
+        XCTAssertEqual(session.string(), "13")
+        press("z", .command)
+        XCTAssertEqual(session.string(), "123")
+        press("z", [.command, .shift])
+        XCTAssertEqual(session.string(), "13")
+        press("a", .command)
+        XCTAssertEqual(session.selectedRange, NSRange(location: 0, length: 2))
+        session.interactions.filterEvent = { _ in false }
+        press("backspace")
+        XCTAssertEqual(session.string(), "13")
+    }
+
     func testReturnIsOfferedToTheOwnerAndOtherwiseBreaksTheLine() {
         var offered = 0
         session.interactions.processEnter = { _ in
@@ -351,6 +368,12 @@ final class MessageFieldTests: XCTestCase {
         let control = LoomRichInputControl(element, changed: { _ in })
         control.update(element, theme: .light, animated: false)
         let editor = try XCTUnwrap(ChatInputTextView.owner(of: XCTUnwrap(control.focusTarget)))
+        board.setString("🙂a", forType: .string)
+        _ = try XCTUnwrap((editor.textView.surface as? LoomView)?.documentTextInput).performCommand("paste:")
+        XCTAssertEqual(control.secretText, "")
+        copyToClipboard(ChatTextInputState(inputText: "abc", selectionRange: 3 ..< 3, attributes: []))
+        editor.pasteSelection { XCTFail("Rejected Telegram text must not fall through") }
+        XCTAssertEqual(control.secretText, "")
         copyToClipboard(ChatTextInputState(inputText: "👍", selectionRange: 2 ..< 2, attributes: []))
         board.setString("fallback", forType: .string)
         board.setData(Data([1]), forType: .png)

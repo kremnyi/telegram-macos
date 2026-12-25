@@ -154,6 +154,7 @@ public final class LoomRichInputControl: LoomSecretInput, LoomHostProvider, Loom
 
     func pasteReaction(_ pasteboard: PlatformPasteboard) -> Bool {
         guard reactions, let data = pasteboard.data(forType: PlatformPasteboardType("TelegramTextPboardType")), let decoded = try? AdaptedPostboxDecoder().decode(ChatTextInputState.self, from: data) else { return false }
+        guard textView.allowsInput(decoded.inputText) else { return true }
         textView.insertText(decoded.unique(isPremium: true).textInputState())
         return true
     }
@@ -214,7 +215,6 @@ public final class LoomRichInputControl: LoomSecretInput, LoomHostProvider, Loom
         textView.interactions.max_height = 500
         textView.interactions.min_height = 20
         textView.interactions.emojiPlayPolicy = .loop
-        textView.interactions.filterEvent = { _ in true }
         textView.interactions.responderDidUpdate = { [weak self] in
             guard let self else { return }
             self.onResponderChange?(self.textView)
@@ -416,9 +416,9 @@ public final class LoomRichInputControl: LoomSecretInput, LoomHostProvider, Loom
         return true
     }
 
-    private static func reactionFilter(_ event: PlatformInputEvent) -> Bool {
-        guard let chars = event.characters else { return false }
-        return chars.trimmingCharacters(in: CharacterSet.alphanumerics.inverted).isEmpty
+    private static func reactionFilter(_ chars: String?) -> Bool {
+        guard let chars else { return false }
+        return !chars.unicodeScalars.contains(where: CharacterSet.alphanumerics.contains)
     }
 
     private static func playPolicy(_ field: LoomRecord) -> LottiePlayPolicy {
@@ -482,9 +482,9 @@ public final class LoomRichInputControl: LoomSecretInput, LoomHostProvider, Loom
         selectsOnShake = field["selectOnShake"]?.isTruthy == true
         textView.interactions.canTransform = field["transforms"]?.isTruthy == true
         switch field["eventFilter"]?.asString {
-        case "reactions": textView.interactions.filterEvent = Self.reactionFilter
-        case "digits": textView.interactions.filterEvent = { digitsOnlyFilterAllows($0.characters) }
-        default: textView.interactions.filterEvent = { _ in true }
+        case "reactions": textView.interactions.filterCharacters = Self.reactionFilter
+        case "digits": textView.interactions.filterCharacters = digitsOnlyFilterAllows
+        default: textView.interactions.filterCharacters = { _ in true }
         }
         textView.interactions.inputIsEnabled = !style.disabled
         if view.alphaValue != style.opacity {
