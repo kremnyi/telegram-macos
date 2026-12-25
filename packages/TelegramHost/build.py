@@ -13,7 +13,7 @@ WINDOW = ROOT / "packages/Loom/Devkit/gpui"
 CALLS = ROOT / "core-xprojects/calls/calls.py"
 CALL_ENGINE = ROOT / "core-xprojects/calls/build"
 FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
-HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "TelegramXPC": ["LottieRenderService"]}
+HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "LoomCompilerXPC": ["LoomAssetService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "TelegramXPC": ["LottieRenderService"]}
 
 
 def run(*command, cwd=PACKAGE, output=None, **environment):

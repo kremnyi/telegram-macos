@@ -1,4 +1,5 @@
 import AIAssistantUI
+import AppWiring
 import AssistantStudio
 import AudioDecodeXPC
 import ChatHistoryModel
