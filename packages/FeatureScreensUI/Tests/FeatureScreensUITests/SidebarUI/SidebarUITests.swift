@@ -60,15 +60,7 @@ final class SidebarUITests: XCTestCase {
         XCTAssertEqual(added.includePeers.peers, Array(ids.prefix(95)) + hidden)
     }
 
-    func testSharingLimitsEmojiSessionAndMenuActions() {
-        let folders = [filter(shared: true)]
-        for (cur, prem, fLim, iLim, expF, expI) in [
-            (filter(), false, 1, 0, true, true), (filter(), true, 1, 0, true, false), (filter(shared: true, hasLinks: true), true, 1, 0, false, true),
-            (filter(shared: true, hasLinks: false), false, 1, 0, true, true), (filter(), false, 2, 1, false, false),
-        ] as [(ChatListFilter, Bool, Int, Int, Bool, Bool)] {
-            let r = sidebarSharingLimits(filters: folders, current: cur, links: nil, isPremium: prem, filtersLimit: fLim, invitesLimit: iLim)
-            XCTAssertTrue(r.limitFilters == expF && r.limitInvites == expI)
-        }
+    func testEmojiSessionAndMenuActions() {
         let emojiType = MessageTextEntityType.CustomEmoji(stickerPack: nil, fileId: 7)
         XCTAssertTrue(SidebarEmoji(MessageTextEntity(range: 0 ..< 5, type: .Bold)) == nil && SidebarEmoji(MessageTextEntity(range: -5 ..< 0, type: emojiType)) == nil)
         let emoji = SidebarEmoji(MessageTextEntity(range: -5 ..< 2, type: emojiType))

@@ -17,6 +17,17 @@ func mainChatList<Context: AccountContextProtocol>(_ context: Context) -> (any C
     MainShellCore<Context>.owner(of: context.bindings.mainController())?.chatList
 }
 
+public extension AccountContextProtocol {
+    func selectChatFilter(_ id: Int32?) {
+        guard let main = MainShellCore<Self>.owner(of: bindings.mainController()) else { return }
+        main.chatList.updateFilter { $0.withUpdatedFilterId(id) }
+        let rootNavigation = bindings.rootNavigation()
+        main.showChatList()
+        main.navigation.close(animated: true)
+        if layout == .single { rootNavigation.close(animated: true) }
+    }
+}
+
 open class MainShellCore<Context: AccountContextProtocol>: MainShell {
     public static func owner(of controller: AnyObject?) -> MainShellCore<Context>? {
         let owner: Weak<AnyObject>? = (controller as? LoomScreenController)?.hostObject("main.shell")

@@ -1,5 +1,6 @@
 import AppWiring
-import ChatListUI
+@testable import ChatListUI
+import FeatureNavigation
 import Foundation
 import HiddenChats
 import InputDataUI
@@ -8,26 +9,40 @@ import LoomNavigation
 import LoomUI
 import Postbox
 import SwiftSignalKit
+import TelegramContext
 import TelegramCore
+import TelegramEngineBackend
 import TelegramScreenBackend
 @testable import TelegramStart
 import TelegramUtils
+import ThemeTestSupport
 import XCTest
 
 extension AccountMediaTests {
+    private static let window = PortableWindow(size: TelegramStart.size)
     private static let chatList: StartContext = {
         StartTheme.install { .standart }
-        let window = PortableWindow(size: TelegramStart.size), libraries = StartLibraries(shared.accountManager, window: window), environment = LoomUIEnvironment { libraries.context() }
+        LoomPictureBackends.current = BlankInkBackend()
+        LoomScreenConfiguration.missingLibrary = { _ in }
+        let libraries = StartLibraries(shared.accountManager, window: window), environment = LoomUIEnvironment { libraries.context() }
         InputDataUIHooks.install(InputDataUIHooks(mainWindow: { window }, loomEnvironment: { _ in environment }))
         TelegramPeerAvatars.install()
         ChatListUIHooks.install(.placeholder)
         TelegramUtilsHooks.install(TelegramUtilsHooks(isLite: { shared.isLite($0) }))
         return StartContext(account, shared: shared, window: window, environment: environment)
     }()
-    private static let bob = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_003))
+    private static let main = MainWindow(chatList, window: window)
+    private static let bob = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_003)), group = PeerId(namespace: Namespaces.Peer.CloudGroup, id: PeerId.Id._internalFromInt64Value(7_770_100))
+    private static let folder: ChatListFilter = {
+        var chats = ChatListFilterIncludePeers()
+        chats.setPeers([group, bob])
+        return .filter(id: 15, title: ChatFolderTitle(text: "Lab", entities: [], enableAnimations: false), emoticon: nil, data: ChatListFilterData(isShared: true, hasSharedLinks: true, categories: [], excludeMuted: false, excludeRead: false,
+                                                                                                                                         excludeArchived: false, includePeers: chats, excludePeers: [], color: nil))
+    }()
 
     private func page(_ id: String, state: [String: Value] = [:], native: [String: Any] = [:], onResult: ((Value) -> Void)? = nil) throws -> LoomScreenController {
-        let page = try XCTUnwrap(LoomScreens.controller(id, context: Self.chatList, state: state, native: native, onResult: onResult) as? LoomScreenController)
+        let host = LoomScreens.controller(id, context: Self.chatList, state: state, native: native, onResult: onResult), page = try XCTUnwrap((host as? LoomScreenModal)?.screen ?? host as? LoomScreenController)
+        addTeardownBlock { withExtendedLifetime(host) {} }
         page.loadViewIfNeeded(CGRect(origin: .zero, size: TelegramStart.size))
         return page
     }
@@ -56,9 +71,9 @@ extension AccountMediaTests {
     }
 
     private func press(_ id: String, in page: LoomScreenController) throws {
-        let view = try XCTUnwrap(page.loomView)
-        var target: Element?
-        view.element(id: id)?.forEachDescendant { if $0.style.onTap != nil { target = $0 } }
+        let view = try XCTUnwrap(page.loomView), row = try XCTUnwrap(view.element(id: id))
+        var target = row.style.onTap == nil ? nil : row
+        row.forEachDescendant { if target == nil, $0.style.onTap != nil { target = $0 } }
         view.runtime.perform(action: try XCTUnwrap(target?.style.onTap), on: target)
     }
 
@@ -123,5 +138,59 @@ extension AccountMediaTests {
         XCTAssertTrue(shows("title", ["Bob Marley"]))
         _ = Self.outcome(HiddenChatsStorage.update(postbox: account.postbox, userId: account.peerId) { _ in .empty })
         XCTAssertTrue(shows("title", ["Alice Cooper", "Bob Marley"]))
+    }
+
+    private func hooks() -> LoomAppDataAccountHooks {
+        var hooks = LoomAppDataAccountHooks(context: Self.chatList, visibility: LoomAppDataAccountHooks.visibility(Self.account))
+        hooks.connect(Self.chatList)
+        return hooks
+    }
+
+    private func link(_ name: String) -> ExportedChatFolderLink { ExportedChatFolderLink(title: name, link: "https://t.me/addlist/" + name, peerIds: [Self.group], isRevoked: false) }
+
+    func testThePageOfASharedFolderListsItsLinksAndStopsAtTheLimit() throws {
+        let links = ["one", "two", "three"].map(link), page = try self.page("folder.sharing", native: ["content": JoinCloudFolderMode.sharedLinks(filter: Self.folder, links: links)])
+        var refused: PremiumLimitKind?
+        AppActions.register(.featureShowPremiumLimit) { _, input in refused = input.0 }
+        func names() -> [String] { (page.loomView?.runtime.value(of: "invitations")?.asList ?? []).map { field($0, "title")?.text ?? "" } }
+        XCTAssertTrue(settles { names() == ["one", "two", "three"] })
+        try press("createLink", in: page)
+        XCTAssertTrue(settles { refused != nil })
+        guard case .sharedInvites? = refused else { return XCTFail("\(String(describing: refused))") }
+
+        let shared = try XCTUnwrap(hooks().sharedFolder(LoomCall(origin: page.loomView) { _, _ in }))
+        XCTAssertEqual(shared.link("two"), links[1])
+        XCTAssertEqual(Self.outcome(shared.limits(["two"])).value?.limitInvites, false)
+        shared.change("two", nil)
+        XCTAssertTrue(settles { names() == ["one", "three"] })
+    }
+
+    func testAChosenFolderOfALinkShowsItsChatsAndOpensInTheChatList() throws {
+        _ = Self.main
+        _ = Self.outcome(Self.chatList.engine.peers.updateChatListFiltersInteractively { _ in [.allChats, Self.folder] })
+        let group = try XCTUnwrap(Self.outcome(Self.account.postbox.loadedPeerWithId(Self.group)).value), id = String(Self.group.toInt64())
+        let content = ChatFolderLinkContents(localFilterId: nil, title: ChatFolderTitle(text: "Lab", entities: [], enableAnimations: false), peers: [EnginePeer(group)], alreadyMemberPeerIds: [], memberCounts: [:])
+        let page = try self.page("folder.sharing", native: ["content": JoinCloudFolderMode.join(slug: "lab", content: content)])
+        XCTAssertTrue(settles { field(page.loomView?.runtime.value(of: "counts"), id) == 3 })
+        XCTAssertEqual(hooks().sharedFolder(LoomCall(origin: page.loomView) { _, _ in })?.slug, "lab")
+
+        let list = try XCTUnwrap(MainShellCore<StartContext>.owner(of: Self.chatList.bindings.mainController())).chatList
+        XCTAssertTrue(settles { list.filterValue.tabs.contains(Self.folder) })
+        XCTAssertTrue(page.handle("joined", [["name": "Lab", "joinedCount": 0, "folderId": 15]]))
+        XCTAssertTrue(settles { list.filterValue.filter == Self.folder })
+    }
+
+    func testThePageOfAFolderLinkKnowsWhichChatsCanBeShared() throws {
+        let old = link("one"), new = link("new"), updated: (ExportedChatFolderLink, ExportedChatFolderLink?) -> Void = { _, _ in }
+        let page = try self.page("folder.sharelink", native: ["filter": Self.folder, "link": old, "updated": updated])
+        XCTAssertTrue(settles { texts(page, "peers", "id") == [Self.group, Self.bob].map { String($0.toInt64()) } })
+        XCTAssertEqual(texts(page, "peers", "eligible"), ["true", "false"])
+
+        let call = LoomCall(origin: page.loomView) { _, _ in }, binding = try XCTUnwrap(call.host() as FolderLinkBinding?), scope = try XCTUnwrap(hooks().folderLink(call))
+        XCTAssertEqual(scope.id, 15)
+        scope.result(new)
+        XCTAssertTrue(binding.saved == new && !binding.deleted)
+        scope.result(nil)
+        XCTAssertTrue(binding.saved == nil && binding.deleted)
     }
 }

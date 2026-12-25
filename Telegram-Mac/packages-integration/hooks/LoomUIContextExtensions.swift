@@ -426,18 +426,6 @@ extension AccountContext {
             return refreshedWalletBalance(wallet)
         }
         hooks.discovery = discovery
-        hooks.sharedFolder = binding("sharedFolder") { (scope: SharedFolderBinding) in
-            var slug: String?, updates: ChatFolderUpdates?, filter: ChatListFilter?
-            switch scope.content {
-            case let .join(value, _): slug = value
-            case let .joinChats(value, _, current): updates = value; filter = current
-            case let .remove(current, _, _), let .sharedLinks(current, _): filter = current
-            }
-            return (scope.peers, slug, updates, filter, scope.managesLinks, scope.changes.get(), scope.link, scope.change, scope.limits, { ChatListUI.peerCanBeSharedInFolder($0) })
-        }
-        hooks.folderLink = binding("folderLink") { (link: FolderLinkBinding) in
-            (link.id, link.link, link.included, link.exposed, { ChatListUI.peerCanBeSharedInFolder($0) }, { (link.saved, link.deleted) = ($0, $0 == nil) })
-        }
         hooks.pickPeerPhoto = { [weak self] peerId, call, progress, done, failed in
             guard let self else { return EmptyDisposable }; let d = MetaDisposable(), picked = call.ownerScreen.map { s -> LoomPickedImages in if let p = s.images as? LoomPickedImages { return p }; let p = LoomPickedImages(fallback: s.images); s.images = p; return p }
             FeatureFilePanelsHooks.filePanel(with: FeatureFilePanelsHooks.photoExts, allowMultiple: false, canChooseDirectories: false, for: self.window) { [weak self] paths in

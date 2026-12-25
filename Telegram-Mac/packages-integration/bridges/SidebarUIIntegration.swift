@@ -36,15 +36,6 @@ extension AccountContext: SidebarUIEnvironment {
 
     func navigateToFilter(_ id: Int32) { selectChatFilter(id) }
 
-    func selectChatFilter(_ id: Int32?) {
-        guard let main = bindings.mainViewController else { return }
-        main.chatList.updateFilter { $0.withUpdatedFilterId(id) }
-        let rootNavigation = bindings.rootNavigation()
-        main.showChatList()
-        main.navigation.close(animated: true)
-        if layout == .single { rootNavigation.close(animated: true) }
-    }
-
     func makeFolderDropTarget(view: LoomView, targets: @escaping () -> [(ChatListFilter, String, [String])], appearance: @escaping (String, () -> [CGImage?]) -> SidebarFolderDropAppearance?, selectionFrame: @escaping () -> (ChatListFilter, NSRect)?) -> any SidebarFolderDropTarget {
         ChatListFolderDropTarget(context: self, view: view, scrollId: "folders.list", horizontal: false, targets: targets, appearance: appearance, selectionFrame: selectionFrame)
     }
@@ -54,11 +45,11 @@ extension AccountContext: SidebarUIEnvironment {
     }
 
     func shareFolder(_ filter: ChatListFilter) {
-        ChatListUI.shareSharedFolder(context: self, environment: self, filter: filter)
+        ChatListUI.shareSharedFolder(context: self, filter: filter)
     }
 
     func deleteSharedFolder(_ filter: ChatListFilter) {
-        ChatListUI.deleteSharedFolder(context: self, environment: self, filter: filter)
+        ChatListUI.deleteSharedFolder(context: self, filter: filter)
     }
 
     func openSharedFolderLink(filter: ChatListFilter, link: ExportedChatFolderLink?, updated: @escaping (ExportedChatFolderLink, ExportedChatFolderLink?) -> Void) {
