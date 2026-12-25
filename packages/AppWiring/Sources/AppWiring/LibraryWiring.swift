@@ -73,6 +73,7 @@ public enum AppLibrary {
             libraries.implementSource(name) { args, call, update in account(call).map { body($0, args, call, update) } ?? {} }
         }
         PremiumLoomScreens.install(libraries, window: { window($0) }, account: { account($0) })
+        libraries.connectCommunity()
         libraries.implementAction("ui.pickContact") { args, call in
             guard args.count == 3, let context = account(call), let ids = args[2].asList else { return }
             let excluded = ids.compactMap { Int64($0.text).map(PeerId.init) }

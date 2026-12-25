@@ -70,3 +70,33 @@ extension LoomAppDataAccountHooks {
         )
     }
 }
+
+extension LoomLibraries {
+    func connectCommunity() {
+        func action(_ name: String, _ body: @escaping (CommunityDialogs, [Value], LoomCall) -> Void) {
+            implementAction(name) { args, call in if let dialogs: CommunityDialogs = call.host() { body(dialogs, args, call) } }
+        }
+        func chatAction(_ name: String, _ body: @escaping (CommunityDialogs, PeerId, [Value], LoomCall) -> Void) {
+            action(name) { dialogs, args, call in
+                if let id = args.first.flatMap({ Int64($0.text) }), (0..<(1 << 59)).contains(id) { body(dialogs, PeerId(id), args, call) }
+            }
+        }
+        action("navigate.communityRequests") { dialogs, _, _ in dialogs.openRequests() }
+        action("navigate.editCommunity") { dialogs, _, _ in dialogs.edit() }
+        action("ui.pickCommunityChat") { dialogs, args, call in dialogs.pick(args[0].text, call) }
+        chatAction("navigate.addCommunityChat") { dialogs, id, _, _ in dialogs.add(id) }
+        chatAction("navigate.communityForum") { _, id, _, call in
+            if let context = AppCall.account(call) { ForumUI.open(id, addition: false, context: context, fullWidth: true) }
+        }
+        chatAction("navigate.communityChat") { dialogs, id, args, _ in
+            var message: MessageId?
+            if args.count >= 3, let number = Int32(args[1].text), let namespace = Int32(args[2].text) { message = MessageId(peerId: id, namespace: namespace, id: number) }
+            dialogs.open(id, message: message, thread: args.count == 4 ? Int64(args[3].text) : nil)
+        }
+        action("navigate.taggedMessages") { dialogs, args, _ in dialogs.showTagged(args[0].text, mine: args[1].isTruthy) }
+        chatAction("ui.communityChatMenu") { dialogs, id, _, call in dialogs.menu(id, search: false, call: call) }
+        chatAction("ui.communitySearchMenu") { dialogs, id, _, call in dialogs.menu(id, search: true, call: call) }
+        action("ui.rowMenuPick") { dialogs, args, _ in dialogs.select(args[0], hover: false) }
+        action("ui.rowMenuHover") { dialogs, args, _ in dialogs.select(args[0], hover: true) }
+    }
+}

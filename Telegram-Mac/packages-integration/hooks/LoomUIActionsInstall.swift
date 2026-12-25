@@ -166,30 +166,6 @@ let telegramLoomLibraries: LoomLibraries = {
         call.onCancel { disposable.dispose() }
     }
     accountAction("navigate.faq") { context, _, _ in openFaq(context: context) }
-    libraries.implementAction("navigate.communityRequests") { _, call in communityDialogs(call)?.openRequests() }
-    libraries.implementAction("navigate.editCommunity") { _, call in communityDialogs(call)?.edit() }
-    libraries.implementAction("ui.pickCommunityChat") { args, call in communityDialogs(call)?.pick(args[0].text, call) }
-    libraries.implementAction("navigate.addCommunityChat") { args, call in if let peer = communityPeer(args) { communityDialogs(call)?.add(peer) } }
-    accountAction("navigate.communityForum") { context, args, _ in
-        if let peer = communityPeer(args) { ForumUI.open(peer, addition: false, context: context, fullWidth: true) }
-    }
-    libraries.implementAction("navigate.communityChat") { args, call in
-        guard let peer = communityPeer(args) else { return }
-        var message: MessageId?
-        if args.count >= 3, let id = Int32(args[1].text), let namespace = Int32(args[2].text) {
-            message = MessageId(peerId: peer, namespace: namespace, id: id)
-        }
-        communityDialogs(call)?.open(peer, message: message, thread: args.count == 4 ? Int64(args[3].text) : nil)
-    }
-    libraries.implementAction("navigate.taggedMessages") { args, call in communityDialogs(call)?.showTagged(args[0].text, mine: args[1].isTruthy) }
-    libraries.implementAction("ui.communityChatMenu") { args, call in
-        if let peer = communityPeer(args) { communityDialogs(call)?.menu(peer, search: false, call: call) }
-    }
-    libraries.implementAction("ui.communitySearchMenu") { args, call in
-        if let peer = communityPeer(args) { communityDialogs(call)?.menu(peer, search: true, call: call) }
-    }
-    libraries.implementAction("ui.rowMenuPick") { args, call in communityDialogs(call)?.select(args[0], hover: false) }
-    libraries.implementAction("ui.rowMenuHover") { args, call in communityDialogs(call)?.select(args[0], hover: true) }
     accountAction("navigate.forward") { context, args, call in
         let parts = args[0].text.split(separator: ":").map(String.init)
         guard parts.count >= 3, let peer = Int64(parts[1]).map(PeerId.init) else { return }
@@ -281,12 +257,3 @@ let telegramLoomLibraries: LoomLibraries = {
     #endif
     return libraries
 }()
-
-private func communityDialogs(_ call: LoomCall) -> CommunityDialogs? {
-    call.host()
-}
-
-private func communityPeer(_ args: [Value]) -> PeerId? {
-    guard let id = args.first.flatMap({ Int64($0.text) }), (0..<(1 << 59)).contains(id) else { return nil }
-    return PeerId(id)
-}
