@@ -179,11 +179,22 @@ final class PortableBrowserWindow: PortableCallWindow, BrowserWindow {
     }
 }
 
+private func hiddenCallWindow(_ frame: CGRect, minimum: CGSize) -> PortableCallWindow {
+    let window = PortableCallWindow(size: frame.size)
+    window.isVisible = false
+    window.setFrame(frame, display: false)
+    window.minSize = minimum
+    return window
+}
+
+public func groupCallWindow(_ rect: CGRect, minimum: CGSize, name: String, appearance: PlatformAppearance) -> CallWindow {
+    let window = hiddenCallWindow(rect, minimum: minimum)
+    window.name = name
+    Hosts.current.setAppearance(appearance, of: window)
+    return window
+}
+
 public func peerCallWindow(_ size: CGSize) -> PeerCallWindow {
     let visible = (Platform.current.screens.main ?? Platform.current.screens.primary)?.visibleFrame ?? CGRect(origin: .zero, size: size)
-    let window = PortableCallWindow(size: size)
-    window.isVisible = false
-    window.setFrame(CallWindowGeometry.centred(size, in: visible) { $0.rounded(.down) }, display: false)
-    window.minSize = size
-    return window
+    return hiddenCallWindow(CallWindowGeometry.centred(size, in: visible) { $0.rounded(.down) }, minimum: size)
 }

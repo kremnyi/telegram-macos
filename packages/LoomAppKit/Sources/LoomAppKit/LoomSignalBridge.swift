@@ -16,6 +16,7 @@ public extension View {
 }
 public extension LoomHost {
     func observeFrame(_ changed: @escaping () -> Void) -> () -> Void {
+        appKitView?.postsFrameChangedNotifications = true
         let observer = NotificationCenter.default.addObserver(forName: View.frameDidChangeNotification, object: self, queue: nil) { _ in changed() }
         return { NotificationCenter.default.removeObserver(observer) }
     }

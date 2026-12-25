@@ -4,7 +4,7 @@ import TelegramCallsCore
 import XCTest
 @testable import GroupCallScreenUI
 
-final class GroupVideoCoverageTests: XCTestCase {
+final class GroupVideoCoverageMacTests: XCTestCase {
     private final class OcclusionWindow: Window {
         private var reportedOcclusion: NSWindow.OcclusionState = .visible
 

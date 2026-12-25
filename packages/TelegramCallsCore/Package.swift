@@ -55,9 +55,10 @@ let libraryLinks: [LinkerSetting] = [.linkedLibrary("call_engine")] + (callsLibr
 ])
 let engineTargets: [Target] = [
     portableOnly
-        ? .target(name: "CCallEngine", exclude: ["call_audio.cpp", "call_broadcast.cpp", "call_conference.cpp", "call_engine.cpp", "call_group.cpp", "call_session.cpp", "call_video.cpp", "darwin"], linkerSettings: libraryLinks)
+        ? .systemLibrary(name: "CCallEngine", path: "Sources/CCallEngineLibrary")
         : .target(name: "CCallEngine", dependencies: macOnly, cxxSettings: engineSettings),
-    .target(name: "CallEngine", dependencies: ["CCallEngine", .product(name: "CallParts", package: "CallsMediaIsolation"), .product(name: "PlatformServices", package: "PlatformServices")]),
+    .target(name: "CallEngine", dependencies: ["CCallEngine", .product(name: "CallParts", package: "CallsMediaIsolation"), .product(name: "PlatformServices", package: "PlatformServices")],
+        linkerSettings: portableOnly ? libraryLinks : []),
 ]
 let engineModules: [Target.Dependency] = withoutEngine ? [] : portableOnly
     ? ["Postbox", "SwiftSignalKit", "TelegramCore"].map { .product(name: $0, package: "TelegramEngine") }

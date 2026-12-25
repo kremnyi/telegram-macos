@@ -228,6 +228,15 @@ final class CallVideoLayerTests: XCTestCase {
         XCTAssertNil(page.view.window)
     }
 
+    func testTheWindowOfAGroupCallStartsHiddenAtItsPlace() {
+        let rect = CGRect(x: 40, y: 30, width: 520, height: 700)
+        let window = groupCallWindow(rect, minimum: CGSize(width: 380, height: 600), name: "GroupCallWindow5", appearance: .dark)
+        XCTAssertFalse(window.isVisible)
+        XCTAssertEqual(window.frame, rect)
+        XCTAssertEqual(window.minSize, CGSize(width: 380, height: 600))
+        XCTAssertEqual(window.name, "GroupCallWindow5")
+    }
+
     func testABrowserReportsTheSizeOfItsPage() {
         let window = peerCallWindow(CGSize(width: 720, height: 560))
         let browser = window.makeBrowser(CGRect(x: 0, y: 0, width: 400, height: 300))

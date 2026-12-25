@@ -36,6 +36,7 @@
     "ChatModeTypes",
     "DataUsageUI",
     "FeatureNavigation",
+    "GroupCallScreenUI",
     "HostedRows",
     "InAppSettings",
     "InlineStickerLayer",

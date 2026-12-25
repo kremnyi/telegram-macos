@@ -23,7 +23,7 @@ final class GroupCallVideoRenderer: GroupCallPicture {
     init(videoView: PresentationCallVideoView) {
         self.videoView = videoView
         guard isNative else { return }
-        videoView.view.appKitView?.wantsLayer = true
+        videoView.view.appKitView?.adoptLayer(true)
         videoView.setOnIsMirroredUpdated { [weak self] in self?.isMirrored = $0 }
     }
 
