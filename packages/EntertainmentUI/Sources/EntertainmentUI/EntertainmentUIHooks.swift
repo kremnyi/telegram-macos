@@ -86,13 +86,7 @@ public struct EntertainmentUIHooks {
 
     private static var _shared: EntertainmentUIHooks?
 
-    public static var shared: EntertainmentUIHooks {
-        if let value = _shared {
-            return value
-        }
-        assertionFailure("EntertainmentUIHooks.install must be called before the entertainment panel is used")
-        fatalError("EntertainmentUIHooks.install must be called before the entertainment panel is used")
-    }
+    public static var shared: EntertainmentUIHooks { _shared ?? EntertainmentUIHooks() }
 
     public static func install(_ hooks: EntertainmentUIHooks) {
         assert(Thread.isMainThread, "EntertainmentUIHooks.install must be called on the main thread")

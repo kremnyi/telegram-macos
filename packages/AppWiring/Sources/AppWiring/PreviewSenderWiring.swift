@@ -1,212 +1,27 @@
-import PlatformServices
-import ChatCore
-import Foundation
 import AppAnalytics
-import TelegramHelpers
+import ChatCompactRows
+import ChatCore
 import ChatHistoryModel
-import InputDataUI
-import InputView
-import InputTextView
-import LoomUI
-import TelegramCore
-import Postbox
-import SwiftSignalKit
-import PreviewSenderUI
-import ImageCanvasUI
-import EntertainmentUI
+import ChatInputPanel
+import ChatInputText
+import ChatMessageContent
 import ChatUI
+import EntertainmentUI
+import Foundation
+import InputDataUI
+import InputTextView
+import LoomSignalBridge
+import LoomUI
+import LottiePlayer
+import PlatformServices
+import Postbox
+import PreviewSenderUI
+import SwiftSignalKit
 import TelegramContext
+import TelegramCore
+import TelegramHelpers
 import TelegramTheme
 import TelegramUtils
-import TelegramMedia
-
-private final class ImageCanvasEntertainment {
-    private static var cached: ImageCanvasEntertainment?
-
-    let entertainment: LoomScreenHost
-    let chatInteraction: ChatInteraction
-    private weak var context: AccountContext?
-    private let accountsDisposable = MetaDisposable()
-
-    private init(context: AccountContext) {
-        self.context = context
-        self.chatInteraction = ChatInteraction(chatLocation: .peer(PeerId(0)), context: context)
-        self.entertainment = EntertainmentPanel.screen(context: context)
-        EntertainmentPanel.binding(self.entertainment)?.update(with: chatInteraction)
-    }
-
-    deinit {
-        accountsDisposable.dispose()
-    }
-
-    static func get(_ context: AccountContext) -> ImageCanvasEntertainment {
-        if let cached = cached, cached.context === context {
-            return cached
-        }
-        let value = ImageCanvasEntertainment(context: context)
-        cached = value
-        let accountId = context.account.id
-        value.accountsDisposable.set((context.sharedContext.activeAccounts |> deliverOnMainQueue).start(next: { [weak value] accounts in
-            if accounts.primary?.id != accountId, let value, cached === value {
-                cached = nil
-            }
-        }))
-        return value
-    }
-}
-
-final class ImageCanvasStickerPickerImpl: EditImageCanvasStickerPicker {
-    private let context: AccountContext
-    private let entertainment: LoomScreenHost
-    private let disposable = MetaDisposable()
-    private let dragDisposable = MetaDisposable()
-    private let visibilityDisposable = MetaDisposable()
-    var visibilityChanged: ((Bool) -> Void)?
-
-    init(context: AccountContext) {
-        self.context = context
-        self.entertainment = ImageCanvasEntertainment.get(context).entertainment
-        visibilityDisposable.set((entertainment.viewOnStage |> deliverOnMainQueue).start(next: { [weak self] isShown in
-            self?.visibilityChanged?(isShown)
-        }))
-    }
-
-    deinit {
-        disposable.dispose()
-        dragDisposable.dispose()
-        visibilityDisposable.dispose()
-        let interactions = EntertainmentPanel.binding(entertainment)?.interactions
-        interactions?.sendSticker = { _, _, _, _ in }
-        interactions?.sendAnimatedEmoji = { _, _, _, _, _ in }
-        interactions?.sendEmoji = { _, _ in }
-        interactions?.sendGIF = { _, _, _ in }
-        interactions?.dragItem = nil
-    }
-
-    func show(for control: LoomPresentationHost, select: @escaping (EditImageCanvasStickerPick) -> Void, drag: @escaping (EditImageCanvasStickerDrag) -> Void) {
-        let interactions = EntertainmentPanel.binding(entertainment)?.interactions
-        let pick: (EntertainmentDragItem) -> Void = { [weak self] item in
-            guard let self else { return }
-            self.pick(item, disposable: self.disposable, select: select)
-            self.entertainment.closePopover()
-        }
-        interactions?.sendSticker = { file, _, _, _ in pick(.file(file)) }
-        interactions?.sendAnimatedEmoji = { item, _, _, _, _ in pick(.file(item.file._parse())) }
-        interactions?.sendEmoji = { emoji, _ in pick(.emoji(emoji)) }
-        interactions?.sendGIF = { file, _, _ in pick(.file(file)) }
-        var dragImage: CGImage?
-        var isDragging = false
-        interactions?.dragItem = { [weak self] item, image, phase in
-            guard let self else {
-                return
-            }
-            switch phase {
-            case let .moved(point):
-                if let image = image {
-                    dragImage = image
-                }
-                if !isDragging {
-                    isDragging = true
-                    drag(.moved(dragImage, point))
-                    self.pick(item, disposable: self.dragDisposable, select: { pick in
-                        if isDragging {
-                            dragImage = pick.image
-                            drag(.preview(pick))
-                        }
-                    })
-                } else {
-                    drag(.moved(dragImage, point))
-                }
-            case let .ended(point):
-                isDragging = false
-                dragImage = nil
-                self.dragDisposable.set(nil)
-                drag(.ended)
-                self.pick(item, disposable: self.disposable, select: { pick in
-                    drag(.dropped(pick, point))
-                })
-            }
-        }
-        let inset = CGPoint(x: floor((control.bounds.width - entertainment.frame.width) / 2) - 7, y: 0)
-        LoomPopovers.show(entertainment, for: control, inset: inset, isStatic: true)
-    }
-
-    func close() {
-        entertainment.closePopover()
-    }
-
-    private func pick(_ item: EntertainmentDragItem, disposable: MetaDisposable, select: @escaping (EditImageCanvasStickerPick) -> Void) {
-        switch item {
-        case let .emoji(emoji):
-            if let image = editImageCanvasEmojiImage(emoji) {
-                select(EditImageCanvasStickerPick(image: image, fileId: nil))
-            }
-        case let .file(file):
-            if file.isAnimated && file.isVideo && !file.isVideoSticker {
-                renderGif(file, disposable: disposable, select: select)
-            } else {
-                render(file, disposable: disposable, select: select)
-            }
-        }
-    }
-
-    private func renderGif(_ file: TelegramMediaFile, disposable: MetaDisposable, select: @escaping (EditImageCanvasStickerPick) -> Void) {
-        let fileId = file.fileId.id
-        let fetch = freeMediaFileInteractiveFetched(context: context, fileReference: .standalone(media: file)).start()
-        let signal = context.account.postbox.mediaBox.resourceData(file.resource) |> filter { $0.complete } |> take(1) |> deliverOn(resourcesQueue) |> map { data -> EditImageCanvasStickerPick? in
-            guard let image = editImageCanvasVideoPreview(path: data.storagePath) else {
-                return nil
-            }
-            return EditImageCanvasStickerPick(image: image, fileId: fileId, animation: EditImageCanvasStickerAnimation(kind: .video, path: data.storagePath))
-        }
-        let disposableSet = DisposableSet()
-        disposableSet.add(fetch)
-        disposableSet.add((signal |> deliverOnMainQueue).start(next: { pick in
-            if let pick = pick {
-                select(pick)
-            }
-        }))
-        disposable.set(disposableSet)
-    }
-
-    private func render(_ file: TelegramMediaFile, disposable: MetaDisposable, select: @escaping (EditImageCanvasStickerPick) -> Void) {
-        let fileId = file.fileId.id
-        let isVideo = file.fileName == "webm-preview" || file.isVideoSticker
-        let animationKind: EditImageCanvasStickerAnimation.Kind? = file.mimeType == "image/webp" ? nil : (isVideo ? .webm : .lottie)
-        let image = imageCanvasStickerPreview(account: context.account, file: file)
-        let animation: Signal<EditImageCanvasStickerAnimation?, NoError>
-        if let animationKind = animationKind {
-            animation = context.account.postbox.mediaBox.resourceData(file.resource) |> filter { $0.complete } |> take(1) |> map { data in
-                return EditImageCanvasStickerAnimation(kind: animationKind, path: data.storagePath)
-            }
-        } else {
-            animation = .single(nil)
-        }
-        disposable.set((combineLatest(image, animation) |> take(1) |> deliverOnMainQueue).start(next: { image, animation in
-            if let image = image {
-                select(EditImageCanvasStickerPick(image: image, fileId: fileId, animation: animation))
-            }
-        }))
-    }
-}
-
-func imageCanvasStickerPreview(account: Account, file: TelegramMediaFile,
-                               size: CGSize = CGSize(width: 1024, height: 1024)) -> Signal<CGImage?, NoError> {
-    let aspectSize = file.dimensions?.size.aspectFitted(size) ?? size
-    let reference = FileMediaReference.standalone(media: file)
-    let signal: Signal<ImageDataTransformation, NoError>
-    if file.mimeType == "image/webp" {
-        signal = chatMessageSticker(postbox: account.postbox, file: reference, small: false, scale: 1.0, fetched: true)
-    } else {
-        let isVideo = file.fileName == "webm-preview" || file.isVideoSticker
-        signal = chatMessageAnimatedSticker(postbox: account.postbox, file: reference, small: false, scale: 1.0, size: aspectSize,
-            fetched: true, thumbAtFrame: 0, isVideo: isVideo)
-    }
-    let arguments = TransformImageArguments(corners: LoomImageOptions(), imageSize: aspectSize, boundingSize: aspectSize, scale: 1.0)
-    return signal |> filter { $0.data.fullSizeComplete } |> map { data -> CGImage? in
-        return data.execute(arguments, data.data)?.makeImage()
-    } |> filter { $0 != nil } |> take(1)
-}
 
 extension ChatAgentGlow: @retroactive PreviewSenderAgentGlowHost {
     public func show() {}
@@ -409,7 +224,7 @@ private final class PreviewSenderChatSessionAdapter: PreviewSenderChatSession {
     }
 
     func launchMediaSendFlight(view: LoomView, rect: CGRect) {
-        if let source = ChatMediaSendFlightSource(view: view, rect: rect, sourceLayer: view.layer, isOwnLayer: true, capture: view.snapshotBitmap(in: rect)?.cgImage) {
+        if let source = ChatMediaSendFlightSource(view: view, rect: rect, sourceLayer: view.layer, isOwnLayer: true, capture: view.snapshotPicture(in: rect)) {
             chatInteraction.mediaSendFlight?.launch(source)
         }
     }
@@ -440,7 +255,29 @@ private final class PreviewSenderChatSessionAdapter: PreviewSenderChatSession {
     }
 }
 
-func installPreviewSenderChatHooks() {
+public extension EmojiesSectionRowItem.SelectedItem {
+    init(source: ChatEmojiSelection.Source, style: ChatEmojiSelection.Style) {
+        let nativeSource: Source
+        switch source {
+        case let .builtin(emoji):
+            nativeSource = .builtin(emoji)
+        case let .custom(fileId):
+            nativeSource = .custom(fileId)
+        }
+        let nativeStyle: Selection = switch style {
+        case .normal: .normal
+        case .transparent: .transparent
+        }
+        self.init(source: nativeSource, type: nativeStyle)
+    }
+}
+
+private func swapEmojiQueryRange(_ input: ChatTextInputState) -> Range<String.Index>? {
+    guard let (range, types, _) = textInputStateContextQueryRangeAndType(input, includeContext: false), types.contains(.swapEmoji) else { return nil }
+    return range
+}
+
+func previewSenderChatHooks() -> PreviewSenderChatHooks {
     var hooks = PreviewSenderChatHooks()
     hooks.makeChatSession = { interaction in
         guard let interaction = interaction as? ChatInteraction else { return nil }
@@ -473,7 +310,7 @@ func installPreviewSenderChatHooks() {
         let panel = Hosts.current.popupPanel(rect, holding: nil)
 
         let reveal: (StickerFrameSource) -> Void = { view in
-            ReactionsWindowController(context as! AccountContext, peerId: peerId, selectedItems: selectedItems.map { .init(source: $0.source, style: $0.type) }, react: { sticker, fromRect in
+            ReactionsWindowController(context, peerId: peerId, selectedItems: selectedItems.map { .init(source: $0.source, style: $0.type) }, react: { sticker, fromRect in
                 updateEffect(sticker.file.fileId.id, fromRect)
             }, moveTop: true, mode: .messageEffects).show(view)
         }
@@ -509,7 +346,7 @@ func installPreviewSenderChatHooks() {
     }
     hooks.decodeAgentCaption = ChatAgentMarkup.decode(_:original:)
     hooks.makeAgentGlow = { host, rect, cornerRadius in
-        ChatAgentGlow(host: host, rect: rect, cornerRadius: cornerRadius, environment: telegramLoomUI)
+        InputDataUIHooks.shared.loomEnvironment(theme).flatMap { ChatAgentGlow(host: host, rect: rect, cornerRadius: cornerRadius, environment: $0) }
     }
     hooks.archiveResourceReady = { resource in
         archiver.archive(.resource(resource), startIfNeeded: true) |> map { status in
@@ -528,5 +365,18 @@ func installPreviewSenderChatHooks() {
     hooks.removeArchiveResource = { resource in
         archiver.remove(.resource(resource))
     }
-    PreviewSenderChatHooks.install(hooks)
+    return hooks
+}
+
+func installPreviewSenderAppActions() {
+    AppActions.register(.previewSenderMakeEmojies) { context, presentation in
+        let panel = EmojiesPanel()
+        guard let emojis = LoomScreens.controller("entertainment.emojies", context: context, native: ["panel": panel, "presentation": presentation as Any]) as? LoomScreenController else { return nil }
+        return PreviewSenderEmojies(controller: emojis, update: { peerId, sendEmoji, sendAnimatedEmoji, chatInteraction in
+            let interactions = EntertainmentInteractions(.emoji, peerId: peerId)
+            interactions.sendEmoji = sendEmoji
+            interactions.sendAnimatedEmoji = sendAnimatedEmoji
+            panel.update(with: interactions, chatInteraction: chatInteraction as! ChatInteraction)
+        })
+    }
 }

@@ -10,7 +10,6 @@ import ColorPalette
 import EntertainmentUI
 import DataUsageUI
 import QrStudioUI
-import PreviewSenderUI
 import FeatureNavigation
 import FeatureScreensUI
 import HiddenChats
@@ -421,7 +420,6 @@ extension AccountContext {
             { guard let screen = $0.ownerScreen, let source: T = screen.host() ?? screen.hostObject(key) else { return nil }
               return screen.hostObject(key + ".catalog") { create(source) } }
         }
-        hooks.attachments = AttachmentComposer.draft
         hooks.downloads = binding("downloads") { (source: DownloadResources) in (source.entries, source.query, source.bind, { $0.file }, source.attributes, source.status, source.perform) }
         hooks.communityDialogs = binding("communityDialogs") { (d: CommunityDialogs) in (d.id, d.feed, d.previous, d.cache, d.message, d.peer, { d.admin }, d.remember, { ChatListRowItem.dialogClock }) }
         hooks.chatThemes = binding("themes.chat") { (assets: ChatThemeAssets) in assets.binding(LoomAppDataAccountBackend.chatThemeId) }

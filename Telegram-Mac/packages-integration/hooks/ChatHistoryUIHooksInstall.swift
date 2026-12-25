@@ -2,6 +2,7 @@ import PlatformServices
 import LoomCore
 import InstantPageRendering
 import AppAnalytics
+import AppWiring
 import LoomUI
 import Postbox
 import TelegramCore
@@ -65,23 +66,6 @@ extension ForwardMessagesObject: @retroactive ChatHistoryForwardMessagesObject {
 
 extension AntiSpamBotConfiguration: @retroactive ChatHistoryAntiSpamBotConfiguration {
 
-}
-
-extension EmojiesSectionRowItem.SelectedItem {
-    init(source: ChatEmojiSelection.Source, style: ChatEmojiSelection.Style) {
-        let nativeSource: Source
-        switch source {
-        case let .builtin(emoji):
-            nativeSource = .builtin(emoji)
-        case let .custom(fileId):
-            nativeSource = .custom(fileId)
-        }
-        let nativeStyle: Selection = switch style {
-        case .normal: .normal
-        case .transparent: .transparent
-        }
-        self.init(source: nativeSource, type: nativeStyle)
-    }
 }
 
 private func makeChatHistoryWalletHooks() -> Any? {

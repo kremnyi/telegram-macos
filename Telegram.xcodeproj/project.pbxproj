@@ -589,7 +589,6 @@
 		F215CDCF89407F8501ECC60D /* GroupCallScreenUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1CC80D01275FAA7FCDE0488 /* GroupCallScreenUIHooksInstall.swift */; };
 		8E210B7E00B1598864C3C85A /* PeerMediaUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C1F24D0F391AAC0AE763B9D /* PeerMediaUIHooksInstall.swift */; };
 		B6830FD1DEE2AAD1C62CB773 /* EntertainmentUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A364BF3E2BFDAAD628EB2B1 /* EntertainmentUIHooksInstall.swift */; };
-		C29A006FEF11BA4D2541CDA2 /* PreviewSenderUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5BDEA4EE74639A6D3776ABC /* PreviewSenderUIHooksInstall.swift */; };
 		CF3044E7BC85202D41532337 /* ChatUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9015F12CCB6A7B8ABB58C3B /* ChatUIHooksInstall.swift */; };
 		BA53448A1863246ABB8C0CCD /* ChatInputUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2EB301E42F123389E007B6 /* ChatInputUIHooksInstall.swift */; };
 		87EAF8DF281FDA48AE27010B /* ChatHistoryUIHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFA27691A4B5D2C357418516 /* ChatHistoryUIHooksInstall.swift */; };
@@ -1668,7 +1667,6 @@
 		A1CC80D01275FAA7FCDE0488 /* GroupCallScreenUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = GroupCallScreenUIHooksInstall.swift; sourceTree = "<group>"; };
 		9C1F24D0F391AAC0AE763B9D /* PeerMediaUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PeerMediaUIHooksInstall.swift; sourceTree = "<group>"; };
 		9A364BF3E2BFDAAD628EB2B1 /* EntertainmentUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EntertainmentUIHooksInstall.swift; sourceTree = "<group>"; };
-		F5BDEA4EE74639A6D3776ABC /* PreviewSenderUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PreviewSenderUIHooksInstall.swift; sourceTree = "<group>"; };
 		B9015F12CCB6A7B8ABB58C3B /* ChatUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ChatUIHooksInstall.swift; sourceTree = "<group>"; };
 		0B2EB301E42F123389E007B6 /* ChatInputUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ChatInputUIHooksInstall.swift; sourceTree = "<group>"; };
 		BFA27691A4B5D2C357418516 /* ChatHistoryUIHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ChatHistoryUIHooksInstall.swift; sourceTree = "<group>"; };
@@ -3362,7 +3360,6 @@
 				D5EF451D9A332FE0060F1453 /* PhoneCallUIHooksInstall.swift */,
 				953824681CBF476B8C6CF677 /* PollResultsHooksInstall.swift */,
 				3207948EA9B8B9EFBC842BCD /* PremiumHooksInstall.swift */,
-				F5BDEA4EE74639A6D3776ABC /* PreviewSenderUIHooksInstall.swift */,
 				1CABEA4DDE47627AFF23E75E /* ProxyHooksInstall.swift */,
 				75518E9F34A5024836602165 /* SelectPeersHooksInstall.swift */,
 				B82B79FE406ED26EC2F7FE23 /* SettingsHooksInstall.swift */,
@@ -5073,7 +5070,6 @@
 				F215CDCF89407F8501ECC60D /* GroupCallScreenUIHooksInstall.swift in Sources */,
 				8E210B7E00B1598864C3C85A /* PeerMediaUIHooksInstall.swift in Sources */,
 				B6830FD1DEE2AAD1C62CB773 /* EntertainmentUIHooksInstall.swift in Sources */,
-				C29A006FEF11BA4D2541CDA2 /* PreviewSenderUIHooksInstall.swift in Sources */,
 				CF3044E7BC85202D41532337 /* ChatUIHooksInstall.swift in Sources */,
 				BA53448A1863246ABB8C0CCD /* ChatInputUIHooksInstall.swift in Sources */,
 				87EAF8DF281FDA48AE27010B /* ChatHistoryUIHooksInstall.swift in Sources */,

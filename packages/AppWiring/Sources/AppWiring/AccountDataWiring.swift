@@ -17,6 +17,7 @@ import NewsUI
 import PlatformServices
 import PollResultsUI
 import Postbox
+import PreviewSenderUI
 import QrStudioUI
 import StarsUI
 import StatisticsUI
@@ -164,6 +165,7 @@ public extension LoomAppDataAccountHooks {
         stickerSets = media("stickerMedia") { (picker: StickerSetMedia) in LoomStickerSets(picker.binding) }
         emojiWindow = media("emojiWindow") { (picker: EmojiesLoomSession) in LoomEmojiWindow(picker.binding, keywords) }
         emojiCatalog = media("emojiMedia") { (picker: EmojiMedia) in LoomEmojiCatalog(picker.inputs, picker.actions, keywords) }
+        attachments = AttachmentComposer.draft
         gifMedia = binding("pickerMedia", \PickerMediaSession.binding)
         starInvoice = binding("starInvoice") { (order: StarsUI.StarInvoice) in (order.source, order.fields, order.subscription, order.load, order.merchant, order.bind, order.pay) }
         premiumOrder = binding("premiumGift") { (order: PremiumGiftOrder) in (order.recipients, order.offers, order.begin, order.finish, order.checkout, order.purchase) }

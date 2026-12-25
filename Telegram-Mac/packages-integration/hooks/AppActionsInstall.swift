@@ -20,7 +20,6 @@ import GroupCallScreenUI
 import CallsUI
 import StarsUI
 import PeerInfoUI
-import PreviewSenderUI
 import ChatListUI
 import ChatUI
 import AIAssistantUI
@@ -207,8 +206,6 @@ func installAppActions() {
             preview?.prepare(url, webpage: webpage) ?? .complete()
         }
     }
-    registerForAccount(.imageCanvasMakeStickerPicker, whenUnavailable: nil) { context, _ in ImageCanvasStickerPickerImpl(context: context) }
-    installPreviewSenderAppActions()
     installWalletAppActions()
     installAvatarEditorAppActions()
     installDataUsageAppActions()
@@ -769,19 +766,6 @@ private func installWalletAppActions() {
                 LoomScreens.present("stars.gift.nft", context: context, native: ["gift": StarGift.unique(result), "source": StarGiftNftSource.craftSuccess(result)], window: window)
             }
         }
-    }
-}
-
-private func installPreviewSenderAppActions() {
-    AppActions.register(.previewSenderMakeEmojies) { context, presentation in
-        let panel = EmojiesPanel()
-        guard let emojis = LoomScreens.controller("entertainment.emojies", context: context, native: ["panel": panel, "presentation": presentation as Any]) as? LoomScreenController else { return nil }
-        return PreviewSenderEmojies(controller: emojis, update: { peerId, sendEmoji, sendAnimatedEmoji, chatInteraction in
-            let interactions = EntertainmentInteractions(.emoji, peerId: peerId)
-            interactions.sendEmoji = sendEmoji
-            interactions.sendAnimatedEmoji = sendAnimatedEmoji
-            panel.update(with: interactions, chatInteraction: chatInteraction as! ChatInteraction)
-        })
     }
 }
 

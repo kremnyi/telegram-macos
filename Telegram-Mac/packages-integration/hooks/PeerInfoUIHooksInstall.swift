@@ -419,7 +419,6 @@ func installPeerInfoUIHooks() {
     hooks.makeProfileGiftSymbolAtlas = { MetalProfileGiftDropLayer.symbolAtlas($0) }
     PeerInfoUIHooks.install(hooks)
     installPeerInfoChannelAppActions()
-    installPreviewSenderChatHooks()
     installPreviewSenderEditorAppActions()
 }
 
