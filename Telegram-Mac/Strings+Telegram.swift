@@ -193,7 +193,6 @@ enum L {
     }
 
     enum plugins {
-        static func chatListMenuMore(_ p1: String) -> String { Localization.translate(key: "Plugins.ChatListMenuMore", hash: 0xc7e8e1fb8a6539a0, [p1]) }
         static func editFailed(_ p1: String) -> String { Localization.translate(key: "Plugins.EditFailed", hash: 0x0c3290e469c235c6, [p1]) }
         static var showInSettings: String { Localization.translate(key: "Plugins.ShowInSettings", hash: 0xc5e95c52f6392f63) }
         static func studioInstallFailed(_ p1: String) -> String { Localization.translate(key: "Plugins.StudioInstallFailed", hash: 0x603840a599e2b18d, [p1]) }

@@ -12,19 +12,18 @@ import TelegramCore
 public struct TelegramLoomPluginHost {
     let publisherKey, repositoryURL: String?
     let previousRunCrashed, loadsAtStart: Bool
-    let dock: LoomPluginPanels.Dock
-    let refreshHooks, refreshSurfaces: () -> Void
     let prepare: (URL) throws -> (TelegramLoomPluginAccount) -> Void
 
-    public init(publisherKey: String?, repositoryURL: String?, previousRunCrashed: Bool = true, loadsAtStart: Bool = false, dock: @escaping LoomPluginPanels.Dock = { _, _ in false },
-                refreshHooks: @escaping () -> Void = {}, refreshSurfaces: @escaping () -> Void = {}, prepare: @escaping (URL) throws -> (TelegramLoomPluginAccount) -> Void = { _ in { _ in } }) {
+    public init(publisherKey: String?, repositoryURL: String?, previousRunCrashed: Bool = true, loadsAtStart: Bool = false,
+                prepare: @escaping (URL) throws -> (TelegramLoomPluginAccount) -> Void = { _ in { _ in } }) {
         (self.publisherKey, self.repositoryURL, self.previousRunCrashed, self.loadsAtStart) = (publisherKey, repositoryURL, previousRunCrashed, loadsAtStart)
-        (self.dock, self.refreshHooks, self.refreshSurfaces, self.prepare) = (dock, refreshHooks, refreshSurfaces, prepare)
+        self.prepare = prepare
     }
 }
 
 public enum TelegramLoomPlugins {
     private static weak var context: (any AppAccountContext)?
+    private static weak var panes: (any LoomPluginPanes)?
     private static var host: TelegramLoomPluginHost?
     public private(set) static var service: TelegramLoomPluginAccount?
     private static var installedHooks = false
@@ -34,16 +33,17 @@ public enum TelegramLoomPlugins {
     private static var surfacesPending = false
     private static var surfaceWaiters: [() -> Void] = []
 
-    public static func activate(_ context: (any AppAccountContext)?, passcode: Signal<Bool, NoError>, host: TelegramLoomPluginHost) {
+    public static func activate<Context: AppAccountContext>(_ context: Context?, panes: MainPanes<Context>? = nil, passcode: Signal<Bool, NoError>, host: TelegramLoomPluginHost) {
         self.context = nil
         passcodeSignal = nil
         resetService()
         self.context = context
+        self.panes = panes
         self.host = host
-        guard let context else { host.refreshHooks(); return }
+        guard let context else { refreshHooks(); return }
         installHooks()
         passcodeSignal = passcode
-        host.refreshHooks()
+        refreshHooks()
         if host.loadsAtStart || LoomPluginRegistry.hasInstallations(at: storage(for: context)) {
             surfacesPending = LoomPlatform.supportsUntrustedContent
             load(for: context) { service in
@@ -65,7 +65,7 @@ public enum TelegramLoomPlugins {
         guard surfacesPending else { return }
         DispatchQueue.main.async {
             guard surfacesPending else { return }
-            host?.refreshSurfaces()
+            service?.panes?.refreshPlugins()
             surfacesReady()
         }
     }
@@ -81,7 +81,7 @@ public enum TelegramLoomPlugins {
         context = nil
         passcodeSignal = nil
         resetService()
-        host?.refreshHooks()
+        refreshHooks()
     }
 
     private static func resetService() {
@@ -161,12 +161,12 @@ public enum TelegramLoomPlugins {
                 loadID = nil
                 do {
                     let (registry, placements, connect) = try prepared.get()
-                    service = try TelegramLoomPluginAccount(context: context, root: root, passcode: passcodeSignal, host: host,
+                    service = try TelegramLoomPluginAccount(context: context, root: root, panes: panes, passcode: passcodeSignal, host: host,
                                                             preparedRegistry: registry, placements: placements, connect: connect)
                 } catch {
                     Logger.shared.log("LoomPlugins", "Loom plugins could not be loaded: \(error.localizedDescription)")
                 }
-                host.refreshHooks()
+                refreshHooks()
                 let completions = loadCompletions
                 loadCompletions.removeAll()
                 for completion in completions { completion(existing(context)) }

@@ -58,6 +58,54 @@ final class PluginPortableHostTests: XCTestCase {
         return try XCTUnwrap(h.windows.all.last)
     }
 
+    func testWithoutASecondWindowAPanelDocksBesideItsChatAndAWindowOpensAsAPage() throws {
+        let peer = try XCTUnwrap(LoomPluginPeer("peer:0:7")), other = try XCTUnwrap(LoomPluginPeer("peer:0:8"))
+        var docked: LoomView?, isChatOpen = false, opened: [LoomPluginPeer] = [], pages: [LoomPluginPage] = [], notes: [String] = []
+        let h = try harness(dock: { content, _ in
+            guard isChatOpen || content == nil else { return false }
+            docked = content
+            return true
+        })
+        h.interface.panels.makeWindow = { _, _, _ in nil }
+        h.interface.showToast = { notes.append($0) }
+        h.interface.pushPage = { pages.append($0); return true }
+        h.runtime.openChatAction = { peer, _ in opened.append(peer); return true }
+        let panel = try item(h, .floatingPanel), panels = h.interface.panels
+
+        h.interface.present(panel, context: .floatingPanel(peer))
+        XCTAssertEqual(opened, [peer])
+        isChatOpen = true
+        h.interface.chatDidOpen(other)
+        h.interface.chatDidOpen(peer)
+        XCTAssertNil(docked)
+        isChatOpen = false
+        h.interface.present(panel, context: .floatingPanel(peer))
+        isChatOpen = true
+        h.interface.chatDidOpen(peer)
+        XCTAssertNotNil(docked)
+        XCTAssertEqual(docked?.runtime.value(of: "floats"), .bool(false))
+        XCTAssertEqual(opened, [peer, peer])
+
+        let next = try panels.open(panel, session: h.runtime.open(panel, context: .floatingPanel(peer)))
+        XCTAssertEqual(panels.openEntries(for: pluginID).count, 1)
+        XCTAssertFalse(panels.setDocked(next, false))
+        panels.closeDocked()
+        XCTAssertNil(docked)
+        XCTAssertEqual(notes, [])
+
+        isChatOpen = false
+        h.runtime.openChatAction = { _, _ in false }
+        h.interface.present(panel, context: .floatingPanel(peer))
+        h.interface.present(panel, context: .floatingPanel(nil))
+        XCTAssertEqual(notes.count, 2)
+        XCTAssertEqual(panels.openEntries(for: pluginID).count, 0)
+
+        now += 2
+        h.interface.present(try item(h, .modal), context: .modal(nil))
+        XCTAssertEqual(pages.count, 1)
+        XCTAssertNil(h.interface.modal)
+    }
+
     #if canImport(AppKit)
     func testModalLifecycleKeepsTheSurfaceInsideItsOwnWindow() throws {
         let h = try harness()

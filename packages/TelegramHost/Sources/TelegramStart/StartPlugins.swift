@@ -11,6 +11,6 @@ enum StartPlugins {
 
     static func activate(_ context: StartContext?, _ shared: StartShared) {
         _ = ending
-        TelegramLoomPlugins.activate(context, passcode: shared.isPasscodeLocked, host: TelegramLoomPluginHost(publisherKey: publisherKey, repositoryURL: repositoryURL))
+        TelegramLoomPlugins.activate(context, panes: context?.panes, passcode: shared.isPasscodeLocked, host: TelegramLoomPluginHost(publisherKey: publisherKey, repositoryURL: repositoryURL))
     }
 }

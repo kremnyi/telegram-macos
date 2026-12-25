@@ -630,7 +630,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
         })
         if let rootPath = containerUrl {
             HiddenChatsCoordinator.shared.install(rootPath: rootPath, accountManager: accountManager, isPasscodeLocked: self.isPasscodeLocked, context: { [weak self] in self?.currentApplicationContext?.context },
-                                                  showEmptyPage: { [weak self] in self?.currentApplicationContext?.updateHiddenChatsMode($0) },
+                                                  showEmptyPage: { [weak self] in self?.currentApplicationContext?.panes.showEmptyPage(isPrivate: $0) },
                                                   closeWindows: { [weak self] in self?.supportAccountContextValue?.close(peerIds: $0, accountId: $1) })
         }
         clearUserDefaultsObject(forKeyPrefix: "dice_")

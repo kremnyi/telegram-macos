@@ -8,6 +8,7 @@ state author = ""
 state pinned = false
 state collapsed = false
 state docked = false
+state floats = true
 
 VStack(spacing: 0) {
     if !ownsHeader {
@@ -21,7 +22,9 @@ VStack(spacing: 0) {
                     PushButton(title: pinned ? l10n("Plugins.Panel.Unpin") : l10n("Plugins.Panel.Pin")).onTap { emit("pin") }.id("pin")
                     PushButton(title: collapsed ? l10n("Plugins.Panel.Expand") : l10n("Plugins.Panel.Collapse")).onTap { emit("collapse") }.id("collapse")
                 }
-                PushButton(title: docked ? l10n("Plugins.Panel.Undock") : l10n("Plugins.Panel.Dock")).onTap { emit("dock") }.id("dock")
+                if floats {
+                    PushButton(title: docked ? l10n("Plugins.Panel.Undock") : l10n("Plugins.Panel.Dock")).onTap { emit("dock") }.id("dock")
+                }
                 if docked {
                     PushButton(title: l10n("Plugins.Close")).onTap { emit("close") }.id("close")
                 }

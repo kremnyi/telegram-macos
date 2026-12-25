@@ -28,10 +28,6 @@ import GroupCallScreenUI
 import TelegramCallsCore
 import WebAppUI
 
-func isEmptyChatPane(_ controller: LoomScreenHost) -> Bool {
-    return (controller as? LoomScreenController)?.screenId == "widget.emptychat" || PluginMount.emptyPane(controller) != nil
-}
-
 final class UnauthorizedApplicationContext {
     let signIn: SignIn, sharedContext: SharedAccountContext
     var account: UnauthorizedAccount { signIn.account }
@@ -70,23 +66,9 @@ final class AuthorizedApplicationContext: NSObject {
     private lazy var appearance = WindowAppearance(split: split, pages: rightController)
     private let leftController: MainShellSession
     private let rightController:LoomNavigationHost
-    private let emptyController: LoomScreenHost
-    private var hiddenEmptyController: LoomScreenHost?
-    private var pluginEmptyController: LoomScreenController?
-    private var pluginEmptyKey, endedPluginEmptyKey: String?
-    private var currentEmptyController: LoomScreenHost { hiddenEmptyController ?? pluginEmptyController ?? emptyController }
-
-    func updateHiddenChatsMode(_ isPrivate: Bool) {
-        let previous = self.currentEmptyController
-        self.hiddenEmptyController = isPrivate ? HiddenChatsCoordinator.emptyPage(context, isPrivate: true) : nil
-        HiddenChatsCoordinator.replaceEmptyPage(previous, with: self.currentEmptyController, in: self.rightController, context: context)
-    }
-
     let panes: MainPanes<AccountContext>
     private var sidebarResizeScheduled = false
     private var windowChromeScheduled = false
-    private var loomPluginDock: TelegramLoomPluginDockPane?
-    private weak var loomPluginDockOwner: LoomScreenHost?
 
     private let subscriptions = DisposableSet()
     private var isInFullScreenTransition: Bool = false
@@ -107,7 +89,6 @@ final class AuthorizedApplicationContext: NSObject {
         #if DEBUG
         RemoteAnimationsUploader.runIfRequested(account: context.account)
         #endif
-        emptyController = LoomScreens.controller("widget.emptychat", context: context) as? LoomScreenHost ?? LoomScreenHost()
         self.window = window
         if !window.initFromSaver {
             window.setFrame(NSMakeRect(0, 0, 800, 650), display: true)
@@ -115,7 +96,7 @@ final class AuthorizedApplicationContext: NSObject {
         }
         window.maxSize = NSMakeSize(.greatestFiniteMagnitude, .greatestFiniteMagnitude)
         LoomWindowScale.shared.setMinimum(NSMakeSize(380, 550), for: window)
-        rightController = MainPanes<AccountContext>.pages(emptyController, in: window)
+        rightController = MainPanes<AccountContext>.pages(LoomScreens.controller("widget.emptychat", context: context) as? LoomScreenHost ?? LoomScreenHost(), in: window)
         _ = HiddenChatsContext.context(for: context.account)
         HiddenChatsCoordinator.shared.reconcilePins(context: context)
         window.rootViewController = rightController
@@ -127,10 +108,7 @@ final class AuthorizedApplicationContext: NSObject {
         panes.isFullScreen = { [weak window] in window?.isFullScreen == true }
         panes.foldersMoved = { [weak self] in self?.foldersMoved(by: $0, onRight: $1) }
         panes.changed = { [weak self] in self?.scheduleWindowChrome() }
-        panes.hasDock = { [weak self] in self?.loomPluginDock != nil }
-        panes.showsDock = { [weak self] in self?.showLoomPluginDock(animated: $0, replacementIsPop: $1) == true }
         split.view.layer?.cornerRadius = 0
-        columns.emptyPage = { [weak self] in self?.currentEmptyController ?? LoomScreenHost() }
         panes.layoutWillChange = { [weak self] in self?.splitViewDidNeedSwapToLayout(state: $0) }
         panes.bind { [weak self] in self?.appearance.turnWallpaper() }
         observeWindow(context, window: window)
@@ -157,10 +135,6 @@ final class AuthorizedApplicationContext: NSObject {
             subscriptions.add(AccountTonConnect(context: context, wallet: walletContext))
         }
         columns.start()
-        rightController.controllerDidChange = { [weak self] in
-            self?.updatePluginCurrentScreen()
-            if LoomSkinHost.token("peerSidebarWidth", screen: "chat.screen") != nil { self?.panes.updateTrailing() }
-        }
         self.split.needsLayout = true
         NotificationCenter.default.addObserver(self, selector: #selector(handleFullScreenWillChange(_:)), name: NSWindow.willEnterFullScreenNotification, object: window)
         NotificationCenter.default.addObserver(self, selector: #selector(handleFullScreenWillChange(_:)), name: NSWindow.willExitFullScreenNotification, object: window)
@@ -177,88 +151,6 @@ final class AuthorizedApplicationContext: NSObject {
         #if DEBUG
         window.set(handler: { _ in .invoked }, with: self, for: .Y, priority: .supreme, modifierFlags: [.command])
         #endif
-    }
-
-    func setLoomPluginDock(_ content: LoomView?, peer: LoomPluginPeer?) -> Bool {
-        if let content {
-            guard let chat = ChatController.binding(context.bindings.rootNavigation().controller), panes.hasSelectedChat,
-                  peer == nil || peer == TelegramLoomPlugins.pluginPeer(chat.chatInteraction.peerId) else { return false }
-            loomPluginDock = TelegramLoomPluginDockPane(content) { [weak self] in
-                if let self { TelegramLoomPlugins.closeDock(self.context) }
-            }
-            loomPluginDockOwner = chat.page
-        } else {
-            loomPluginDock = nil
-            loomPluginDockOwner = nil
-        }
-        panes.updateTrailing(animated: true, replacementIsPop: content == nil)
-        return true
-    }
-
-    private func showLoomPluginDock(animated: Bool, replacementIsPop: Bool) -> Bool {
-        guard let loomPluginDock else { return false }
-        let root = context.bindings.rootNavigation().controller
-        if let owner = loomPluginDockOwner, root === owner, panes.hasSelectedChat {
-            split.setTrailing(pane: loomPluginDock, width: 320, minimumLeadingWidth: .greatestFiniteMagnitude, animated: animated, overlayWhenNarrow: true, replacementIsPop: replacementIsPop, owner: owner)
-            return true
-        }
-        if panes.hasSelectedChat, let chat = ChatController.binding(root), TelegramLoomPlugins.retargetDock(context, peer: chat.chatInteraction.peerId) {
-            loomPluginDockOwner = chat.page
-            split.setTrailing(pane: loomPluginDock, width: 320, minimumLeadingWidth: .greatestFiniteMagnitude, animated: animated, overlayWhenNarrow: true, replacementIsPop: replacementIsPop, owner: root)
-            return true
-        }
-        TelegramLoomPlugins.closeDock(context)
-        return self.loomPluginDock == nil
-    }
-
-    var loomPluginOverlayColumns: (left: PlatformHost, right: PlatformHost) { (leftController.root.view, rightController.view) }
-
-    func selectLoomPluginTab(_ item: LoomPluginContribution) -> Bool {
-        leftController.selectPluginTab(item.pluginID + ":" + item.entryID)
-    }
-
-    func refreshLoomPluginSurfaces() {
-        updatePluginEmptyChat()
-        ChatController.binding(context.bindings.rootNavigation().controller)?.refreshPluginSurfaces()
-        leftController.chatList.refreshPluginBadges()
-        leftController.refreshPluginTabs()
-        TelegramLoomPlugins.setChatListOverlay(context, view: leftController.chatPage.view)
-        updatePluginCurrentScreen()
-    }
-
-    private func updatePluginEmptyChat() {
-        let pane = TelegramLoomPlugins.emptyChatPane(context)
-        if pane?.key != endedPluginEmptyKey { endedPluginEmptyKey = nil }
-        let wanted = pane.flatMap { $0.key == endedPluginEmptyKey ? nil : $0 }
-        guard wanted?.key != pluginEmptyKey else { return }
-        let previous = currentEmptyController
-        if let wanted, let controller = LoomScreens.controller("plugin.mount", context: context, native: ["mount": PluginMount(context, item: wanted.item)]) as? LoomScreenController {
-            controller._frameRect = rightController.view.bounds
-            let key = wanted.key
-            PluginMount.binding(controller)?.onEnded = { [weak self, weak controller] in
-                guard let self, let controller, self.pluginEmptyController === controller else { return }
-                self.endedPluginEmptyKey = key
-                self.updatePluginEmptyChat()
-            }
-            pluginEmptyKey = key
-            pluginEmptyController = controller
-        } else {
-            pluginEmptyKey = nil
-            pluginEmptyController = nil
-        }
-        let current = currentEmptyController
-        guard current !== previous else { return }
-        if rightController.defaultEmpty === previous { rightController.defaultEmpty = current }
-        if rightController.empty === previous { rightController.empty = current }
-    }
-
-    private func updatePluginCurrentScreen() {
-        let controller = rightController.controller
-        if let chat = ChatController.binding(controller) {
-            TelegramLoomPlugins.setCurrentScreen(context, peer: chat.chatInteraction.peerId, screen: "chat", view: controller.view)
-        } else if let info = PeerInfoSession.binding(controller) {
-            TelegramLoomPlugins.setCurrentScreen(context, peer: info.peerId, screen: "profile", view: controller.view)
-        } else { TelegramLoomPlugins.setCurrentScreen(context, peer: nil, screen: "") }
     }
 
     private func foldersMoved(by delta: CGFloat, onRight: Bool) {
@@ -370,20 +262,4 @@ final class AuthorizedApplicationContext: NSObject {
         window.applyChrome(mode)
     }
 
-}
-
-private final class TelegramLoomPluginDockPane: LoomSplitPane {
-    let splitPaneSlot: LoomSplitSlot
-    private let dismiss: () -> Void
-
-    init(_ view: NSView, dismiss: @escaping () -> Void) {
-        let holder = NSView(frame: view.frame)
-        view.frame = holder.bounds
-        view.autoresizingMask = [.width, .height]
-        holder.addSubview(view)
-        splitPaneSlot = LoomSplitSlot(holder)
-        self.dismiss = dismiss
-    }
-
-    func splitPaneDismissOverlay() { dismiss() }
 }

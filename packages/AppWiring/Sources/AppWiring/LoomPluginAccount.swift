@@ -24,7 +24,7 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
     public let interface: LoomPluginInterface
     public let themeProvider: () -> LoomTheme
     public var companion: AnyObject?
-    private let host: TelegramLoomPluginHost
+    private(set) weak var panes: (any LoomPluginPanes)?
     private let visibility: HiddenChatsContext
     private let privacyDisposable = MetaDisposable()
     private let passcodeDisposable = MetaDisposable()
@@ -40,10 +40,10 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
     private var observers: [NSObjectProtocol] = []
     private var recentMessages: [MessageId] = []
 
-    init(context: any AppAccountContext, root: URL, passcode: Signal<Bool, NoError>, host: TelegramLoomPluginHost,
+    init(context: any AppAccountContext, root: URL, panes: (any LoomPluginPanes)?, passcode: Signal<Bool, NoError>, host: TelegramLoomPluginHost,
          preparedRegistry: LoomPluginRegistry.Prepared, placements: [String: LoomPluginPanelPlacement], connect: (TelegramLoomPluginAccount) -> Void) throws {
         self.context = context
-        self.host = host
+        self.panes = panes
         let visibility = HiddenChatsContext.context(for: context.account)
         self.visibility = visibility
         let postbox = context.account.postbox
@@ -71,7 +71,9 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
         })
         interface = LoomPluginInterface(runtime: runtime, parent: context.window, placementFile: root.appendingPathComponent("panels.json"),
                                         theme: themeProvider, trust: trust, repository: repository, localize: _NSLocalizedString,
-                                        locale: { Locale(identifier: appCurrentLanguage.primaryLanguage.languageCode) }, placements: placements, dock: host.dock)
+                                        locale: { Locale(identifier: appCurrentLanguage.primaryLanguage.languageCode) }, placements: placements, dock: { [weak panes] in panes?.dock($0, peer: $1) ?? false })
+        interface.overlays.visibleTargets = { TelegramLoomPlugins.visibleOverlayTargets() }
+        interface.selectTab = { [weak panes] in panes?.selectTab($0) ?? false }
         interface.settingsMedia = context.loomMedia
         let pluginInterface = interface
         runtime.hostImageProvider = self
@@ -96,10 +98,11 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
             LoomAppUI.toast(text, for: context.window)
         }
         interface.didChange = { [weak self] in
-            self?.host.refreshHooks()
+            TelegramLoomPlugins.refreshHooks()
             self?.refreshMessages()
-            self?.host.refreshSurfaces()
+            self?.panes?.refreshPlugins()
         }
+        connectActions(context)
         connect(self)
         runtime.setAvailable(false)
         privacyDisposable.set((visibility.visibility |> deliverOnMainQueue).start(next: { [weak self] current in
@@ -107,7 +110,7 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
             self?.runtime.privacyDidChange(visibility: TelegramReadVisibility(
                 hiddenPeerIds: Set(current.hiddenPeerIds.map(telegramReadPeerKey)), isPrivate: current.isPrivate
             ))
-            self?.host.refreshSurfaces()
+            self?.panes?.refreshPlugins()
         }))
         passcodeDisposable.set((passcode |> deliverOnMainQueue).start(next: { [weak self] locked in
             self?.passcodeLocked = locked
@@ -115,10 +118,10 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
         }))
         themeDisposable.set(themeSignal.start(next: { [weak self] _ in
             self?.interface.updateTheme()
-            self?.host.refreshSurfaces()
+            self?.panes?.refreshPlugins()
         }))
         languageDisposable.set(languageSignal.start(next: { [weak self] _ in
-            self?.host.refreshSurfaces()
+            self?.panes?.refreshPlugins()
         }))
         let notifications = NotificationCenter.default
         observers = [LockdownMode.changed, Platform.current.application.notification(.didHide), Platform.current.application.notification(.didUnhide)].map { name in

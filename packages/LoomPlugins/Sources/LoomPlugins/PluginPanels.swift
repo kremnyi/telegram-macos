@@ -60,9 +60,7 @@ public final class LoomPluginPanels {
         guard let view = session.makeView(theme: theme(), frame: CGRect(x: 0, y: 0, width: frame.width, height: frame.height - 72)) else {
             throw LoomPluginError.unavailable("The plugin document could not be opened")
         }
-        guard let window = makeWindow(.panel, placement.frame, session.manifest.name) else {
-            throw LoomPluginError.unavailable("The plugin panel could not be opened")
-        }
+        let window = makeWindow(.panel, placement.frame, session.manifest.name)
         let panel = LoomPluginPanel(key: key, contribution: contribution, session: session, window: window,
                                     placement: placement, view: view, parent: parent, theme: theme(), localize: localize)
         panels[panel.id] = panel
@@ -70,18 +68,22 @@ public final class LoomPluginPanels {
         panel.onClose = { [weak self, weak panel] in if let panel { self?.close(panel.id) } }
         panel.onDock = { [weak self, weak panel] in if let panel { _ = self?.setDocked(panel.id, !panel.placement.docked) } }
         panel.onUndockDrag = { [weak self, weak panel] event in
-            guard let panel, self?.setDocked(panel.id, false) == true else { return }
+            guard let panel, let window = panel.window, self?.setDocked(panel.id, false) == true else { return }
             let mouse = Platform.current.input.mouseLocation
-            var frame = panel.window.frame
+            var frame = window.frame
             frame.origin = CGPoint(x: mouse.x - 80, y: mouse.y + 14 - frame.height)
-            panel.window.setFrame(frame)
-            panel.window.drag(with: event)
+            window.setFrame(frame)
+            window.drag(with: event)
         }
         panel.onDragEnded = { [weak self, weak panel] in if let panel { self?.endDrag(panel) } }
         session.onCancel = panel.onClose
         panel.placement.docked = false
-        if preferDock || placement.docked {
+        if preferDock || placement.docked || window == nil {
             if setDocked(panel.id, true) { return panel.id }
+            guard window != nil else {
+                close(panel.id)
+                throw LoomPluginNoPlace()
+            }
         } else {
             panel.showFloating()
         }
@@ -103,11 +105,15 @@ public final class LoomPluginPanels {
             }
             docked = id
             if let previous, previous !== panel {
+                guard previous.window != nil else {
+                    close(previous.id)
+                    return true
+                }
                 previous.showFloating()
                 save(previous)
             }
         } else {
-            guard dock(nil, nil) else { return false }
+            guard panel.window != nil, dock(nil, nil) else { return false }
             docked = nil
             panel.showFloating()
         }
@@ -151,7 +157,7 @@ public final class LoomPluginPanels {
         guard let panel = panels.values.first(where: { $0.key == key && $0.session.active }) else { return false }
         panel.session.reinvoke(context)
         if !panel.placement.docked {
-            panel.window.show(makingKey: false)
+            panel.window?.show(makingKey: false)
         }
         return true
     }
@@ -192,7 +198,7 @@ public final class LoomPluginPanels {
         guard let parent, !panel.placement.docked else { return }
         let point = Platform.current.input.mouseLocation
         if parent.frame.contains(point), point.x >= parent.frame.maxX - 64, setDocked(panel.id, true) { return }
-        guard let screen = panel.window.visibleScreenFrame else { return }
+        guard let screen = panel.window?.visibleScreenFrame else { return }
         var frame = panel.placement.frame
         if abs(frame.minX - screen.minX) < 24 { frame.origin.x = screen.minX }
         if abs(screen.maxX - frame.maxX) < 24 { frame.origin.x = screen.maxX - frame.width }
@@ -203,12 +209,16 @@ public final class LoomPluginPanels {
     }
 }
 
+struct LoomPluginNoPlace: LocalizedError {
+    var errorDescription: String? { "The plugin panel could not be opened" }
+}
+
 private final class LoomPluginPanel {
     let id = UUID()
     let key: String
     let contribution: LoomPluginContribution
     let session: LoomPluginSession
-    let window: PlatformAuxiliaryWindow
+    let window: PlatformAuxiliaryWindow?
     let body: PluginPanelBody
     var placement: LoomPluginPanelPlacement
     var onSave: (() -> Void)?
@@ -221,17 +231,19 @@ private final class LoomPluginPanel {
     private var managingFrame = false
     private var dragging = false
 
-    init(key: String, contribution: LoomPluginContribution, session: LoomPluginSession, window: PlatformAuxiliaryWindow,
+    init(key: String, contribution: LoomPluginContribution, session: LoomPluginSession, window: PlatformAuxiliaryWindow?,
          placement: LoomPluginPanelPlacement, view: LoomView, parent: PlatformWindow, theme: LoomTheme, localize: @escaping (String) -> String) {
         self.key = key; self.contribution = contribution; self.session = session; self.window = window; self.placement = placement; self.parent = parent
         body = PluginPanelBody(view: view, session: session, title: contribution.title, author: session.manifest.name, theme: theme,
                                ownsHeader: session.manifest.extensions.first { $0.id == contribution.entryID }?.drawsOwnHeader == true,
                                localize: localize)
-        window.minimumContentSize = CGSize(width: 250, height: 44)
-        window.maximumContentSize = window.contentRect(forFrameRect: CGRect(x: 0, y: 0, width: 1000, height: 900)).size
-        window.onClose = { [weak self] in self?.onClose?() }
-        window.onFrameChange = { [weak self] in self?.frameChanged() }
-        window.onResizeEnd = { [weak self] in self?.onSave?() }
+        if let window {
+            window.minimumContentSize = CGSize(width: 250, height: 44)
+            window.maximumContentSize = window.contentRect(forFrameRect: CGRect(x: 0, y: 0, width: 1000, height: 900)).size
+        }
+        window?.onClose = { [weak self] in self?.onClose?() }
+        window?.onFrameChange = { [weak self] in self?.frameChanged() }
+        window?.onResizeEnd = { [weak self] in self?.onSave?() }
         body.onAction = { [weak self] action in
             guard let self else { return }
             switch action {
@@ -244,7 +256,7 @@ private final class LoomPluginPanel {
         }
         body.onDrag = { [weak self] event in
             guard let self else { return }
-            if self.placement.docked { self.onUndockDrag?(event) } else { self.window.drag(with: event) }
+            if self.placement.docked { self.onUndockDrag?(event) } else { self.window?.drag(with: event) }
         }
     }
 
@@ -260,24 +272,24 @@ private final class LoomPluginPanel {
         managingFrame = true
         defer { managingFrame = false }
         body.root.removeFromSuperview()
-        window.content = body.root.platformHost
+        window?.content = body.root.platformHost
         setPinned(placement.pinned, persist: false)
-        window.show(makingKey: false)
+        window?.show(makingKey: false)
     }
 
     func detachFloating() {
-        window.owner = nil
-        window.content = nil
-        window.hide()
+        window?.owner = nil
+        window?.content = nil
+        window?.hide()
     }
 
     func finish() {
-        saveWork?.cancel(); window.onClose = nil; window.onFrameChange = nil; window.onResizeEnd = nil; detachFloating(); window.close(); session.onCancel = nil; session.cancel()
+        saveWork?.cancel(); window?.onClose = nil; window?.onFrameChange = nil; window?.onResizeEnd = nil; detachFloating(); window?.close(); session.onCancel = nil; session.cancel()
     }
 
     func setPinned(_ pinned: Bool, persist: Bool = true) {
         placement.pinned = pinned
-        if !placement.docked {
+        if !placement.docked, let window {
             withManagingFrame {
                 if pinned { window.owner = nil }
                 window.isFloating = pinned
@@ -298,6 +310,7 @@ private final class LoomPluginPanel {
     func snap(_ frame: CGRect) { placement.frame = frame; applyFrame() }
 
     private func applyFrame() {
+        guard let window else { return }
         withManagingFrame {
             var frame = placement.frame
             if placement.collapsed {
@@ -311,11 +324,11 @@ private final class LoomPluginPanel {
     }
 
     func updateChrome() {
-        body.update(pinned: placement.pinned, collapsed: placement.collapsed, docked: placement.docked)
+        body.update(pinned: placement.pinned, collapsed: placement.collapsed, docked: placement.docked, floats: window != nil)
     }
 
     private func frameChanged() {
-        guard !managingFrame, !placement.docked else { return }
+        guard !managingFrame, !placement.docked, let window else { return }
         let frame = window.frame
         if placement.collapsed {
             placement.frame.origin = CGPoint(x: frame.minX, y: frame.maxY - placement.frame.height)
@@ -403,14 +416,14 @@ private final class PluginPanelBody {
         floating?.retheme(theme)
     }
 
-    func update(pinned: Bool, collapsed: Bool, docked: Bool) {
-        root.publish(["pinned": .bool(pinned), "collapsed": .bool(collapsed), "docked": .bool(docked)])
+    func update(pinned: Bool, collapsed: Bool, docked: Bool, floats: Bool) {
+        root.publish(["pinned": .bool(pinned), "collapsed": .bool(collapsed), "docked": .bool(docked), "floats": .bool(floats)])
         if let floating {
             var controls: [LoomPluginChromeControl] = docked ? [] : [
                 .init(id: "pin", symbol: pinned ? "pin.fill" : "pin", label: localize(pinned ? "Plugins.Panel.Unpin" : "Plugins.Panel.Pin")),
                 .init(id: "collapse", symbol: collapsed ? "chevron.down" : "chevron.up", label: localize(collapsed ? "Plugins.Panel.Expand" : "Plugins.Panel.Collapse"))
             ]
-            controls.append(.init(id: "dock", symbol: docked ? "macwindow" : "sidebar.right", label: localize(docked ? "Plugins.Panel.Undock" : "Plugins.Panel.Dock")))
+            if floats { controls.append(.init(id: "dock", symbol: docked ? "macwindow" : "sidebar.right", label: localize(docked ? "Plugins.Panel.Undock" : "Plugins.Panel.Dock"))) }
             if docked { controls.append(.init(id: "close", symbol: "xmark", label: localize("Plugins.Close"))) }
             floating.setControls(leading: [], trailing: controls)
         }

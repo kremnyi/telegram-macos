@@ -107,10 +107,6 @@ private enum AppActionHandlers {
 
 func installAppActions() {
     AppHooks.install { appDelegate?.currentApplicationContext?.context }
-    var navigation = AppHooks.featureNavigation
-    navigation.isEmptyChatController = isEmptyChatPane
-    navigation.emptyChatTakesTyping = { PluginMount.emptyPane($0)?.page?.takeTyping() ?? false }
-    FeatureNavigationHooks.install(navigation)
     TelegramSkins.navigate = { account, destination in
         guard let context = account as? AccountContext, let main = MainShellSession.binding(context.bindings.mainController()) else { return }
         switch destination {
