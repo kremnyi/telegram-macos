@@ -139,7 +139,6 @@ final class ChatLoomDrawnRowActionsState {
         owner.actionsState
     }
 
-    var serviceRegions: [Int: [(region: ChatLoomDrawnService.Region, frame: CGRect)]] = [:]
     let dates = ChatLoomDrawnDateHover()
 
     private final class Fetch {
@@ -412,6 +411,11 @@ enum ChatLoomDrawnRowActions {
 extension ChatLoomHistoryList {
     var drawnOwner: ChatLoomDrawnRows? { drawnRows }
 
+    func performDrawnService(_ region: ChatLoomDrawnService.Region, item: HostedRowItem) -> Bool {
+        if region == .datePill { drawnRows.actionsState.dates.cancel() }
+        return ChatLoomDrawnService.perform(region, item: item)
+    }
+
     func drawnServiceHit(atRoot point: CGPoint) -> (key: Int, item: HostedRowItem, region: ChatLoomDrawnService.Region)? {
         guard let hit = realizedRow(at: point), drawnRows.registration(for: hit.key)?.families.contains(.service) == true,
               let item = self.item(for: hit.key) else { return nil }
@@ -419,7 +423,7 @@ extension ChatLoomHistoryList {
         if let warning = item as? ChatCompactUnsupportedItem {
             return warning.layout.pillRect(in: warning.cardFrame).contains(local) ? (hit.key, item, .updateApp) : nil
         }
-        let regions = ChatLoomDrawnRowActionsState.state(for: drawnRows).serviceRegions[hit.key]
+        let regions = drawnRows.serviceRegions[hit.key]
         guard let region = regions?.first(where: { $0.frame.contains(local) })?.region else { return nil }
         return (hit.key, item, region)
     }
@@ -472,7 +476,7 @@ extension ChatLoomHistoryList {
             frame = sticker.geometry.content
         }
         if frame == nil, target.item is ChatHistoryServiceRow {
-            frame = ChatLoomDrawnRowActionsState.state(for: drawnRows).serviceRegions[target.key]?.first(where: { $0.region == .photo })?.frame
+            frame = drawnRows.serviceRegions[target.key]?.first(where: { $0.region == .photo })?.frame
                 ?? target.anchors.first(where: { $0.id == ChatLoomDrawnCard.anchorPrefix + "photo" })?.frame
         }
         if frame == nil {
