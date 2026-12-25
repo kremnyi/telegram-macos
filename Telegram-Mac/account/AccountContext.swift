@@ -294,29 +294,17 @@ final class AccountContext: AccountContextCore<SharedAccountContext> {
             let bundled = CountriesConfiguration(countries: loadCountryCodes())
             _ = countries.modify { $0.countries.isEmpty ? bundled : $0 }
         }
-
-        subscriptions.add((Signal<Void, NoError>.single(())
-        |> delay(2.0, queue: .mainQueue())).startStandalone(next: { [weak self] _ in
-            self?.deferredStartup()
-        }))
         #endif
     }
 
     #if !SHARE
-    private func deferredStartup() {
-        _ = engine.payments.keepStarGiftsUpdated().start()
-        _ = engine.peers.requestGlobalRecommendedChannelsIfNeeded().startStandalone()
-        _ = engine.peers.requestRecommendedAppsIfNeeded().startStandalone()
-        subscriptions.add(engine.peers.managedUpdatedRecentApps().startStandalone())
+    override func deferredStartup() {
+        super.deferredStartup()
 
         let currentCountriesConfiguration = self.currentCountriesConfiguration
         subscriptions.add((engine.localization.getCountriesList(accountManager: sharedContext.accountManager, langCode: nil)
         |> deliverOnMainQueue).start(next: { value in
             let _ = currentCountriesConfiguration.swap(CountriesConfiguration(countries: value))
-        }))
-
-        subscriptions.add((contentSettingsConfiguration(network: account.network) |> deliverOnMainQueue).startStandalone(next: { [weak self] settings in
-            self?.contentConfig = settings
         }))
 
         subscriptions.add(requestApplicationIcons(engine: engine).start())

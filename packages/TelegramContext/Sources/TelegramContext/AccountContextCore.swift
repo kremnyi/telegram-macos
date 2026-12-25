@@ -190,7 +190,20 @@ open class AccountContextCore<Shared: SharedAccountContextProtocol> {
 
         globalPeerHandler.set(.single(nil))
         subscriptions.add(globalPeerHandler.get().start(next: { [globalLocation] in _ = globalLocation.swap($0) }))
+        #if !SHARE
+        subscriptions.add((Signal<Void, NoError>.single(()) |> delay(2.0, queue: .mainQueue())).start(next: { [weak self] in self?.deferredStartup() }))
+        #endif
     }
+
+    #if !SHARE
+    open func deferredStartup() {
+        _ = engine.payments.keepStarGiftsUpdated().start()
+        _ = engine.peers.requestGlobalRecommendedChannelsIfNeeded().startStandalone()
+        _ = engine.peers.requestRecommendedAppsIfNeeded().startStandalone()
+        subscriptions.add(engine.peers.managedUpdatedRecentApps().startStandalone())
+        subscriptions.add((contentSettingsConfiguration(network: account.network) |> deliverOnMainQueue).startStandalone(next: { [weak self] in self?.contentConfig = $0 }))
+    }
+    #endif
 
     deinit {
         cleanupCore()

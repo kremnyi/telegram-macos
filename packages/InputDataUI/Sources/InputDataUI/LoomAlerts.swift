@@ -263,6 +263,13 @@ public enum LoomAppUI {
     public static func info(_ text: String, title: String? = "Telegram", ok: String? = nil, plain: Bool = false, palette: String? = nil, disclaimer: String? = nil, for window: PlatformWindow, closed: @escaping (LoomAskAnswer) -> Void = { _ in }) {
         ask(text, title: title, ok: ok ?? translate(key: "Modal.OK", []), single: true, plain: plain, palette: palette, disclaimer: disclaimer, for: window, reply: closed)
     }
+    public static func notice(_ text: String, logOut: (() -> Void)?, for window: PlatformWindow, closed: @escaping () -> Void = {}) {
+        guard let logOut else { return info(text, for: window) { _ in closed() } }
+        ask(text, ok: translate(key: "EditAccount.Logout", []), cancel: translate(key: "Modal.Cancel", []), for: window) { answer in
+            if answer.ok { logOut() }
+            closed()
+        }
+    }
 }
 
 public enum LockdownConfirmationEntry { public static var handler: ((PlatformWindow, String, String, String, Bool, @escaping (Bool) -> Void) -> Void)? }
