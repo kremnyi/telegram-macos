@@ -4,7 +4,9 @@ struct SvgLook {
         var opacity: Float = 1, stopOpacity: Float = 1
         var stopColor = SvgPaint(SvgTint(0, 0, 0, 1))
         var isShown = true, overflows = false, isAlphaMask = false
-        var clip: SvgText?, mask: SvgText?
+        var clip: SvgText?, mask: SvgText?, filter: SvgText?, clipShape: SvgText?
+        var blend = SvgBlend.normal, isIsolated = false
+        var floodColor = SvgPaint(SvgTint(0, 0, 0, 1)), floodOpacity: Float = 1
         var matrix: SvgMatrix?
     }
 
@@ -17,7 +19,7 @@ struct SvgLook {
     private(set) var width: Float = 1, miterLimit: Float = 4, cap: Int32 = 0, join: Int32 = 0
     private(set) var dashes: [Double] = [], dashOffset: Float = 0
     private(set) var fontSize: Float = 16
-    private(set) var isEvenOdd = false, clipsEvenOdd = false, isVisible = true
+    private(set) var isEvenOdd = false, clipsEvenOdd = false, isVisible = true, isLinearFilter = true, isSmooth = true
 
     mutating func read(_ declarations: [SvgTree.Declaration], view: SIMD2<Float>) {
         own = Own()
@@ -30,7 +32,7 @@ struct SvgLook {
         func choice(_ value: SvgText, _ words: String...) -> Int32? { words.firstIndex(where: value.isWord).map(Int32.init) }
         for (name, value) in declarations where name.elementsEqual("font-size".utf8) { fontSize = length(value, of: fontSize).map { max(0, $0) } ?? fontSize }
         for (name, value) in declarations where !value.isWord("inherit") {
-            switch String(decoding: name.prefix(24), as: UTF8.self) {
+            switch String(decoding: name.prefix(32), as: UTF8.self) {
             case "color": color = svgTint(value) ?? color
             case "fill": fill = SvgPaint(value) ?? fill
             case "stroke": stroke = SvgPaint(value) ?? stroke
@@ -50,8 +52,15 @@ struct SvgLook {
             case "opacity": own.opacity = value.fraction ?? own.opacity
             case "display": own.isShown = !value.isWord("none")
             case "overflow": own.overflows = value.isWord("visible") || value.isWord("auto")
-            case "clip-path": own.clip = value.reference
+            case "clip-path": (own.clip, own.clipShape) = (value.reference, value.contains(UInt8(ascii: "(")) ? value : nil)
             case "mask": own.mask = value.reference
+            case "filter": own.filter = value.isWord("none") ? nil : value
+            case "mix-blend-mode": own.blend = SvgBlend(value) ?? own.blend
+            case "isolation": own.isIsolated = value.isWord("isolate")
+            case "flood-color": own.floodColor = SvgPaint(value) ?? own.floodColor
+            case "flood-opacity": own.floodOpacity = value.fraction ?? own.floodOpacity
+            case "color-interpolation-filters": isLinearFilter = choice(value, "srgb", "linearrgb", "auto").map { $0 > 0 } ?? isLinearFilter
+            case "image-rendering": isSmooth = choice(value, "pixelated", "crisp-edges", "optimizespeed") == nil
             case "mask-type": own.isAlphaMask = value.isWord("alpha")
             case "transform": own.matrix = SvgMatrix(value)
             case "stop-color": own.stopColor = SvgPaint(value) ?? own.stopColor

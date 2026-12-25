@@ -591,6 +591,24 @@ final class DocumentProcessTests: XCTestCase {
         }
     }
 
+    func testAnSVGPreviewHasTheShadowThePatternAndThePictureOfTheFile() throws {
+        let data = svg("""
+        <filter id="f" x="0" y="0" width="12" height="12" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dx="4" dy="4"/><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 .5 0"/><feBlend in="SourceGraphic"/></filter>
+        <pattern id="p" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="2" height="4" fill="lime"/></pattern>
+        <rect width="8" height="8" fill="red" filter="url(#f)"/><rect x="12" width="8" height="20" fill="url(#p)"/>
+        <image x="20" width="20" height="20" preserveAspectRatio="none" image-rendering="pixelated" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP438Dwn4HhfwMAEvoD/mzdAJcAAAAASUVORK5CYII="/>
+        """)
+        let points: [(x: Int, y: Int)] = [(4, 4), (10, 10), (2, 10), (13, 5), (15, 5), (17, 15), (25, 5), (35, 15)]
+        let expected: [[UInt8]] = [[255, 0, 0, 255], [0, 0, 128, 128], [0, 0, 0, 0], [0, 255, 0, 255], [0, 0, 0, 0], [0, 255, 0, 255], [255, 128, 0, 255], [0, 0, 128, 128]]
+        for helper in [IsolatedHelper.document, .documentFast] {
+            let client = client(service(helper))
+            let page = try XCTUnwrap(answer { client.renderPDFNatural(data: data, includeText: false, completion: $0) } as DocumentPDFPage?)
+            XCTAssertEqual([page.raster.width, page.raster.height], [80, 40])
+            XCTAssertEqual(try colors(page.raster, points.map { ($0.x * 2, $0.y * 2) }), expected, helper.name)
+            XCTAssertEqual(running(helper).count, 1)
+        }
+    }
+
     func testDamagedAndLargeSVGFilesLeaveTheHelperRunning() throws {
         let service = service(), client = client(service), size = CGSize(width: 64, height: 64), good = svg("<rect width=\"40\" height=\"20\"/>")
         let first = try outcome(service, iconRequest(good, kind: .boundedImage, size: size)).get(), process = running()

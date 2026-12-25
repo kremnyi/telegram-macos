@@ -3,7 +3,7 @@ import Foundation
 import LoomWireBytes
 
 struct PortableIcon {
-    private static let png: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
+    static let png: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
     private static let ico: [UInt8] = [0, 0, 1, 0]
     private let data: Data
 

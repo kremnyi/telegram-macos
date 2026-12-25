@@ -2,7 +2,7 @@
 import Foundation
 
 enum SvgShade {
-    case solid(SIMD4<Float>), ramp(SvgRamp)
+    case solid(SIMD4<Float>), ramp(SvgRamp), texture(SvgTextureInk)
 
     var ink: SIMD4<Float>? { if case let .solid(ink) = self { ink } else { nil } }
     var isVisible: Bool { ink.map { $0.w > 0 } ?? true }
@@ -13,6 +13,7 @@ enum SvgShade {
         switch self {
         case let .solid(ink): ink
         case let .ramp(ramp): ramp.color(column, row)
+        case let .texture(ink): ink.color(column, row)
         }
     }
 }

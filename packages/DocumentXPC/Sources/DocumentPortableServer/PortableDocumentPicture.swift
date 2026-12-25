@@ -14,8 +14,15 @@ struct PortableDocumentPicture: DocumentPicture {
     var pageCount: Int? { nil }
 
     private init?(_ data: Data) {
-        guard DocumentSVGPreflight.isAcceptable(data, allowsDoctype: true), let picture = SvgColorPicture(data) else { return nil }
+        guard DocumentSVGPreflight.isAcceptable(data, allowsDoctype: true), let picture = SvgColorPicture(data, reader: Self.embedded) else { return nil }
         self.picture = picture
+    }
+
+    private static func embedded(_ file: Data, _ allows: (_ pixels: Int) -> Bool) -> SvgImage? {
+        guard file.starts(with: PortableIcon.png), let picture = IconPNG([UInt8](file), pixelLimit: 1 << 24), allows(picture.width * picture.height), let image = picture.preview(nil) else { return nil }
+        var pixels = [UInt8](image.data)
+        for start in stride(from: 0, to: pixels.count, by: 4) { pixels.swapAt(start, start + 2) }
+        return SvgImage(width: image.width, height: image.height, bytesPerRow: image.width * 4, pixels: pixels)
     }
 
     static func answer(_ kind: DocumentRequestKind, data: Data) -> Result<Data, IsolatedFailureCode> {

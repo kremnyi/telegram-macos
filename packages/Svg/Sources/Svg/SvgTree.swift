@@ -6,14 +6,15 @@ struct SvgTree {
         let name: SvgText
         let attributes: [Declaration]
         let parent: Int?
-        private(set) var isShape = false, isDrawn = false, isConditional = false
+        private(set) var isShape = false, isDrawn = false, isConditional = false, isPicture = false
         private(set) var cost = 0
         fileprivate(set) var children: [Int] = []
 
         init(_ name: SvgText, _ attributes: [Declaration], parent: Int?) {
             (self.name, self.attributes, self.parent) = (name, attributes, parent)
             isShape = isNamed("path", "rect", "circle", "ellipse", "line", "polyline", "polygon")
-            isDrawn = isShape || isNamed("g", "use", "svg", "a", "switch")
+            isPicture = isNamed("image")
+            isDrawn = isShape || isPicture || isNamed("g", "use", "svg", "a", "switch")
             isConditional = self["requiredExtensions"] != nil || self["systemLanguage"] != nil
             cost = attributes.reduce(SvgTree.cost(name)) { $0 + SvgTree.cost($1.name) + SvgTree.cost($1.value) } + SvgTree.cost(declarationsIn: self["style"] ?? [])
         }

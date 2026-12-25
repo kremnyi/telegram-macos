@@ -18,25 +18,35 @@ public struct SvgColor {
 }
 
 final class SvgCanvas {
-    private static let tolerance = 0.04, workOfAPoint = 16, pixelsPerWork = 16
+    private static let tolerance = 0.04, workOfAPoint = 16, pixelsPerWork = SvgStore.pixelsPerWork
 
     private let width: Int, height: Int
     private var pixels: [UInt8], area = SvgArea()
-    private var layers: [SvgSheet] = [], spare: [SvgSheet] = [], room = 1 << 27
+    private var layers: [SvgSheet] = [], spare: [SvgSheet] = [], taken = 0
     private var place: SvgPlace
     private var fillInk = SIMD4<Float>(0, 0, 0, 1), strokeInk = SIMD4<Float>(0, 0, 0, 1)
     private var line = SvgOutline(width: 1, miterLimit: 10, cap: 0, join: 0)
     private var subpaths: [SvgSubpath] = []
-    private let mostWork: Int
-    private(set) var work = 0
+    let store: SvgStore
 
     init?(size: CGSize, scale: CGFloat, mostWork: Int = 1 << 24) {
         let width = (size.width * scale).rounded(.up), height = (size.height * scale).rounded(.up)
         guard width.isFinite, height.isFinite, width >= 1, height >= 1, width <= 16384, height <= 16384, width * height <= 16_777_216 else { return nil }
-        (self.width, self.height, self.mostWork) = (Int(width), Int(height), mostWork)
+        (self.width, self.height, store) = (Int(width), Int(height), SvgStore(mostWork: mostWork))
         pixels = [UInt8](repeating: 0, count: self.width * self.height * 4)
         place = SvgPlace(x: 0, y: Double(height), across: Double(scale), down: -Double(scale))
     }
+
+    init?(width: Int, height: Int, store: SvgStore) {
+        guard width > 0, height > 0, store.allows(pixels: width * height), store.take(width * height * 4) else { return nil }
+        (self.width, self.height, self.store, taken) = (width, height, store, width * height * 4)
+        pixels = [UInt8](repeating: 0, count: taken)
+        place = SvgPlace(x: 0, y: 0, across: 1, down: 1)
+    }
+
+    var work: Int { store.work }
+
+    deinit { store.room.give(taken) }
 
     func translate(_ x: CGFloat, _ y: CGFloat) { place = SvgPlace(x: place.x + Double(x) * place.across, y: place.y + Double(y) * place.down, across: place.across, down: place.down) }
     func scale(_ x: CGFloat, _ y: CGFloat) { place = SvgPlace(x: place.x, y: place.y, across: place.across * Double(x), down: place.down * Double(y)) }
@@ -101,16 +111,38 @@ final class SvgCanvas {
     func pieces(of paths: [SvgSubpath], _ line: SvgOutline, tolerance: Double) -> [[SvgPoint]]? {
         var pieces: [[SvgPoint]] = []
         for path in paths {
-            let count = line.outline(path, tolerance: tolerance, room: (mostWork - work) / Self.workOfAPoint, into: &pieces)
+            let count = line.outline(path, tolerance: tolerance, room: (store.mostWork - work) / Self.workOfAPoint, into: &pieces)
             guard allows(points: count) else { return nil }
         }
         return pieces
     }
 
-    func image() -> SvgImage? { work > mostWork ? nil : SvgImage(width: width, height: height, bytesPerRow: width * 4, pixels: pixels) }
+    func film(at box: SvgBox) -> SvgFilm? {
+        SvgFilm(SvgBox(area.columns, area.rows).moved(box.columns.lowerBound, box.rows.lowerBound), isLinear: false, store) { levels in
+            var place = 0
+            for row in area.rows {
+                for start in stride(from: (row * width + area.columns.lowerBound) * 4, to: (row * width + area.columns.upperBound) * 4, by: 4) {
+                    levels[place] = SIMD4(UInt16(pixels[start]), UInt16(pixels[start + 1]), UInt16(pixels[start + 2]), UInt16(pixels[start + 3])) &* 257
+                    place += 1
+                }
+            }
+        }
+    }
+
+    func texture() -> SvgTexture? { SvgTexture(width: width, height: height, store: store) { SIMD4(pixels[$0 * 4], pixels[$0 * 4 + 1], pixels[$0 * 4 + 2], pixels[$0 * 4 + 3]) } }
+
+    func isCovered(by corners: [SvgPoint]) -> Bool {
+        let sides = corners.indices.map { corners[($0 + 1) % corners.count] - corners[$0] }, own = self.corners
+        let turns = corners.indices.flatMap { index in own.map { sides[index].x * ($0.y - corners[index].y) - sides[index].y * ($0.x - corners[index].x) } }
+        return turns.allSatisfy { $0 > 0 } || turns.allSatisfy { $0 < 0 }
+    }
+
+    var corners: [SvgPoint] { SvgRect(low: .zero, high: SvgPoint(Double(width), Double(height))).corners }
+
+    func image() -> SvgImage? { store.isFull ? nil : SvgImage(width: width, height: height, bytesPerRow: width * 4, pixels: pixels) }
 
     func paint(_ polygons: [[SvgPoint]], isEvenOdd: Bool, _ shade: SvgShade, inside mask: SvgSheet? = nil) {
-        guard shade.isVisible, work <= mostWork else { return }
+        guard shade.isVisible, !store.isFull else { return }
         var coverage = SvgCoverage(polygons, width: width, height: height, isEvenOdd: isEvenOdd)
         guard allows(coverage.rows) else { return }
         let ink = shade.ink, veil = mask?.values
@@ -138,22 +170,22 @@ final class SvgCanvas {
         layers.append(sheet)
     }
 
-    func end(opacity: Float, inside mask: SvgSheet?) {
-        guard work <= mostWork, let sheet = layers.popLast() else { return }
+    func end(opacity: Float, inside mask: SvgSheet?, _ mode: SvgBlend = .normal) {
+        guard !store.isFull, let sheet = layers.popLast() else { return }
         exchange(sheet)
-        guard allows(1 + sheet.area.count * 2 / Self.pixelsPerWork) else { return }
+        guard allows(1 + sheet.area.count * (mode == .normal ? 2 : 6) / Self.pixelsPerWork) else { return }
         for row in sheet.area.rows {
             area.add(sheet.area.columns, row)
             for place in row * width + sheet.area.left ..< row * width + sheet.area.right where sheet.values[place * 4 + 3] > 0 {
                 let cover = opacity * (mask.map { Float($0.values[place]) / 255 } ?? 1)
-                if cover > 0 { Self.blend(sheet.color(place) * cover, &pixels, at: place * 4) }
+                if cover > 0 { Self.blend(sheet.color(place) * cover, &pixels, at: place * 4, mode) }
             }
         }
         release(sheet)
     }
 
     func endAsMask(isAlpha: Bool, inside mask: SvgSheet?) -> SvgSheet? {
-        guard work <= mostWork, let sheet = layers.popLast() else { return nil }
+        guard !store.isFull, let sheet = layers.popLast() else { return nil }
         exchange(sheet)
         guard let result = self.sheet(1), allows(1 + sheet.area.count * 2 / Self.pixelsPerWork) else { return nil }
         result.area = sheet.area
@@ -173,7 +205,7 @@ final class SvgCanvas {
         spare.append(sheet)
     }
 
-    func refuse() { work = mostWork + 1 }
+    func refuse() { store.refuse() }
 
     private func exchange(_ sheet: SvgSheet) {
         swap(&pixels, &sheet.values)
@@ -184,22 +216,21 @@ final class SvgCanvas {
         guard allows(Self.pixelsPerWork) else { return nil }
         if let index = spare.lastIndex(where: { $0.depth == depth }) { return spare.remove(at: index) }
         let count = width * height * depth
-        guard count <= room, allows(count / 1024) else {
-            refuse()
-            return nil
-        }
-        room -= count
+        guard store.take(count), allows(count / 1024) else { return nil }
+        taken += count
         return SvgSheet(count, depth: depth)
     }
 
-    func allows(_ more: Int) -> Bool {
-        if work <= mostWork { work += more }
-        return work <= mostWork
-    }
+    func allows(_ more: Int) -> Bool { store.allows(more) }
 
     func allows(points: Int) -> Bool { allows(points * Self.workOfAPoint) }
 
-    private static func blend(_ ink: SIMD4<Float>, _ pixels: inout [UInt8], at index: Int) {
+    private static func blend(_ ink: SIMD4<Float>, _ pixels: inout [UInt8], at index: Int, _ mode: SvgBlend = .normal) {
+        if mode != .normal, pixels[index + 3] > 0 {
+            let color = mode.mixed(ink, over: SIMD4(Float(pixels[index]), Float(pixels[index + 1]), Float(pixels[index + 2]), Float(pixels[index + 3])) / 255)
+            for channel in 0 ..< 4 { pixels[index + channel] = UInt8(max(0, min(255, (color[channel] * 255).rounded()))) }
+            return
+        }
         let rest = 1 - ink.w
         for channel in 0 ..< 4 { pixels[index + channel] = UInt8(max(0, min(255, (ink[channel] * 255 + Float(pixels[index + channel]) * rest).rounded()))) }
     }
