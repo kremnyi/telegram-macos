@@ -1,4 +1,6 @@
 import ApiCredentials
+import AppWiring
+import FeatureScreensUI
 import Foundation
 import FoundationUtils
 import Localization
@@ -8,6 +10,7 @@ import LoomUI
 import PlatformServices
 import Postbox
 import TelegramContext
+import TelegramCore
 
 public final class TelegramStart {
     public struct LinksHandedOver: Error {}
@@ -19,6 +22,7 @@ public final class TelegramStart {
     private let screenScale = StartScale(frame: .zero)
     private var app: StartApp?
     private var lock: StartLock?
+    private var recovery: CrashRecoveryWindowController?
     private var waiting: [(StartApp) -> Void] = []
 
     public static var home: URL { StartFolder.home }
@@ -54,7 +58,32 @@ public final class TelegramStart {
             lock?.close()
             lock = nil
         }
-        if let encryption = folder.encryption { open(encryption) } else { lock = StartLock(folder, window: window, isDark: isDark, warn: warn, opened: open) }
+        let resume = { [weak self] in
+            guard let self else { return }
+            recovery = nil
+            armCrashMarker(folder: folder.url.path)
+            if let encryption = folder.encryption { open(encryption) } else { lock = StartLock(folder, window: window, isDark: isDark, warn: warn, opened: open) }
+        }
+        let marker = takeCrashMarker(folder: folder.url.path) { message in
+            Logger.shared.log("CrashRecovery", message)
+            warn(message)
+        }
+        if marker?.isInstantCrash == true, let site = URL(string: "https://desktop.telegram.org/") {
+            StartTheme.install { .standart }
+            recovery = CrashRecoveryWindowController(in: window, website: site) { choice in
+                if choice == .resetLocalData, folder.erase() {
+                    AppLock.startOver(relaunches: folder.relaunches)
+                } else {
+                    resume()
+                }
+            }
+            if let recovery {
+                window.show(recovery.content)
+                window.makeKeyAndOrderFront(nil)
+                return
+            }
+        }
+        resume()
     }
 
     public func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil) {
@@ -71,5 +100,8 @@ public final class TelegramStart {
         if let app { action(app) } else { waiting.append(action) }
     }
 
-    public func finish() { app?.finish() }
+    public func finish() {
+        app?.finish()
+        disarmCrashMarker()
+    }
 }

@@ -22,6 +22,21 @@ final class CrashMarkerFileTests: XCTestCase {
         XCTAssertNil(readCrashMarker(folder: folder))
     }
 
+    func testOnlyTheFirstStartAfterAnEarlyCrashOffersRecovery() throws {
+        for seconds in [0, 14, 15, 40] {
+            _ = try read("11 \(seconds)\nbundle 7\nqueue work\nthread net\n")
+            var messages: [String] = []
+            let marker = try XCTUnwrap(takeCrashMarker(folder: folder) { messages.append($0) })
+            XCTAssertEqual(marker.isInstantCrash, seconds < 15)
+            XCTAssertEqual(messages.first, "the previous run crashed: signal 11 after \(seconds).0 s, build 7, queue work, thread net")
+            XCTAssertEqual(messages.count, seconds < 15 ? 2 : 1)
+            XCTAssertNil(takeCrashMarker(folder: folder) { _ in XCTFail() })
+        }
+        _ = try read("broken")
+        XCTAssertNil(takeCrashMarker(folder: folder) { _ in XCTFail() })
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder + "/crashhandler-signal"))
+    }
+
     func testAnOldOrBrokenMarkerIsNoInstantCrash() throws {
         let old = try XCTUnwrap(read("6 15"))
         XCTAssertFalse(old.isInstantCrash)
