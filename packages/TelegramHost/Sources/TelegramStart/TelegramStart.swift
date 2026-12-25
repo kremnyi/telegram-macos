@@ -45,6 +45,7 @@ public final class TelegramStart {
     private var context: StartContext?
     private var main: MainWindow?
     private var pages: LoomNavigationHost { main?.pages ?? navigation }
+    private var notifications: StartNotifications?
     private lazy var environment = LoomUIEnvironment(themeKey: { ObjectIdentifier(theme) }, retheme: { $0.theme = AppTheme.loomTheme(theme) }) { [libraries] in libraries.context() }
 
     private static func isLink(_ argument: String) -> Bool { argument.lowercased().hasPrefix("tg:") }
@@ -113,6 +114,7 @@ public final class TelegramStart {
     public func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil) {
         let accounts = shared.openAccounts!
         presence = AccountPresence(accounts)
+        notifications = StartNotifications(shared, window: window)
         subscriptions.add(accounts.signIns.start(next: { [weak self] request in
             self?.show(request)
             #if DEBUG
@@ -149,6 +151,7 @@ public final class TelegramStart {
     }
 
     public func finish() {
+        notifications = nil
         settings.synchronize()
         MediaBoxPlaintextLeaseStore.shared.purgeAll()
     }

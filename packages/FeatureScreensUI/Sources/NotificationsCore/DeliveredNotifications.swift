@@ -26,7 +26,7 @@ public enum NotificationOpening: Equatable {
 }
 
 public enum DeliveredNotifications {
-    private static let queue = Queue(name: "org.telegram.notifies")
+    static let queue = Queue(name: "org.telegram.notifies")
 
     public static func clear(_ peerId: PeerId, maxId: MessageId, accountId: AccountRecordId) {
         remove { notification in
@@ -41,7 +41,14 @@ public enum DeliveredNotifications {
         remove { getNotificationMessageId(userInfo: $0.userInfo, for: "reply").map(messageIds.contains) ?? false }
     }
 
-    public static func clearRead(accountId: AccountRecordId, postbox: Postbox) {
+    public static func clearRead(of account: Account) -> Disposable {
+        let subscriptions = DisposableSet(), id = account.id, postbox = account.postbox
+        subscriptions.add(account.stateManager.appliedIncomingReadMessages.start(next: { clear($0) }))
+        subscriptions.add(postbox.combinedView(keys: [.unreadCounts(items: [.total(nil), .totalInGroup(Namespaces.PeerGroup.archive)])]).start(next: { _ in clearRead(accountId: id, postbox: postbox) }))
+        return subscriptions
+    }
+
+    private static func clearRead(accountId: AccountRecordId, postbox: Postbox) {
         queue.async {
             Platform.current.notifications.delivered { notifications in
                 _ = postbox.transaction { readNotificationIdentifiers(notifications, accountId: accountId, transaction: $0) }.start(next: removeDelivered)

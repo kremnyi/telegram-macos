@@ -3,7 +3,7 @@ import PlatformServices
 import Postbox
 import TelegramCore
 import XCTest
-@testable import FeatureScreensUI
+@testable import NotificationsCore
 
 final class DeliveredNotificationsTests: XCTestCase {
     private let owner = AccountRecordId(rawValue: 1)

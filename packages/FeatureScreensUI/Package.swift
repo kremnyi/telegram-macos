@@ -8,6 +8,13 @@ let portableOnly = Context.environment["LOOM_PORTABLE"] == "1"
 let portableOnly = true
 #endif
 
+let notificationPackages = ["ApiCredentials", "ChatModeTypes", "HiddenChats", "SharedCore", "TelegramTheme", "TelegramUtils"]
+let notificationsProduct: Product = .library(name: "NotificationsCore", targets: ["NotificationsCore"])
+let notifications: [Target] = [
+    .target(name: "NotificationsCore", dependencies: ["NotificationRules", "PlatformServices", .product(name: "LoomCore", package: "Loom")] + notificationPackages.map { .product(name: $0, package: $0) }),
+    .testTarget(name: "NotificationsCoreTests", dependencies: ["NotificationsCore", "PlatformServices", .product(name: "LoomUI", package: "Loom")] + ["HiddenChats", "SharedCore", "TelegramTheme"].map { .product(name: $0, package: $0) }),
+]
+
 let package: Package
 if portableOnly {
 let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
@@ -33,7 +40,10 @@ package = Package(
     ]
 )
 if !engine.isEmpty {
-package.dependencies = [.package(name: "TelegramEngine", path: engine), .package(path: "../Localization"), .package(path: "../PlatformServices")]
+package.platforms = [.macOS(.v10_13)]
+package.products = [notificationsProduct]
+package.dependencies = [.package(name: "TelegramEngine", path: engine)] + (["Localization", "Loom", "PlatformServices"] + notificationPackages).map { .package(name: $0, path: "../" + $0) }
+package.targets += notifications
 package.targets += [
     .target(name: "AdminLogFacts", dependencies: engineModules),
     .testTarget(name: "AdminLogFactsTests", dependencies: ["AdminLogFacts"] + engineModules),
@@ -46,8 +56,6 @@ package.targets += [
 } else {
 let deps: [(String, String)] = [
     ("AppAnalytics", "../AppAnalytics"),
-    ("ApiCredentials", "../ApiCredentials"),
-    ("HiddenChats", "../HiddenChats"),
     ("ChatHistoryModel", "../ChatHistoryModel"),
     ("ChatModeTypes", "../ChatModeTypes"),
     ("FeatureNavigation", "../FeatureNavigation"),
@@ -71,6 +79,7 @@ package = Package(
     platforms: [.macOS(.v10_13)],
     products: [
         .library(name: "FeatureScreensUI", targets: ["FeatureScreensUI"]),
+        notificationsProduct,
     ],
     dependencies: [
         .package(name: "PlatformServices", path: "../PlatformServices"),
@@ -80,8 +89,10 @@ package = Package(
         .package(name: "RichTextEditor", path: "../../submodules/telegram-ios/submodules/TelegramUI/Components/RichTextEditor"),
         .package(name: "InputView", path: "../InputView"), .package(name: "LoomAppKit", path: "../LoomAppKit"),
         .package(name: "TelegramCoreBackend", path: "../TelegramCoreBackend"),
+        .package(name: "ApiCredentials", path: "../ApiCredentials"),
+        .package(name: "HiddenChats", path: "../HiddenChats"),
     ] + deps.map { .package(name: $0.0, path: $0.1) },
-    targets: [
+    targets: notifications + [
         .target(
             name: "CrashSignalMarker",
             path: "Sources/CrashSignalMarker"),
@@ -98,7 +109,7 @@ package = Package(
                 .product(name: "LockdownDialogs", package: "LockdownMode"),
                 "AdminLogFacts",
                 "AppRecovery",
-                "NotificationRules",
+                "NotificationsCore",
                 .product(name: "RichTextEditorCore", package: "RichTextEditor"),
                 .product(name: "LoomCore", package: "Loom"),
                 .product(name: "LoomTelegram", package: "LoomTelegram"),
@@ -115,7 +126,7 @@ package = Package(
         .testTarget(
             name: "FeatureScreensUITests",
             dependencies: [
-                .product(name: "PlatformMac", package: "PlatformMac"), "FeatureScreensUI", "NotificationRules", .product(name: "InputView", package: "InputView"),
+                .product(name: "PlatformMac", package: "PlatformMac"), "FeatureScreensUI", .product(name: "InputView", package: "InputView"),
                 "CrashSignalMarkerTestSupport",
                 .product(name: "AppAnalytics", package: "AppAnalytics"),
                 .product(name: "TelegramMedia", package: "TelegramMedia"),

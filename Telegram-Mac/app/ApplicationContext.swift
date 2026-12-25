@@ -424,12 +424,7 @@ final class AuthorizedApplicationContext: NSObject {
                 LoomScreens.present(controller, for: window)
             }
         }))
-        subscriptions.add(context.account.stateManager.appliedIncomingReadMessages.start(next: { msgIds in
-            DeliveredNotifications.clear(msgIds)
-        }))
-        subscriptions.add(context.account.postbox.combinedView(keys: [.unreadCounts(items: [.total(nil), .totalInGroup(Namespaces.PeerGroup.archive)])]).start(next: { [account = context.account] _ in
-            DeliveredNotifications.clearRead(accountId: account.id, postbox: account.postbox)
-        }))
+        subscriptions.add(DeliveredNotifications.clearRead(of: context.account))
         subscriptions.add(applyUpdateTextIfNeeded(context.account.postbox).start())
     }
 

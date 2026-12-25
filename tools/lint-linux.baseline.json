@@ -1,5 +1,5 @@
 {
-  "total": 363,
+  "total": 364,
   "packages": [
     "ApiCredentials",
     "AppAnalytics",
@@ -143,7 +143,7 @@
     "DocumentXPC": ["DocumentClientCore", "DocumentContactCore", "DocumentImportCore", "DocumentMessages", "DocumentRecords", "DocumentTextCore", "DocumentXPC"],
     "EntertainmentUI": ["EmojiCatalog", "EntertainmentUI", "GifPickerState", "PickerHitTest", "PickerLifecycle"],
     "FeatureNavigation": ["FeatureNavigation"],
-    "FeatureScreensUI": ["AdminLogFacts", "AppRecovery", "CrashSignalMarker", "FeatureScreensUI", "NotificationRules"],
+    "FeatureScreensUI": ["AdminLogFacts", "AppRecovery", "CrashSignalMarker", "FeatureScreensUI", "NotificationRules", "NotificationsCore"],
     "FoundationUtils": ["FastBlur", "FoundationUtils"],
     "GalleryUI": ["FilePreviewRules", "GalleryPlayer", "GalleryRecognition", "GalleryRecognitionModel", "GalleryRules"],
     "GroupCallScreenUI": ["GroupCallScreenUI"],
