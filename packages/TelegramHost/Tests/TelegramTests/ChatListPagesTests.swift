@@ -7,6 +7,7 @@ import InputDataUI
 import LoomCore
 import LoomNavigation
 import LoomUI
+import PlatformServices
 import Postbox
 import SwiftSignalKit
 import TelegramContext
@@ -16,6 +17,15 @@ import TelegramScreenBackend
 @testable import TelegramStart
 import TelegramUtils
 import XCTest
+
+private final class Click: DesktopInputHost {
+    let currentEvent: DesktopInputEvent?, mouseLocation = CGPoint(x: 20, y: 20), pressedMouseButtons = 0, idleTime: TimeInterval = 0
+    let keyboardLanguages: [String] = [], keyboardLanguage: String? = nil, keyboardSelectionDidChange = Notification.Name("ClickKeyboardSelectionDidChange")
+
+    init(in window: PlatformWindow) { currentEvent = DesktopInputEvent(typeMask: PlatformEventKind.mouseUp.mask, kind: .mouseUp, hostWindow: window, location: mouseLocation) }
+
+    func postEvent(_ event: DesktopInputEvent, atStart: Bool) {}
+}
 
 extension AccountMediaTests {
     private static let window = PortableWindow(size: TelegramStart.size)
@@ -56,8 +66,8 @@ extension AccountMediaTests {
         return record[key]
     }
 
-    private func texts(_ page: LoomScreenController, _ list: String, _ key: String) -> [String] {
-        (field(page.loomView?.runtime.value(of: "data"), list)?.asList ?? []).map { field($0, key)?.text ?? "" }
+    private func texts(_ page: LoomScreenController, _ list: String, _ key: String, of slot: String = "data") -> [String] {
+        (field(page.loomView?.runtime.value(of: slot), list)?.asList ?? []).map { field($0, key)?.text ?? "" }
     }
 
     private func edit(_ change: @escaping (Transaction) -> Void) { _ = Self.outcome(Self.account.postbox.transaction(change)) }
@@ -211,5 +221,49 @@ extension AccountMediaTests {
         XCTAssertTrue(binding.saved == new && !binding.deleted)
         scope.result(nil)
         XCTAssertTrue(binding.saved == nil && binding.deleted)
+    }
+
+    func testTheQuickSwitcherListsTheLastChatsAndTheAccounts() throws {
+        for chat in [Self.friend, Self.bob] { Self.chatList.addRecentlyUsedPeer(peerId: chat) }
+        let chats = try self.page("quick.switcher"), accounts = try self.page("quick.switcher", state: ["mode": "accounts"])
+        XCTAssertTrue(settles { texts(chats, "recent", "title", of: "list") == ["Bob Marley", "Alice Cooper"] })
+        XCTAssertTrue(settles { texts(accounts, "peers", "title", of: "list") == ["Media Lab"] })
+    }
+
+    func testASignInOnAWebsiteOffersTheAccounts() throws {
+        let account = Self.account!, bot = try XCTUnwrap(Self.outcome(account.postbox.loadedPeerWithId(Self.bob)).value), me = try XCTUnwrap(Self.outcome(account.postbox.loadedPeerWithId(account.peerId)).value)
+        let data = LoginWidgetData(domain: "example.com", bot: EnginePeer(bot), clientData: nil, flags: [], subject: .url(url: "https://example.com", inAppOrigin: nil), userIdHint: account.peerId)
+        let page = try self.page("auth.loginwidget", state: ["prompt": ["domain": "example.com", "bot": "Bob"]], native: ["login": LoginWidgetBinding(data: data)]), id = String(account.id.int64)
+        XCTAssertTrue(settles { texts(page, "items", "name", of: "accounts") == ["Media Lab"] })
+        XCTAssertEqual(field(page.loomView?.runtime.value(of: "accounts"), "preferred")?.text, id)
+
+        let call = LoomCall(origin: page.loomView) { _, _ in }, widget = try XCTUnwrap(hooks().loginWidget(call)), usual = Platform.current
+        XCTAssertTrue(widget.bot.id == Self.bob && widget.userIdHint == account.peerId)
+        Self.window.root.addSubview(page.view)
+        Platform.install(Platform.headless(input: DesktopInput(host: Click(in: Self.window))))
+        defer {
+            LoomMenuPresenter.closeAll()
+            Platform.install(usual)
+            page.view.removeFromSuperview()
+        }
+        widget.chooseAccount([(account, me, true)], "accountPicked", id, call)
+        XCTAssertTrue(LoomMenuPresenter.isShown)
+    }
+
+    func testANewGroupComesBackOnlyToThePageThatAskedForIt() throws {
+        let pages = Self.main.pages, asking = try self.page("chatlist.savedpeers"), other = try self.page("chatlist.savedpeers"), id = Self.group
+        var created: [PeerId] = []
+        for (top, expected) in [(asking, [id]), (other, [id])] {
+            pages.push(top)
+            XCTAssertTrue(settles { pages.controller === top })
+            hooks().createSupergroup("Lab chat", LoomCall(origin: asking.loomView) { _, _ in }) { created.append($0) }
+            XCTAssertTrue(settles { (pages.controller as? LoomScreenController)?.screenId == "group.create" })
+            let form = try XCTUnwrap(pages.controller as? LoomScreenController)
+            XCTAssertEqual(form.loomView?.runtime.value(of: "name"), "Lab chat")
+            XCTAssertEqual(form.loomView?.runtime.value(of: "supergroup"), true)
+            form.onPublish?(.list([.string(String(id.toInt64()))]))
+            _ = Self.outcome(Signal<Bool, NoError>.single(true) |> deliverOnMainQueue)
+            XCTAssertEqual(created, expected)
+        }
     }
 }
