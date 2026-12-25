@@ -1,3 +1,4 @@
+import AppWiring
 import FoundationUtils
 import InputDataUI
 import LoomCompiler
@@ -26,6 +27,17 @@ final class StartLibrariesTests: XCTestCase {
             XCTAssertFalse(names.isEmpty, folder)
             for name in names { XCTAssertNotNil(Bundle.main.path(forResource: name, ofType: nil), name) }
         }
+    }
+
+    func testMessagesGetTheIconsOfTheApp() {
+        let usual = LoomImageNames.named
+        defer { LoomImageNames.named = usual }
+
+        AppHooks.install { nil }
+        for (name, side) in ["Icon_Quote": 10, "Icon_CopyCode": 16, "Icon_Small_Chevron_Down": 16] {
+            XCTAssertEqual(LoomImageNames.named(name)?.size, CGSize(width: side, height: side), name)
+        }
+        XCTAssertNil(LoomImageNames.named("no such icon"))
     }
 
     func testDocumentsGetTheDatesOfTheApp() {
