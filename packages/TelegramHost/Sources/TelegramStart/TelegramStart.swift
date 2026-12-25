@@ -135,6 +135,7 @@ public final class TelegramStart {
         }
         context = account.map { StartContext($0, shared: shared, window: window, environment: environment) }
         main = context.map { MainWindow($0, window: window) }
+        StartPlugins.activate(context, shared)
         navigation.view.isHidden = main != nil
         if main == nil { window.rootController = navigation }
         guard context != nil, let screen, !open(screen, state: state) else { return }

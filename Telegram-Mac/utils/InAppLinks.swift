@@ -13,6 +13,7 @@ import TelegramMedia
 import WalletContext
 import WebAppUI
 import AppAnalytics
+import AppWiring
 import LockdownMode
 import SettingsUI
 import FeatureNavigation

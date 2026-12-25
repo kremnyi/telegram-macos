@@ -4,7 +4,7 @@ import PackageDescription
 
 let hostLibrary = Context.environment["LOOM_HOST_LIBRARY"] ?? Context.packageDirectory + "/../Loom/Devkit/gpui/target/release"
 let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
-let packages = ["ApiCredentials", "AppWiring", "AuthUI", "FeatureNavigation", "InlineStickerLayer", "InputDataUI", "LocalAnimations", "LoomAppKit", "LoomCompilerXPC", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "PlatformIsolation", "SettingsUI", "SharedCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
+let packages = ["ApiCredentials", "AppWiring", "AuthUI", "FeatureNavigation", "HiddenChats", "InlineStickerLayer", "InputDataUI", "LocalAnimations", "LockdownMode", "LoomAppKit", "LoomCompilerXPC", "LoomPlugins", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "PlatformIsolation", "SettingsUI", "SharedCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
 
 let shared = ["AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatInputPanel", "ChatListUI", "ChatModeTypes", "ChatUI", "InstantPageRendering", "MediaRecorder", "SceneEffects"]
 
@@ -81,18 +81,23 @@ let package = Package(
             .product(name: "ApiCredentials", package: "ApiCredentials"),
             .product(name: "AppWiring", package: "AppWiring"),
             .product(name: "FeatureNavigation", package: "FeatureNavigation"),
+            .product(name: "HiddenChats", package: "HiddenChats"),
             .product(name: "InlineStickerLayer", package: "InlineStickerLayer"),
             .product(name: "InputDataUI", package: "InputDataUI"),
             .product(name: "IsolatedProcess", package: "PlatformIsolation"),
+            .product(name: "LockdownMode", package: "LockdownMode"),
             .product(name: "LoomCompiler", package: "Loom"),
             .product(name: "LoomCore", package: "Loom"),
             .product(name: "LoomNavigation", package: "Loom"),
+            .product(name: "LoomPlugins", package: "LoomPlugins"),
+            .product(name: "LoomTelegramAPI", package: "LoomTelegramAPI"),
             .product(name: "LoomUI", package: "Loom"),
             .product(name: "LottiePlayer", package: "LottiePlayer"),
             .product(name: "MediaRecorder", package: "MediaRecorder"),
             .product(name: "PlatformServices", package: "PlatformServices"),
             .product(name: "SceneEffects", package: "SceneEffects"),
             .product(name: "SharedCore", package: "SharedCore"),
+            .product(name: "TelegramContext", package: "TelegramContext"),
             .product(name: "TelegramEngineBackend", package: "TelegramCoreBackend"),
             .product(name: "TelegramHelpers", package: "TelegramHelpers"),
             .product(name: "TelegramMedia", package: "TelegramMedia"),

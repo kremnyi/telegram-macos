@@ -18,6 +18,7 @@ import LoomTelegram
 import AssistantStudio
 import LoomUpdates
 import AIAssistantUI
+import AppWiring
 import TelegramCoreBackend
 import WebAppUI
 import ChatListUI

@@ -13,7 +13,6 @@ import QrStudioUI
 import PreviewSenderUI
 import FeatureNavigation
 import FeatureScreensUI
-import HiddenChats
 import LocalAgent
 import AIAssistantUI
 import ModelPreviewUI
@@ -58,10 +57,6 @@ import TelegramUtils
 extension AccountContext {
     func telegramReadLibraries(grants: Set<TelegramReadPermission> = []) -> LoomLibraries {
         TelegramReadLibrary.make(backend: LoomTelegramEngineReadBackend(engine: engine, accountManager: sharedContext.accountManager, visibility: LoomAppDataAccountHooks.visibility(account)), grants: grants)
-    }
-
-    func loomTelegramReadBackend(visibility: Signal<HiddenChatsVisibility, NoError>) -> LoomTelegramEngineReadBackend {
-        LoomTelegramEngineReadBackend(engine: engine, accountManager: sharedContext.accountManager, visibility: visibility |> map(\.readVisibility))
     }
 }
 

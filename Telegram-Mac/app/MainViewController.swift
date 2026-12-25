@@ -7,6 +7,7 @@ import SwiftSignalKit
 import Strings
 import NewsUI
 import AIAssistantUI
+import AppWiring
 import LocalAgent
 import ChatListUI
 import PrivateCallScreen

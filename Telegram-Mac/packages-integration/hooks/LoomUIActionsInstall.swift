@@ -228,7 +228,6 @@ let telegramLoomLibraries: LoomLibraries = {
         guard args.count == 2, let raw = Int64(args[0].text), (0..<(1 << 59)).contains(raw), let thread = Int64(args[1].text) else { return }
         _ = ForumUI.openTopic(thread, peerId: PeerId(raw), context: context, animated: true)
     }
-    accountAction("navigate.plugins") { context, _, _ in SettingsPluginHooks.open?(context) }
     accountAction("navigate.loomDeveloper") { context, _, _ in if DeveloperLoomTools.showsInGeneralSettings { LoomDeveloperWindow.open(context: context) } }
     libraries.implementAction("navigate.external") { args, _ in execute(inapp: .external(link: args[0].text, false)) }
     accountAction("navigate.username") { context, args, _ in
