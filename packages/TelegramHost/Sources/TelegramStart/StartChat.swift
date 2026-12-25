@@ -1,7 +1,6 @@
 import AppWiring
 import Foundation
 import ChatCore
-import ChatHistoryModel
 import ChatInputPanel
 import ChatModeTypes
 import ChatUI
@@ -23,7 +22,6 @@ enum StartChat {
                                                   isEntertainmentSidebarVisible: { StartContext.panes(in: $0)?.showsEmoji == true }))
         installEntertainment { _, _, _, _, _ in }
         ChatNavigationHooks.install(AppHooks.navigation)
-        ChatHistoryModelHooks.installChat()
         MediaRecorderHooks.installChat()
         var chat = AppHooks.chat
         chat.updateForumSidebarPane = { [weak windows] context, owner, page, open in
