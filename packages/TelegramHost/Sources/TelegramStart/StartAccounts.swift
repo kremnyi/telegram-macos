@@ -2,6 +2,7 @@ import ApiCredentials
 import AppWiring
 import BuildConfig
 import EncryptionProvider
+import FeatureScreensUI
 import Foundation
 import MTProtoRustEngine
 import PlatformServices
@@ -19,6 +20,7 @@ final class StartFolder {
     private static let own = "telegram.folder", kept: Set<String> = [own, "lock", "links.socket"]
 
     let url: URL, key: AppEncryptionParameters, encryption: ValueBoxEncryptionParameters?
+    let crashFolder: String, previousCrash: CrashMarker?
     var openLink: ((String) -> Void)? { didSet { received([]) } }
     private var waiting: [String]
     private let hold: (lock: PlatformFileLock, listener: AnyObject?), secretsObservation = WalletSecrets.closeOnLock()
@@ -28,22 +30,29 @@ final class StartFolder {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let arrivals = ValuePipe<[String]>(), hold = try StartLinks.hold(folder, links: links, openLinks: arrivals.putNext, warn: warn)
         if isNew { _ = PlatformFiles.save([], to: folder.appendingPathComponent(Self.own)) }
-        if Self.isOwn(folder) {
+        let owned = Self.isOwn(folder)
+        if owned {
             guard performPendingLocalWipe(rootPath: folder.path, keeping: Self.kept, deleteDeviceKey: { _ in DatabaseKey.forget(in: folder, secrets: Platform.current.secrets) }) != .failed else { throw DatabaseKey.Failure.unerased }
             DispatchQueue.global(qos: .utility).async { _ = removeLocalWipeLeftovers(rootPath: folder.path) }
         }
         let temporary = folder.appendingPathComponent("temp/app")
         try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: temporary.path)
+        crashFolder = owned ? folder.path : temporary.path
+        armCrashMarker(folder: crashFolder)
         (key, encryption) = try DatabaseKey.open(in: folder, secrets: Platform.current.secrets, warn: warn)
         (url, waiting, self.hold) = (folder, links, hold)
         WalletSecrets.open(in: folder)
         let logger = Logger(rootPath: folder.path, basePath: folder.path + "/logs")
-        TempBox.initializeShared(basePath: folder.path, processType: "app", launchSpecificId: .random(in: 0 ... .max))
-        temporaryMediaFolder = TempBox.shared.tempDirectory().path + "/"
         logger.logToConsole = false
         logger.logToFile = UserDefaults.standard.bool(forKey: "enablelogs")
         Logger.setSharedLogger(logger)
+        previousCrash = takeCrashMarker(folder: crashFolder) { message in
+            logger.log("CrashRecovery", message)
+            warn(message)
+        }
+        TempBox.initializeShared(basePath: folder.path, processType: "app", launchSpecificId: .random(in: 0 ... .max))
+        temporaryMediaFolder = TempBox.shared.tempDirectory().path + "/"
         _ = arrivals.signal().start(next: { [weak self] in self?.received($0) })
     }
 

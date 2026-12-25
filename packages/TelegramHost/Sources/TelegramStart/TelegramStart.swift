@@ -1,5 +1,6 @@
 import ApiCredentials
 import AppWiring
+import FeatureScreensUI
 import Foundation
 import FoundationUtils
 import Localization
@@ -17,10 +18,12 @@ public final class TelegramStart {
     public static let size = CGSize(width: 900, height: 640)
 
     public let window: PortableWindow
+    private let folder: StartFolder
     public var unopened: String? { app?.unopened }
     private let screenScale = StartScale(frame: .zero)
-    private var app: StartApp?
+    private(set) var app: StartApp?
     private var lock: StartLock?
+    private(set) var recovery: CrashRecoveryWindowController?
     private var waiting: [(StartApp) -> Void] = []
 
     public static var home: URL { StartFolder.home }
@@ -43,6 +46,7 @@ public final class TelegramStart {
         ApiEnvironment.ownFolder = folder
         DateUtils.setDateLocalizationFunc { _NSLocalizedString($0) }
         let folder = try StartFolder(folder, links: links, warn: warn), language = AppLanguage(in: folder.url)
+        self.folder = folder
         System.updateScaleFactor(Platform.current.screens.main?.backingScaleFactor ?? System.backingScale)
         window = PortableWindow(size: size)
         window.backingScaleFactor = System.backingScale
@@ -55,6 +59,7 @@ public final class TelegramStart {
         #endif
         StartMenuKeys.install(menuKeys, in: window)
         let open = { [unowned self] (encryption: ValueBoxEncryptionParameters) in
+            armCrashMarker(folder: folder.crashFolder)
             let app = StartApp(folder, encryption: encryption, window: window, scale: screenScale.scale, isDark: isDark, usesTestServers: usesTestServers, language: language, warn: warn)
             self.app = app
             waiting.forEach { $0(app) }
@@ -62,7 +67,34 @@ public final class TelegramStart {
             lock?.close()
             lock = nil
         }
-        if let encryption = folder.encryption { open(encryption) } else { lock = StartLock(folder, window: window, isDark: isDark, warn: warn, opened: open) }
+        let resume = { [weak self] in
+            guard let self else { return }
+            recovery = nil
+            if let encryption = folder.encryption {
+                open(encryption)
+            } else {
+                armCrashMarker(folder: folder.crashFolder)
+                lock = StartLock(folder, window: window, isDark: isDark, warn: warn, opened: open)
+            }
+        }
+        if folder.previousCrash?.isInstantCrash == true {
+            StartLock.connect(window, isDark: isDark)
+            recovery = CrashRecoveryWindowController(in: window) { choice in
+                guard choice == .resetLocalData else { return resume() }
+                if folder.erase() { return AppLock.startOver(relaunches: folder.relaunches) }
+                warn("The local data in \(folder.url.path) can't be reset")
+                resume()
+            }
+            if let content = recovery?.content {
+                let bounds = window.root.bounds
+                content.frame = CGRect(x: (bounds.width - content.frame.width) / 2, y: 0, width: content.frame.width, height: bounds.height)
+                content.autoresizingMask = [.height, .minXMargin, .maxXMargin]
+                window.root.addSubview(content)
+                window.makeKeyAndOrderFront(nil)
+                return
+            }
+        }
+        resume()
     }
 
     public func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil) {
@@ -79,5 +111,9 @@ public final class TelegramStart {
         if let app { action(app) } else { waiting.append(action) }
     }
 
-    public func finish() { app?.finish() }
+    public func finish() {
+        disarmCrashMarker()
+        clearCrashMarker(folder: folder.crashFolder)
+        app?.finish()
+    }
 }

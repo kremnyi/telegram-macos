@@ -45,7 +45,7 @@ let sharedInTests: [Target.Dependency] = (testDeps + macPackages).map { .product
 let rules: [Target] = [
     .target(name: "AdminLogFacts", dependencies: ["SharedCore"]),
     .testTarget(name: "AdminLogFactsTests", dependencies: ["AdminLogFacts", "SharedCore"]),
-    .target(name: "AppRecovery", dependencies: ["CrashSignalMarker", "SharedCore"]),
+    .target(name: "AppRecovery", dependencies: ["CrashSignalMarker", "PlatformServices", "SharedCore"]),
     .testTarget(name: "AppRecoveryTests", dependencies: ["AppRecovery", "SharedCore"] + markerChild),
     .target(name: "NotificationRules", dependencies: ["PlatformServices", "SharedCore"]),
     .testTarget(name: "NotificationRulesTests", dependencies: ["NotificationRules", "PlatformServices", "SharedCore"]),

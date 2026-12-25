@@ -1058,18 +1058,9 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func recoverFromCrashOnLaunchIfNeeded(containerPath: String) {
-        let marker = readCrashMarker(folder: containerPath)
+        let marker = takeCrashMarker(folder: containerPath) { Logger.shared.log("CrashRecovery", $0) }
         AppDelegate.previousRunCrashed = marker != nil
-        clearCrashMarker(folder: containerPath)
-        guard let marker = marker else {
-            return
-        }
-        Logger.shared.log("CrashRecovery", "the previous run crashed: signal \(marker.signal) after \(marker.elapsed) s, build \(marker.bundleVersion ?? "unknown"), queue \(marker.queueLabel ?? "unknown"), thread \(marker.threadName ?? "unnamed")")
-        guard marker.isInstantCrash else {
-            return
-        }
-        Logger.shared.log("CrashRecovery", "crashed on the previous launch, showing recovery")
-        disarmCrashMarker()
+        guard marker?.isInstantCrash == true else { return }
         let result = runCrashRecovery(update: crashRecoveryUpdate())
         Logger.shared.log("CrashRecovery", "result: \(result)")
         if result == .resetLocalData {
