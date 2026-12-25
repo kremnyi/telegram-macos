@@ -259,6 +259,21 @@ class TelegramPackageTests(unittest.TestCase):
                 self.assertIn(f'"{name}"', manifest, f"{folder} builds no program {name}")
                 self.assertTrue(clients, f"nothing in {folder} starts a program called {name}")
 
+    def test_linux_and_windows_get_every_helper_beside_the_program(self):
+        build = package.load(HOST / "build.py")
+        for system, machine, suffix in (("Linux", "x86_64", ""), ("Windows", "AMD64", ".exe"), ("Windows", "ARM64", ".exe")):
+            names = {name + suffix for folder, helpers in build.HELPERS.items() if (machine, folder) != ("ARM64", "MediaDecodeXPC") for name in helpers}
+            with self.subTest(system, machine=machine), tempfile.TemporaryDirectory() as scratch:
+                products, output = Path(scratch, "products"), Path(scratch, "output")
+                products.mkdir()
+                output.mkdir()
+                for file in (*names, "swiftCore.dll"):
+                    (products / file).write_text(file)
+                with patch.object(build, "run", return_value=f"{products}\n"), patch.object(build, "bash") as scripts, patch.object(build.platform, "system", return_value=system), patch.object(build.platform, "machine", return_value=machine), patch.object(build.os, "get_exec_path", return_value=[str(products)]):
+                    build.build_helpers(output, 2)
+                self.assertEqual({file.name for file in output.iterdir()}, names | ({"swiftCore.dll"} if suffix else set()))
+                self.assertEqual([call.args[0] for call in scripts.call_args_list], ["loom-media/build.sh", "tlottie/build.sh", "tinyasr/build.sh"])
+
     def test_every_file_the_description_names_is_there(self):
         app = package.App(HOST)
         build = package.load(app.script)

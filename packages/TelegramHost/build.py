@@ -51,9 +51,8 @@ def call_engine(system, jobs):
 
 
 def helper_packages():
-    if platform.system() != "Windows":
-        return list(HELPERS)
-    return ["LiveCaptions", "ModelPreviewUI"] + ([] if platform.machine().lower() == "arm64" else ["MediaDecodeXPC"])
+    without_films = platform.system() == "Windows" and platform.machine().lower() == "arm64"
+    return [package for package in HELPERS if not (without_films and package == "MediaDecodeXPC")]
 
 
 def build_helper(output, jobs, package, name, suffix=""):
@@ -76,10 +75,8 @@ def build_helpers(output, jobs):
     windows, packages = platform.system() == "Windows", helper_packages()
     if windows:
         copy_swift_runtime(output)
-    else:
-        bash("loom-media/build.sh")
-        run("sh", ROOT / "core-xprojects/tlottie/build.sh")
-    bash("tinyasr/build.sh")
+    for library in ("loom-media", "tlottie", "tinyasr"):
+        bash(f"{library}/build.sh")
     if "MediaDecodeXPC" in packages and not any(FFMPEG.glob("*/include/libavformat/avformat.h")):
         run(sys.executable, "-B", *([FFMPEG.with_name("ffmpeg_windows.py"), FFMPEG / "x64"] if windows else [CALLS, FFMPEG, "--ffmpeg"]), "--jobs", jobs)
     for package in packages:
