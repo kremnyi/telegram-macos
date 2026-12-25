@@ -1,5 +1,4 @@
 import ChatCore
-import ChatHistoryModel
 import ChatInputPanel
 import ChatModeTypes
 import ChatUI
@@ -22,7 +21,6 @@ enum StartChat {
                                                   isEntertainmentSidebarAvailable: { _ in false }, updateEntertainmentSidebar: { _ in }))
         SceneEffectsHooks.install(.placeholder)
         ChatNavigationHooks.install(ChatNavigationHooks())
-        ChatHistoryModelHooks.installChat()
         MediaRecorderHooks.installChat()
         ChatHistoryUIHooks.install(history())
         LinkHooks.install(LinkHooks(callbackLink: { StartChatLink.text($0, $1) }, openExternalLink: { StartChatLink.web($0, $1).open() }, markdownLink: { StartChatLink.web($0) }, externalLink: { StartChatLink.web($0, $1) },
