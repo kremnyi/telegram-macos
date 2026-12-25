@@ -56,7 +56,7 @@ let linuxTests: [String] = []
 let helperPackages: [String] = []
 let helperTests: [Target.Dependency] = []
 #else
-let helperPackages = ["GalleryUI", "HiddenChats", "PlatformIsolation"]
+let helperPackages = ["GalleryUI", "HiddenChats", "OnDeviceSpeech", "PlatformIsolation"]
 let helperTests: [Target.Dependency] = [
     .product(name: "ApiCredentials", package: "ApiCredentials"),
     .product(name: "AvatarEditorUI", package: "AvatarEditorUI"),
@@ -69,6 +69,7 @@ let helperTests: [Target.Dependency] = [
     .product(name: "IsolatedProcess", package: "PlatformIsolation"),
     .product(name: "MediaRecorder", package: "MediaRecorder"),
     .product(name: "ModelPreviewGLTF", package: "ModelPreviewUI"),
+    .product(name: "OnDeviceSpeech", package: "OnDeviceSpeech"),
     .product(name: "SettingsUI", package: "SettingsUI"),
     .product(name: "TelegramApi", package: "TelegramEngine"),
     .product(name: "TelegramCallsCore", package: "TelegramCallsCore"),

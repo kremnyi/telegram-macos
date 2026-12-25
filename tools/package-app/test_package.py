@@ -196,6 +196,7 @@ class DescriptionTests(unittest.TestCase):
 class TelegramPackageTests(unittest.TestCase):
     def test_the_app_and_every_helper_of_the_build_script_are_packed(self):
         app = package.App(HOST)
+        self.assertIn(package.PROGRAM("DocumentRecognitionService"), app.programs)
         helpers = package.load(HOST / "build.py").HELPERS
         self.assertEqual(app.programs, [package.PROGRAM(name) for name in ("Telegram", *(name for names in helpers.values() for name in names))])
         for folder, names in helpers.items():
@@ -205,6 +206,23 @@ class TelegramPackageTests(unittest.TestCase):
                 clients = [source for source in (root / "Sources").rglob("*.swift") if source.parent.name != name and f'"{name}"' in source.read_text("utf-8")]
                 self.assertIn(f'"{name}"', manifest, f"{folder} builds no program {name}")
                 self.assertTrue(clients, f"nothing in {folder} starts a program called {name}")
+
+    def test_the_helpers_are_put_beside_the_program(self):
+        build = package.load(HOST / "build.py")
+        for step, suffix, packages in ((build.build_helpers, "", list(build.HELPERS)), (build.build_windows_helpers, ".exe", ["DocumentXPC", "ModelPreviewUI"])):
+            with self.subTest(step.__name__), tempfile.TemporaryDirectory() as scratch:
+                products, output = Path(scratch, "products"), Path(scratch, "output")
+                products.mkdir()
+                output.mkdir()
+                names = [name for folder in packages for name in build.HELPERS[folder]]
+                for name in names:
+                    (products / (name + suffix)).write_text(name)
+                (products / "swiftCore.dll").write_text("runtime")
+                with patch.object(build, "run", return_value=f"{products}\n") as run, patch.object(build.os, "get_exec_path", return_value=[str(products)]):
+                    step(output, 2)
+                commands = [call.args for call in run.call_args_list]
+                self.assertEqual({file.name: file.read_text() for file in output.iterdir()}, {name + suffix: name for name in names} | ({"swiftCore.dll": "runtime"} if suffix else {}))
+                self.assertEqual([command[command.index("--product") + 1] for command in commands if "--product" in command], names)
 
     def test_every_file_the_description_names_is_there(self):
         app = package.App(HOST)

@@ -20,7 +20,7 @@ FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/package-app"))
 from package import app_information
-HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "ModelPreviewUI": ["ModelPreviewService"], "TelegramXPC": ["LottieRenderService"]}
+HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService", "DocumentRecognitionService"], "ImageDecodeXPC": ["ImageDecodeService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "ModelPreviewUI": ["ModelPreviewService"], "TelegramXPC": ["LottieRenderService"]}
 
 
 def run(*command, cwd=PACKAGE, output=None, **environment):
@@ -36,19 +36,21 @@ def call_engine(system, jobs):
     return next(CALL_ENGINE.glob(library)).parent
 
 
-def build_helper(output, jobs, package, name, suffix=""):
+def build_helper(output, jobs, package, name, suffix="", *options):
     folder = ROOT / "packages" / package
-    flags = ["--manifest-cache", "none", "--configuration", "release", "--jobs", jobs]
+    flags = ["--manifest-cache", "none", "--configuration", "release", "--jobs", jobs, *options]
     run("swift", "build", *flags, "--product", name, cwd=folder)
     binaries = Path(run("swift", "build", *flags, "--show-bin-path", cwd=folder, output=subprocess.PIPE).strip())
     shutil.copy2(binaries / (name + suffix), output)
 
 
-def build_windows_helper(output, jobs):
-    build_helper(output, jobs, "ModelPreviewUI", "ModelPreviewService", ".exe")
+def build_windows_helpers(output, jobs):
+    for package in ("DocumentXPC", "ModelPreviewUI"):
+        for name in HELPERS[package]:
+            build_helper(output, jobs, package, name, ".exe", "-Xcxx", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH")
     runtime = next((Path(path) for path in os.get_exec_path() if (Path(path) / "swiftCore.dll").is_file()), None)
     if runtime is None:
-        sys.exit("Add the Swift runtime folder to PATH to build ModelPreviewService")
+        sys.exit("Add the Swift runtime folder to PATH to build the helpers")
     for library in runtime.glob("*.dll"):
         shutil.copy2(library, output)
 
@@ -104,7 +106,7 @@ def main():
     resources = [*(ROOT / "Resources/tgs").rglob("*.tgs"), *(file for folder in ("notifies", "premium", "sounds") for file in (ROOT / "Resources" / folder).glob("[!.]*")), *(ROOT / "Resources/data" / name for name in ("PhoneCountries.txt", "builtin-wallpaper-svg", "mime-types.txt", "countries")), ROOT / "Telegram-Mac/Assets.xcassets/AppIcon.appiconset/Logo_64.png"]
     files = [ROOT / "Telegram-Mac/en.lproj", *resources]
     if system == "Windows":
-        build_windows_helper(output, options.jobs)
+        build_windows_helpers(output, options.jobs)
         for file in [*files, library / "loom_gpui.dll", calls / "call_engine.dll", *(engine / "native/target/release").glob("*.dll")]:
             (shutil.copytree if file.is_dir() else shutil.copy2)(file, output / file.name, **({"dirs_exist_ok": True} if file.is_dir() else {}))
     else:

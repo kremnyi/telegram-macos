@@ -34,7 +34,7 @@ The tray icon (`StartTray`) follows the switch in General Settings. A click on i
 
 ## Build and run
 
-Install what [the engine](../../tools/engine/README.md), [Loom's desktop kit](../Loom/Devkit/desktop/README.md) and [the call library](../../core-xprojects/calls/README.md#build) need, with its submodules, and stage the engine once. The first build also builds the call library and the 3D model helper. On Windows the build copies the Swift runtime DLLs from PATH so the isolated helper can load them. On Linux it also builds FFmpeg and the helpers for photos, video, audio, documents and animations. The helpers use the release configuration even in a debug build:
+Install what [the engine](../../tools/engine/README.md), [Loom's desktop kit](../Loom/Devkit/desktop/README.md) and [the call library](../../core-xprojects/calls/README.md#build) need, with its submodules, and stage the engine once. The first build also builds the call library, the 3D model helper and the document helpers, one of which reads the text in photos. On Windows the build copies the Swift runtime DLLs from PATH so the isolated helper can load them. On Linux it also builds FFmpeg and the helpers for photos, video, audio and animations. The helpers use the release configuration even in a debug build:
 
 ```sh
 python3 -B tools/engine/stage.py <folder>
@@ -45,6 +45,8 @@ packages/TelegramHost/.build/debug/Telegram
 On Windows run the script with `python`. It prints where `Telegram.exe` is: SwiftPM can't make the link `.build/debug` there without extra rights. Take the Swift toolchain without assertions, as the engine's README says; the usual one stops while it compiles `TelegramCoreBackend`.
 
 PDF files get no preview outside the Mac yet, and a GIF can't be sent as a film: nothing there draws the one or writes the other.
+
+On Linux, install Tesseract 5 and language data to read text in photos. For English on Debian or Ubuntu, install `tesseract-ocr` and `tesseract-ocr-eng`. Without them the helper can still read QR codes. Windows uses the text recognition languages installed in the system.
 
 | Option | Effect |
 |---|---|
