@@ -20,6 +20,8 @@ public final class ApiEnvironment {
     private static let groupContainerLock = NSLock()
     private static var resolvedGroupContainer: URL?
 
+    public static var ownFolder: URL?
+
     public static var containerURL: URL? {
         let containerUrl = legacyContainerURL?.appendingPathComponent(prefix)
         if let containerUrl = containerUrl {
