@@ -5,6 +5,7 @@ import TelegramCore
 import SwiftSignalKit
 import InAppSettings
 import MediaRecorder
+import ChatInputPanel
 import ChatModeTypes
 import TelegramCallsCore
 import TelegramContext

@@ -79,6 +79,8 @@ let package = Package(
             "TelegramStart",
             .product(name: "ApiCredentials", package: "ApiCredentials"),
             .product(name: "AppWiring", package: "AppWiring"),
+            .product(name: "ChatCore", package: "ChatCore"),
+            .product(name: "ChatInputPanel", package: "ChatInputPanel"),
             .product(name: "FeatureNavigation", package: "FeatureNavigation"),
             .product(name: "InlineStickerLayer", package: "InlineStickerLayer"),
             .product(name: "InputDataUI", package: "InputDataUI"),
