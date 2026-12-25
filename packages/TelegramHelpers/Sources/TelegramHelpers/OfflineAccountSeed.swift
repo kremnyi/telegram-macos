@@ -54,7 +54,8 @@ public enum OfflineAccountSeed {
         Item(id: 9_004, fixture: "animation.mp4"),
         Item(id: 9_005, fixture: "document.pdf"),
         Item(id: 9_006, fixture: "audio.m4a"),
-        Item(id: 9_007, fixture: "sticker.tgs")
+        Item(id: 9_007, fixture: "sticker.tgs"),
+        Item(id: 9_008, fixture: "model.stl")
     ]
 
     private static func resource(_ item: Item) -> LocalFileMediaResource { LocalFileMediaResource(fileId: item.id) }
@@ -119,6 +120,8 @@ public enum OfflineAccountSeed {
                 add("", media: [file(item, mimeType: "audio/mp4", size: size(item.fixture), attributes: [.Audio(isVoice: false, duration: 3, title: "Lab Tune", performer: "Media Lab", waveform: nil), .FileName(fileName: "Lab Tune.m4a")])], tags: [.music], incoming: incoming)
             case "sticker.tgs":
                 add("", media: [file(item, mimeType: "application/x-tgsticker", size: size(item.fixture), attributes: [.Sticker(displayText: "😀", packReference: nil, maskData: nil), .FileName(fileName: "sticker.tgs")])], tags: [], incoming: incoming)
+            case "model.stl":
+                add("", media: [file(item, mimeType: "model/stl", size: size(item.fixture), attributes: [.FileName(fileName: "ring.stl")])], tags: [.file], incoming: true)
             default: break
             }
         }

@@ -91,6 +91,7 @@ let package = Package(
             .product(name: "LottiePlayer", package: "LottiePlayer"),
             .product(name: "MediaRecorder", package: "MediaRecorder"),
             .product(name: "ModelPreviewGLTF", package: "ModelPreviewUI"),
+            .product(name: "ModelPreviewService", package: "ModelPreviewUI"),
             .product(name: "PlatformServices", package: "PlatformServices"),
             .product(name: "SharedCore", package: "SharedCore"),
             .product(name: "TelegramEngineBackend", package: "TelegramCoreBackend"),
