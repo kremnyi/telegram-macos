@@ -1,5 +1,7 @@
 import AppWiring
+import ChatHistoryModel
 @testable import ChatListUI
+import ChatModeTypes
 import FeatureNavigation
 import Foundation
 import HiddenChats
@@ -192,24 +194,117 @@ extension AccountMediaTests {
         XCTAssertTrue(settles { list.filterValue.filter == Self.folder })
     }
 
-    func testThePageOfACommunityShowsItsChatsWithoutTheHiddenOnes() throws {
-        _ = Self.main
-        let id = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(7_770_300)), chats = [Self.friend, Self.bob]
-        let community = TelegramCommunity(id: id, accessHash: nil, title: "Lab town", photo: [], creationDate: 0, participationStatus: .member, flags: [.isCreator], collapsedInDialogs: nil, adminRights: nil, defaultBannedRights: nil)
-        let links = CachedCommunityData(about: nil, photo: nil, linkedPeers: chats.map { .init(peerId: $0, visible: true) }, adminsCount: nil, pendingRequests: nil, peerStatusSettings: nil)
-        let peers = try chats.reduce(into: [:]) { $0[$1] = EnginePeer(try XCTUnwrap(Self.outcome(Self.account.postbox.loadedPeerWithId($1)).value)) }
-        AppActions.register(.featureCommunityViewSnapshot) { _, request in .single(CommunityViewSnapshot(community: request.0 == id ? community : nil, cachedData: links, peers: peers, memberCounts: [:], previews: [:])) }
+    private static let community = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(7_770_300))
 
+    private func community(_ flags: TelegramCommunityFlags, chats: [PeerId], requests: Int32? = nil) throws -> LoomScreenController {
+        _ = Self.main
+        let id = Self.community, peers = try chats.reduce(into: [:]) { $0[$1] = EnginePeer(try XCTUnwrap(Self.outcome(Self.account.postbox.loadedPeerWithId($1)).value)) }
+        let community = TelegramCommunity(id: id, accessHash: nil, title: "Lab town", photo: [], creationDate: 0, participationStatus: .member, flags: flags, collapsedInDialogs: nil, adminRights: nil, defaultBannedRights: nil)
+        let links = CachedCommunityData(about: nil, photo: nil, linkedPeers: chats.map { .init(peerId: $0, visible: true, canViewHistory: true) }, adminsCount: nil, pendingRequests: requests, peerStatusSettings: nil)
+        AppActions.register(.featureCommunityViewSnapshot) { _, request in .single(CommunityViewSnapshot(community: request.0 == id ? community : nil, cachedData: links, peers: peers, memberCounts: [:], previews: [:])) }
         let page = try self.page("chatlist.community", state: ["communityId": .string(String(id.toInt64()))])
-        XCTAssertTrue(settles { texts(page, "items", "title") == ["Alice Cooper", "Bob Marley"] })
+        XCTAssertTrue(settles { texts(page, "items", "id") == chats.map { String($0.toInt64()) } })
+        return page
+    }
+
+    func testThePageOfACommunityShowsItsChatsWithoutTheHiddenOnes() throws {
+        let page = try community([.isCreator], chats: [Self.friend, Self.bob])
+        XCTAssertEqual(texts(page, "items", "title"), ["Alice Cooper", "Bob Marley"])
         XCTAssertEqual(field(page.loomView?.runtime.value(of: "data"), "title"), "Lab town")
         let dialogs = try XCTUnwrap(hooks().communityDialogs(LoomCall(origin: page.loomView) { _, _ in }))
-        XCTAssertTrue(dialogs.id == id && dialogs.admin() && dialogs.peer(Self.bob) == peers[Self.bob])
+        XCTAssertTrue(dialogs.id == Self.community && dialogs.admin() && dialogs.peer(Self.bob)?.id == Self.bob)
 
         hide([Self.friend])
         XCTAssertTrue(settles { texts(page, "items", "title") == ["Bob Marley"] })
         hide([])
         XCTAssertTrue(settles { texts(page, "items", "title").count == 2 })
+    }
+
+    private func opens(_ id: String, _ action: () throws -> Void) rethrows -> Bool {
+        let usual = LoomScreenConfiguration.missingScreen
+        var missing: String?
+        LoomScreenConfiguration.missingScreen = { missing = $0 }
+        defer { LoomScreenConfiguration.missingScreen = usual }
+        try action()
+        return settles {
+            let modal = LoomModals.controllers(in: Self.window).last as? LoomScreenModal
+            modal?.close()
+            return [missing, modal?.screen.screenId, (Self.main.pages.controller as? LoomScreenController)?.screenId].contains(id)
+        }
+    }
+
+    func testAnAdministratorOpensTheRequestsTheSettingsAndTheChoiceOfAChat() throws {
+        let page = try community([.isCreator], chats: [Self.friend], requests: 2)
+        XCTAssertTrue(settles { page.loomView?.element(id: "pending") != nil && page.loomView?.element(id: "add") != nil })
+        XCTAssertTrue(try opens("community.requests") { try press("pending", in: page) })
+        XCTAssertTrue(opens("community.edit") { page.handle("communityMenu", ["edit"]) })
+        XCTAssertTrue(try opens("app.peer_picker") { try press("add", in: page) })
+        XCTAssertTrue(opens("community.add") {
+            page.handle("communityViewChatPicked", ["-1"])
+            page.handle("communityViewChatPicked", [.string(String(Self.bob.toInt64()))])
+        })
+    }
+
+    func testTheChatsAndTheFoundMessagesOfACommunityOpen() throws {
+        let topics = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(7_770_302)), bob = String(Self.bob.toInt64())
+        edit {
+            $0.updatePeersInternal([TelegramChannel(id: topics, accessHash: nil, title: "Lab topics", username: nil, photo: [], creationDate: 0, version: 0, participationStatus: .member, info: .group(.init(flags: [])), flags: [.isForum],
+                                                    restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil,
+                                                    profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)]) { $1 }
+        }
+        let page = try community([], chats: [Self.friend, Self.bob, topics])
+        var log: [String] = []
+        AppActions.register(.chatOpen) { _, chat in log.append("chat \(chat.location.peerId.toInt64())") }
+        AppActions.register(.chatFocusMessage) { _, input in
+            log.append("message \(input.1.messageId.id) in \(input.0.toInt64())")
+            return true
+        }
+        AppActions.register(.chatFocusOrInvokeTopic) { _, input in
+            log.append("topic \(input.1) at \(input.3?.id ?? 0)")
+            return true
+        }
+        AppActions.register(.chatShowHashtagSearchMessages) { _, input in log.append("\(input.0) \(input.1)") }
+
+        page.handle("open", [.string(bob)])
+        page.set("matches", ["peers": [], "messages": [["id": .string(bob), "namespace": 0, "message": 901, "isForum": false, "threadId": 5], ["id": .string(bob), "namespace": 0, "message": 902, "isForum": true, "threadId": 5]],
+                             "loading": false, "completed": true])
+        for id in [901, 902] { page.handle("searchResult", [.string("message-\(bob)-0-\(id)")]) }
+        XCTAssertEqual(log, ["chat " + bob, "message 901 in " + bob, "topic 5 at 902"])
+
+        page.handle("globalSearch", ["#lab", "", true])
+        for (filter, entry) in [("publicPosts", "lab false"), ("myMessages", "lab true")] {
+            page.handle("searchFilter", [.string(filter)])
+            XCTAssertTrue(settles {
+                page.handle("showTaggedMessages")
+                return log.last == entry
+            })
+        }
+
+        let list = Self.chatList.mainNavigation
+        page.handle("open", [.string(String(topics.toInt64()))])
+        XCTAssertTrue(settles { chatListBinding(list.controller)?.mode == .forum(topics, true, false) })
+        list.back(animated: false)
+    }
+
+    func testTheMenusOfTheChatsOfACommunityAct() throws {
+        let page = try community([], chats: [Self.friend, Self.bob]), choice: Value = ["openInWindow"]
+        var windows: [PeerId] = []
+        AppActions.register(.chatListOpenPeerInNewWindow) { _, id in windows.append(id) }
+        func opensAWindow(for chat: PeerId) -> Bool {
+            settles {
+                guard windows.last != chat else { return true }
+                page.handle("rowMenuHover", [choice])
+                XCTAssertNotEqual(windows.last, chat)
+                page.handle("rowMenuPick", [choice])
+                return false
+            }
+        }
+        page.set("matches", ["peers": [["id": .string(String(Self.bob.toInt64())), "title": "Bob Marley"]], "messages": [], "loading": false, "completed": true])
+        page.handle("menu", [.string(String(Self.friend.toInt64()))])
+        XCTAssertTrue(opensAWindow(for: Self.friend))
+        page.handle("searchMenu", [.string("peer-\(Self.bob.toInt64())")])
+        XCTAssertTrue(opensAWindow(for: Self.bob))
+        XCTAssertEqual(Self.outcome(Self.chatList.engine.peers.recentlySearchedPeers()).value?.map(\.peer.peerId), [Self.bob])
     }
 
     func testThePageOfAFolderLinkKnowsWhichChatsCanBeShared() throws {
