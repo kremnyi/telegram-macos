@@ -14,7 +14,6 @@ import SettingsUI
 import PremiumUI
 import DataUsageUI
 import FeatureScreensUI
-import ChannelSettingsUI
 import ChatExportUI
 import GroupCallScreenUI
 import CallsUI
@@ -34,7 +33,6 @@ import InstantPageUI
 import NewsUI
 import StoriesUI
 import EntertainmentUI
-import PeerModerationUI
 import WebAppUI
 import StatisticsUI
 import LockdownDialogs
@@ -250,10 +248,7 @@ private func installFeatureNavigationAppActions() {
         if case .external = parsed.chatHistoryInAppLink { return false }
         return true
     }
-    PremiumAppActions.installLimit()
     DateSelectorAppActions.install()
-    InactiveChannelsAppActions.install()
-    ReportAppActions.install()
     BoostHooks.installFeatureInfoAction()
     AppActions.register(.featureUpdateAccountBirthday, AppActionHandlers.updateBirthday)
 }
