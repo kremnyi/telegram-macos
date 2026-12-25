@@ -67,6 +67,7 @@ let helperTests: [Target.Dependency] = [
     .product(name: "GalleryUI", package: "GalleryUI"),
     .product(name: "HiddenChats", package: "HiddenChats"),
     .product(name: "IsolatedProcess", package: "PlatformIsolation"),
+    .product(name: "LoomTelegramAPI", package: "LoomTelegramAPI"),
     .product(name: "MediaRecorder", package: "MediaRecorder"),
     .product(name: "ModelPreviewGLTF", package: "ModelPreviewUI"),
     .product(name: "SettingsUI", package: "SettingsUI"),

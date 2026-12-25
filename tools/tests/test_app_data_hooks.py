@@ -9,7 +9,12 @@ SCREENS = SOURCES / "TelegramScreenBackend/LoomAccountScreens.swift"
 HOST = SOURCES / "TelegramCoreBackend/LoomAppDataAccountHost.swift"
 APP = REPO / "Telegram-Mac/packages-integration/hooks/LoomUIContextExtensions.swift"
 PORTABLE_HOST = REPO / "packages/TelegramHost/Sources/TelegramStart/StartContext.swift"
-ENGINE_DEFAULTS = {"storeFolder", "folderSharing"}
+WIRING = REPO / "packages/AppWiring/Sources/AppWiring/AccountDataWiring.swift"
+SETTINGS_WIRING = REPO / "packages/AppWiring/Sources/AppWiring/SettingsWiring.swift"
+CALLED_DIRECTLY = {
+    "avatarName", "canSend", "clearRecentSettings", "countryFlag", "folderSharing", "languageCatalog", "languageCode", "listDate",
+    "localizationRevision", "onlineCounts", "refreshSelection", "solarTimes", "stickerName", "storeFolder", "updateMemberRank", "workspace",
+}
 
 
 def section(text, start, end):
@@ -38,10 +43,15 @@ def declared(text):
     return names
 
 
-def installed(screens, host, app):
+def installed(app):
+    wiring = section(WIRING.read_text(), "mutating func connect(", "\n    }\n}")
+    screens = SCREENS.read_text()
     assigned = (
         section(screens, "public init(context:", "package func screenHostObject")
-        + section(host, "public init(context:", "\n    }\n}")
+        + section(HOST.read_text(), "public init(wallet context:", "\n    }\n}")
+        + wiring
+        + (section(SETTINGS_WIRING.read_text(), "mutating func connectSettings(", "\n    }\n}") if "connectSettings(" in wiring else "")
+        + (section(screens, "mutating func setPages(", "\n    }") if "setPages(" in wiring else "")
         + section(app, "func makeLoomAppData()", "return LoomAppDataAccountBackend(")
     )
     names = set(re.findall(r"(?:^\s*|; |\()(?:hooks\.|self\.)?(\w+)(?: =|\) =|, )", assigned, re.M))
@@ -54,7 +64,10 @@ class AppDataHookTests(unittest.TestCase):
     def test_the_mac_app_installs_every_hook_before_the_backend_exists(self):
         hooks = declared(BACKEND.read_text())
         self.assertGreater(len(hooks), 100)
-        self.assertEqual(sorted(hooks - installed(SCREENS.read_text(), HOST.read_text(), APP.read_text()) - ENGINE_DEFAULTS), [])
+        self.assertEqual(sorted(hooks - installed(APP.read_text())), [])
+
+    def test_what_the_backend_calls_directly_is_no_hook(self):
+        self.assertEqual(sorted(CALLED_DIRECTLY & declared(BACKEND.read_text())), [])
 
     def test_the_mac_app_makes_the_backend_in_one_place(self):
         makers = sorted(
@@ -65,9 +78,9 @@ class AppDataHookTests(unittest.TestCase):
 
     def test_a_hook_that_is_not_installed_is_found(self):
         app = APP.read_text()
-        self.assertIn("hooks.deleteHiddenSpace = ", app)
-        broken = app.replace("hooks.deleteHiddenSpace = ", "let unused = ")
-        self.assertIn("deleteHiddenSpace", declared(BACKEND.read_text()) - installed(SCREENS.read_text(), HOST.read_text(), broken))
+        self.assertIn("hooks.joinConference = ", app)
+        broken = app.replace("hooks.joinConference = ", "let unused = ")
+        self.assertIn("joinConference", declared(BACKEND.read_text()) - installed(broken))
 
 
 if __name__ == "__main__":

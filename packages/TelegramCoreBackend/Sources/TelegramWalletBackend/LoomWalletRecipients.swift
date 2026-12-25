@@ -166,7 +166,7 @@ final class WalletLookup {
         host.update(peers + [owner].compactMap { $0 })
         func record(_ peer: EnginePeer, _ address: String?) -> Value {
             ["id": .peerKey(peer.id), "title": .string(host.title(peer)), "username": .optionalString(peer.addressName),
-             "address": .optionalString(address), "avatar": .string(hooks.avatarName(peer.id))]
+             "address": .optionalString(address), "avatar": .string(peer.id.avatarName)]
         }
         func records(_ results: Results) -> Value { .list(results.peers.map { record($0, results.addresses?[$0.id]) }) }
         let recipient: Value = destination.map { item in
