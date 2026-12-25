@@ -11,27 +11,22 @@ final class StartStoriesTests: XCTestCase {
     override func tearDown() {
         AppActions.unregister(.featureShowStories)
         AppActions.unregister(.featurePreloadStoryMedia)
+        AppActions.unregister(.featureShowStoryCreator)
+        AppActions.unregister(.featurePushArchivedStories)
         super.tearDown()
     }
 
-    func testTheRingOfAStoryIsAnsweredAndThePostingActionsAreNot() {
+    func testTheRingTheComposeMenuAndTheArchiveOfStoriesAreAnswered() {
         AppActions.unregister(.featureShowStories)
         XCTAssertFalse(AppActions.isRegistered(.featureShowStories))
         StartStories.install()
         XCTAssertTrue(AppActions.isRegistered(.featureShowStories))
         XCTAssertTrue(AppActions.isRegistered(.featurePreloadStoryMedia))
-        XCTAssertFalse(AppActions.isRegistered(.featureShowStoryCreator), "posting comes after the viewer")
-        XCTAssertFalse(AppActions.isRegistered(.featurePushArchivedStories))
-    }
-
-    func testTheViewerHooksAreInstalledAndTheMacOnlyOnesAnswerNothing() {
-        StartStories.install()
-        let hooks = StoriesHooks.shared
-        XCTAssertNotNil(hooks.storyViewer)
-        XCTAssertNotNil(hooks.resolveStory)
-        XCTAssertNotNil(hooks.storyViewers)
-        XCTAssertNil(hooks.storyPost)
-        XCTAssertNil(hooks.storyEditor, "posting stays with the Mac until the viewer is through")
+        XCTAssertTrue(AppActions.isRegistered(.featureShowStoryCreator))
+        XCTAssertTrue(AppActions.isRegistered(.featurePushArchivedStories))
+        XCTAssertNotNil(StoriesHooks.shared.storyViewer)
+        XCTAssertNotNil(StoriesHooks.shared.storyPost)
+        XCTAssertNotNil(StoriesHooks.shared.storyEditor)
     }
 }
 
@@ -53,11 +48,11 @@ final class StoriesInTheProgramTests: XCTestCase {
 
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
-    private func run(_ arguments: [String]) throws -> (status: Int32, texts: Set<String>, log: String) {
+    private func run(_ arguments: [String], link: String? = nil) throws -> (status: Int32, texts: Set<String>, log: String) {
         let tree = folder.appendingPathComponent("tree.json"), output = Pipe(), process = Process()
         try? FileManager.default.removeItem(at: tree)
         process.executableURL = Bundle.main.bundleURL.appendingPathComponent(Self.program)
-        process.arguments = ["--root", folder.appendingPathComponent("root").path, "--day", "--size", "900x700", "--sample", folder.path, "--wait", "9"] + arguments + ["--shot", folder.appendingPathComponent("shot.png").path, "--tree", tree.path]
+        process.arguments = [link].compactMap { $0 } + ["--root", folder.appendingPathComponent("root").path, "--day", "--size", "900x700", "--sample", folder.path, "--wait", "9"] + arguments + ["--shot", folder.appendingPathComponent("shot.png").path, "--tree", tree.path]
         process.environment = ProcessInfo.processInfo.environment.merging(["HOME": folder.path, "XDG_CONFIG_HOME": folder.path, "XDG_DATA_HOME": folder.path, "TG_OFFLINE_SEED_STORIES": "1"]) { $1 }
         process.standardError = output
         try process.run()
@@ -103,5 +98,16 @@ final class StoriesInTheProgramTests: XCTestCase {
     func testAFilmStoryOpensWithItsCaption() throws {
         let page = try texts(["--story", "7770101", "--wait", "6"])
         XCTAssertTrue(page.contains("A film from the lab"), "\(page)")
+    }
+
+    func testMyStoriesShowTheirTiles() throws {
+        let grid = try run([], link: "tg://settings/my-stories")
+        XCTAssertEqual(grid.status, 0, grid.log)
+        XCTAssertTrue(grid.texts.contains("3 stories") && grid.texts.contains("00:03"), "\(grid.texts)")
+    }
+
+    func testNewStoryOpensTheEditor() throws {
+        let page = try texts(["--tap", "header-control", "--wait", "1", "--click", "320,46", "--wait", "4"])
+        XCTAssertTrue(page.contains("Drop media to import"), "\(page)")
     }
 }

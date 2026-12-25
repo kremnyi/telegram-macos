@@ -249,6 +249,10 @@ public enum OfflineAccountSeed {
         transaction.closeHistoryRange(peerId: channelId, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
     }
 
+    private struct SavedStories: Codable {
+        let items: [Stories.StoredItem], pinnedIds: [Int32], totalCount: Int32, folders: [StoryListContextState.Folder]
+    }
+
     private static func sampleStory(peerId: PeerId, id: Int32, media: Media, text: String, timestamp: Int32, expiration: Int32) -> Stories.StoredItem {
         return .item(Stories.Item(id: id, timestamp: timestamp, expirationTimestamp: expiration, media: media, alternativeMediaList: [], mediaAreas: [], text: text, entities: [], views: nil, privacy: nil, isPinned: false, isExpired: false,
                                   isPublic: false, isCloseFriends: false, isContacts: false, isSelectedContacts: false, isForwardingDisabled: false, isEdited: false, isMy: false, myReaction: nil, forwardInfo: nil, music: nil, authorId: peerId, folderIds: nil))
@@ -294,7 +298,14 @@ public enum OfflineAccountSeed {
             messages.append(StoreMessage(id: MessageId(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: 1), customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: nil, timestamp: date, flags: [.Incoming], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: peer.id, text: "See you tomorrow", attributes: [], media: []))
             transaction.closeHistoryRange(peerId: peer.id, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
         }
+        messages.append(StoreMessage(id: MessageId(peerId: peers[0].id, namespace: Namespaces.Message.Cloud, id: 2), customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: nil, timestamp: timestamp - 60, flags: [.Incoming], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: peers[0].id, text: "", attributes: [], media: [TelegramMediaStory(storyId: StoryId(peerId: peers[0].id, id: 2), isMention: false)]))
         _ = transaction.addMessages(messages, location: .UpperHistoryBlock)
+        let media: [Media] = [storyPicture(items[0]), storyPicture(items[1]), storyFilm(items[2])]
+        let own = media.enumerated().map { sampleStory(peerId: selfId, id: Int32($0 + 1), media: $1, text: "", timestamp: timestamp - Int32($0 + 1) * 3600, expiration: expiration) }
+        let key = ValueBoxKey(length: 9)
+        key.setInt64(0, value: selfId.toInt64())
+        key.setInt8(8, value: 0)
+        CodableEntry(SavedStories(items: own, pinnedIds: [], totalCount: Int32(own.count), folders: [])).map { transaction.putItemCacheEntry(id: ItemCacheEntryId(collectionId: Namespaces.CachedItemCollection.cachedPeerStoryListHeads, key: key), entry: $0) }
         for hole in transaction.allChatListHoles(groupId: Namespaces.PeerGroup.archive) {
             transaction.replaceChatListHole(groupId: Namespaces.PeerGroup.archive, index: hole.index, hole: nil)
         }

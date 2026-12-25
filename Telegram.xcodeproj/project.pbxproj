@@ -619,7 +619,6 @@
 		140A2F188B7AD184FF9E453F /* InviteLinksUI in Frameworks */ = {isa = PBXBuildFile; productRef = A6B4714D319D69259599909A /* InviteLinksUI */; };
 		F69F3716B308E83B3DD99428 /* AvatarEditorUI in Frameworks */ = {isa = PBXBuildFile; productRef = A9BB9EA1C5498AA591AE3C21 /* AvatarEditorUI */; };
 		440D4FCF2D61E243EFA4AB47 /* StoriesUI in Frameworks */ = {isa = PBXBuildFile; productRef = A98D4E6AB0807C52D9939D93 /* StoriesUI */; };
-		7B27329A7087080525860916 /* StoriesHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C067DC7CBBA6BF3CC30396D /* StoriesHooksInstall.swift */; };
 		203539E61CF29A531AFDC6B6 /* CallsUI in Frameworks */ = {isa = PBXBuildFile; productRef = B8A8E44F7300232B017AAAB2 /* CallsUI */; };
 		29B9B2CF4D64B3C4CF4AEA48 /* SettingsUI in Frameworks */ = {isa = PBXBuildFile; productRef = F31F9758C68E1A13DB8606A5 /* SettingsUI */; };
 		4814A4962B44210D05A4FD0F /* SettingsHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = B82B79FE406ED26EC2F7FE23 /* SettingsHooksInstall.swift */; };
@@ -1801,7 +1800,6 @@
 		81B908A37B9D43EB4A8045CA /* InviteLinksUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = InviteLinksUI; path = packages/InviteLinksUI; sourceTree = "<group>"; };
 		5E82709C72741E32F51EBA8B /* AvatarEditorUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AvatarEditorUI; path = packages/AvatarEditorUI; sourceTree = "<group>"; };
 		2FD2BC3FF098C98F5A635E4E /* StoriesUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = StoriesUI; path = packages/StoriesUI; sourceTree = "<group>"; };
-		5C067DC7CBBA6BF3CC30396D /* StoriesHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = StoriesHooksInstall.swift; sourceTree = "<group>"; };
 		44F792B8755200C11C5F0E23 /* CallsUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CallsUI; path = packages/CallsUI; sourceTree = "<group>"; };
 		E290D3695C428CE372E3F646 /* SettingsUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SettingsUI; path = packages/SettingsUI; sourceTree = "<group>"; };
 		B82B79FE406ED26EC2F7FE23 /* SettingsHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsHooksInstall.swift; sourceTree = "<group>"; };
@@ -3284,7 +3282,6 @@
 				3207948EA9B8B9EFBC842BCD /* PremiumHooksInstall.swift */,
 				B82B79FE406ED26EC2F7FE23 /* SettingsHooksInstall.swift */,
 				CAE966DA56984311BA2F5233 /* StarsHooksInstall.swift */,
-				5C067DC7CBBA6BF3CC30396D /* StoriesHooksInstall.swift */,
 				241C84EEC6DE72CAF8FED0F1 /* AppLinksInstall.swift */,
 				F0FBEF6A73A2A8EABDCC2720 /* TelegramThemeHooksInstall.swift */,
 				E5E0DCAF7D2084EEA97A3FF0 /* AppActionsInstall.swift */,
@@ -4999,7 +4996,6 @@
 				6DCB4879C6F331129C3908BC /* StartupAlert.swift in Sources */,
 				C66EE0C30FDB4353A7C1C2C9 /* NotificationListenerHooksInstall.swift in Sources */,
 				4814A4962B44210D05A4FD0F /* SettingsHooksInstall.swift in Sources */,
-				7B27329A7087080525860916 /* StoriesHooksInstall.swift in Sources */,
 				C3DE885F0790451E9D758EAD /* PollResultsHooksInstall.swift in Sources */,
 				7415E10BDD9D893298084BAF /* GalleryUIHooksInstall.swift in Sources */,
 				F41C7BA10C5394E00696ADC0 /* MediaRecorderHooksInstall.swift in Sources */,
