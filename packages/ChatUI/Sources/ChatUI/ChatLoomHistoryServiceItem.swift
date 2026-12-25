@@ -136,22 +136,8 @@ final class ChatLoomHistoryServiceItem: HostedRowItem, ChatHistoryServiceRow, Ch
     }
 
     static func action(in entry: ChatHistoryEntry) -> TelegramMediaAction? {
-        guard case let .MessageEntry(message, _, _, _, _, _, _) = entry,
-              message.media.count == 1, let media = message.media.first as? TelegramMediaAction else { return nil }
-        switch media.action {
-        case .addedMembers, .removedMembers, .joinedByLink, .joinedByRequest, .joinedChannel, .peerJoined,
-             .joinedViaCommunity, .communityChanged(nil), .groupCreatorChange, .groupCreated, .photoUpdated(nil), .titleUpdated,
-             .customText, .pinnedMessageUpdated, .channelMigratedFromGroup, .groupMigratedToChannel,
-             .messageAutoremoveTimeoutUpdated, .historyScreenshot, .geoProximityReached, .setChatTheme,
-             .setSameChatWallpaper, .copyProtectionToggle, .botDomainAccessGranted, .botAppAccessGranted,
-             .botSentSecureValues, .attachMenuBotAllowed, .requestedPeer, .webViewData, .gameScore,
-             .botInvite, .managedBotCreated, .topicCreated, .topicEdited, .todoCompletions, .todoAppendTasks,
-             .pollOptionAppended, .pollOptionDeleted, .boostsApplied, .giveawayLaunched, .giveawayResults,
-             .suggestedPostSuccess, .suggestedPostRefund, .paymentSent, .paymentRefunded, .gramTransfer:
-            return media
-        default:
-            return nil
-        }
+        guard case let .MessageEntry(message, _, _, _, _, _, _) = entry, message.media.count == 1 else { return nil }
+        return message.media.first as? TelegramMediaAction
     }
 
     static func lifetimeMessage(in entry: ChatHistoryEntry) -> Message? {
@@ -168,12 +154,8 @@ final class ChatLoomHistoryServiceItem: HostedRowItem, ChatHistoryServiceRow, Ch
         return message
     }
 
-    static func handles(_ entry: ChatHistoryEntry) -> Bool {
-        action(in: entry) != nil || lifetimeMessage(in: entry) != nil || storyMentionMessage(in: entry) != nil
-    }
-
     static func make(_ size: CGSize, entry: ChatHistoryEntry, interaction: ChatInteraction, presentation: TelegramPresentationTheme, channelCommentButton: Bool? = nil, anyAction: Bool = false) -> ChatLoomHistoryServiceItem? {
-        let actionMedia = action(in: entry) ?? (anyAction ? entry.message.flatMap { $0.media.count == 1 ? $0.media.first as? TelegramMediaAction : nil } : nil)
+        let actionMedia = action(in: entry)
         let lifetime = actionMedia == nil ? lifetimeMessage(in: entry) : nil
         let storyMention = actionMedia == nil && lifetime == nil ? storyMentionMessage(in: entry) : nil
         guard anyAction || !Thread.isMainThread, actionMedia != nil || lifetime != nil || storyMention != nil,
@@ -204,7 +186,6 @@ final class ChatLoomHistoryServiceItem: HostedRowItem, ChatHistoryServiceRow, Ch
         var walletTransferData: ChatServicePayloads.WalletTransferData?
         if let media = actionMedia {
             guard let content = ChatServiceContent.make(message: message, media: media, interaction: interaction, context: context, entry: entry, theme: presentation, text: text),
-                  content.suggestChannelsData == nil, content.suggestPostHeader == nil, content.setThemeData == nil,
                   text.length > 0 else { return nil }
             if #available(macOS 10.15, *) {
                 walletTransferData = content.walletTransferData

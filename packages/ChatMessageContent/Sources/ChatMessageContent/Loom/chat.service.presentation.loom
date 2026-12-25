@@ -98,24 +98,6 @@ on copyRequest(f) {
     output = f.expired || f.timestamp + f.period < f.now ? l10n("ChatService.CopyProtection.RequestExpired") : nil
 }
 
-func twoDigits(value) = padStart(str(value), 2, "0")
-
-func callClock(t) {
-    let hours = floor(abs(t) / 3600)
-    let minutes = floor(abs(t) / 60) % 60
-    let seconds = abs(t) % 60
-    let mins = t < 0 && minutes != 0 ? "-\(minutes)" : twoDigits(minutes)
-    let secs = t < 0 && seconds != 0 ? "-\(seconds)" : twoDigits(seconds)
-    return t >= 3600 ? "\(hours):\(mins):\(secs)" : "\(mins):\(secs)"
-}
-
-on phoneCall(f) {
-    output = f.reason == "busy" ? l10n("ChatList.Service.Call.Cancelled")
-        : f.reason == "disconnect" || f.reason == "missed" ? l10n("ChatList.Service.Call.Missed")
-        : f.seconds == nil ? nil
-        : f.outgoing ? l10n("ChatList.Service.Call.outgoing", callClock(f.seconds)) : l10n("ChatList.Service.Call.incoming", callClock(f.seconds))
-}
-
 func groupCallText(f) {
     let finished = f.seconds != nil
     let duration = finished ? durationLabel(f.seconds) : ""
@@ -160,9 +142,7 @@ on memberNotice(f) {
         : f.channel ? l10n("ChatService.UserJoinedChannelByRequest", f.author) : l10n("ChatService.UserJoinedGroupByRequest", f.author)
 }
 
-on joinedChannel(f) {
-    output = ["text": l10n("ChatService.JoinedChannel"), "suggest": f.recommended > 0 && !f.hidden]
-}
+on joinedChannel { output = l10n("ChatService.JoinedChannel") }
 
 on communityChanged(f) {
     let text = !f.linked ? l10n("TextUtils.RemovedFromCommunity")
