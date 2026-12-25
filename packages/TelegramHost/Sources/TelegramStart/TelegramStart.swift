@@ -72,6 +72,7 @@ public final class TelegramStart {
         LottieRemoteHooks.install(log: warn)
         LoomScreenController.defaultLayers = .init(claims: LocalAnimationLayers.claims, make: { element, _ in LocalAnimationLayers.make(element) })
         window = PortableWindow(size: size)
+        window.minSize = CGSize(width: 380, height: 550)
         window.backingScaleFactor = System.backingScale
         window.root.addSubview(screenScale)
         navigation = LoomNavigationHost(LoomScreenHost(frame: .zero), window)

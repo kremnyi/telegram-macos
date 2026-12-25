@@ -1,4 +1,5 @@
 import Foundation
+import InputDataUI
 import LoomUI
 import LottiePlayer
 import PlatformServices
@@ -32,6 +33,8 @@ final class StartScaleTests: XCTestCase {
 
         XCTAssertEqual(System.backingScale, 1)
         XCTAssertEqual(theme.scaleFactor, 1)
+        let signIn = try XCTUnwrap(LoomScreenRegistry.entry("auth.root")).source.bundledDocument().meta
+        XCTAssertEqual(start.window.minSize, CGSize(width: signIn.dimension("minimumWindowWidth"), height: signIn.dimension("minimumWindowHeight")))
         let changes = Changes()
         let observer = NotificationCenter.default.addObserver(forName: Platform.current.application.notification(.windowDidChangeBacking), object: start.window, queue: nil) { _ in changes.count += 1 }
         defer { NotificationCenter.default.removeObserver(observer) }
