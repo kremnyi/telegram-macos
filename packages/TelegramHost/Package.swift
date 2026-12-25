@@ -159,6 +159,7 @@ let package = Package(
             .product(name: "TelegramHelpers", package: "TelegramHelpers"),
             .product(name: "TelegramMedia", package: "TelegramMedia"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
+            .product(name: "ThemeTestSupport", package: "TelegramTheme"),
             .product(name: "TelegramUtils", package: "TelegramUtils"),
         ] + platform + securityKeys + helperTests, exclude: linuxTests, linkerSettings: [.unsafeFlags(linkerFlags, .when(platforms: [.linux])), .unsafeFlags(["-Xlinker", "/STACK:8388608"], .when(platforms: [.windows]))]),
     ]
