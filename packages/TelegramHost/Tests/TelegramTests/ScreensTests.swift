@@ -233,4 +233,11 @@ final class ScreensTests: XCTestCase {
         let page = try page("--sample", folder.path, "--open", "chat.screen", "--peer", "7770002", shows: "Quarterly Report.pdf")
         XCTAssertTrue(page.isSuperset(of: ["The report", "Write a message...", "Saved Messages"]), "\(page)")
     }
+
+    func testEscapeClosesTheSearchInAChatAndThenTheChat() throws {
+        let kept = try page("--sample", folder.path, "--open", "chat.screen", "--peer", "7770002", "--key", "ctrl+f", "--wait", "3", "--key", "escape", "--wait", "1", "--key", "escape", "--wait", "1", shows: "Quarterly Report.pdf")
+        XCTAssertTrue(kept.contains("Write a message..."), "\(kept)")
+        let closed = try texts(run(["--day", "--wait", "10", "--sample", folder.path, "--open", "chat.screen", "--peer", "7770002", "--key", "ctrl+f", "--wait", "3", "--key", "escape", "--wait", "1", "--key", "escape", "--wait", "1", "--key", "escape", "--wait", "2"]).elements)
+        XCTAssertTrue(closed.contains("Saved Messages") && closed.isDisjoint(with: ["Quarterly Report.pdf", "Write a message..."]), "\(closed)")
+    }
 }

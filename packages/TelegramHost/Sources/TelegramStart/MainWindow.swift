@@ -1,4 +1,5 @@
 import ChatListUI
+import ChatUI
 import Foundation
 import InAppSettings
 import InputDataUI
@@ -15,7 +16,7 @@ final class MainWindow {
 
     init(_ context: StartContext, window: PortableWindow) {
         let empty = LoomScreens.controller("widget.emptychat", context: context) as? LoomScreenHost ?? Self.blank()
-        let pages = LoomNavigationHost(empty, window), shell = MainShellCore(context)
+        let pages = LoomNavigationHost(empty, window) { ChatController<StartContext>.binding($0)?.isPrimaryChat == true }, shell = MainShellCore(context)
         let columns = WindowColumns(frame: window.root.bounds, list: { shell.root }, content: pages,
                                     settings: .init(width: { FastSettings.leftColumnWidth }, setWidth: FastSettings.updateLeftColumnWidth,
                                                     isNarrow: { FastSettings.isMinimisize }, setNarrow: { FastSettings.isMinimisize = $0 }), cursor: { _ in "resizeLeftRight" })
