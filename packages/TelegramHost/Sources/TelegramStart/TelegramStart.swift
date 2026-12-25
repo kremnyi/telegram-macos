@@ -69,6 +69,7 @@ public final class TelegramStart {
         StartTheme.install { [shared] in shared.baseSettings.liteMode }
         LottieRemoteHooks.install(log: warn)
         LoomScreenController.defaultLayers = .init(claims: LocalAnimationLayers.claims, make: { element, _ in LocalAnimationLayers.make(element) })
+        installLoomStoreHooks()
         window = PortableWindow(size: size)
         navigation = LoomNavigationHost(LoomScreenHost(frame: .zero), window)
         navigation.defaultEmpty.barTitle = ""

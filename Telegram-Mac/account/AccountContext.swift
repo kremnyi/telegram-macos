@@ -21,7 +21,6 @@ import TelegramUtils
 import WalletContext
 import WalletUI
 import HTMLBubbles
-import LoomStore
 import TelegramCoreBackend
 #else
 import TelegramContextShare
@@ -64,7 +63,6 @@ final class AccountContext: AccountContextBase {
         }))
     }
 
-    lazy var loomStore: LoomStore = LoomStorePostbox.makeStore(postbox: self.account.postbox)
     lazy var loomAppData: LoomAppDataAccountBackend = self.makeLoomAppData()
     let dockControl: DockControl
     #endif
