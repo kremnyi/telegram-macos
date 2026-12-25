@@ -84,6 +84,9 @@ final class StartApp {
         window.root.addSubview(navigation.view)
         window.makeKeyAndOrderFront(nil)
         navigation.viewDidAppear(false)
+        shared.showUpgrade = { [window] progress, running in
+            DatabaseUpgradeOverlay.update(progress, upgrading: running, in: window)
+        }
         shared.observeSettings()
         subscriptions.add(language.follow(shared.accountManager))
         followAppearance(isDark, scale)
@@ -122,6 +125,7 @@ final class StartApp {
         storyToOpen = story.map { PeerId($0) }
         let accounts = shared.openAccounts!
         presence = AccountPresence(accounts, isLocked: { [shared] in shared.lock.state.isLocked })
+        subscriptions.add((accounts.states |> deliverOnMainQueue).start(next: { [window] _ in DatabaseUpgradeOverlay.existing(in: window)?.dismiss() }))
         subscriptions.add(accounts.signIns.start(next: { [weak self] request in
             self?.show(request)
             #if DEBUG || SAMPLE_ACCOUNT
