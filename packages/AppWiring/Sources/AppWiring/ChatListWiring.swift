@@ -27,6 +27,7 @@ extension LoomAppDataAccountHooks {
             return ChatListRowItem.dialogFields(peer: item.renderedPeer.peer?._asPeer(), peerId: item.renderedPeer.peerId, messages: item.messages.map { $0._asMessage() },
                                                 renderedPeer: item.renderedPeer, pinned: item.chatListIndex.pinningIndex != nil, muted: item.isMuted, context: context)
         }
+        communityDialogs = binding("communityDialogs") { (d: ChatListUI.CommunityDialogs) in (d.id, d.feed, d.previous, d.cache, d.message, d.peer, { d.admin }, d.remember, { ChatListRowItem.dialogClock }) }
         sharedFolder = binding("sharedFolder") { (scope: SharedFolderBinding) in
             var slug: String?, updates: ChatFolderUpdates?, filter: ChatListFilter?
             switch scope.content {
