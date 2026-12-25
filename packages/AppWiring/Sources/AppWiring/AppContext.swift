@@ -6,6 +6,7 @@ import Foundation
 import HiddenChats
 import InlineStickers
 import InputDataUI
+import LoomStore
 import PlatformServices
 import Postbox
 import SwiftSignalKit
@@ -23,6 +24,7 @@ open class AppContext<Shared: SharedAccountContextProtocol>: AccountContextCore<
     public let fetchManager: FetchManager
     public let inlinePacksContext: InlineStickersContext
     public let reactions: Reactions
+    public private(set) lazy var loomStore = LoomStorePostbox.makeStore(postbox: account.postbox)
     public private(set) lazy var inAppPurchaseManager: any InAppPurchaseManagerProtocol = InAppPurchaseManager(engine: engine)
 
     private let chatThemesValue = Promise<[(ChatTheme, TelegramPresentationTheme)]>([])
