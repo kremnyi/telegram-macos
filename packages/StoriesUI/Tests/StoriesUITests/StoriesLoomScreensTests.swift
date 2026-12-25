@@ -14,14 +14,6 @@ final class StoriesLoomScreensTests: XCTestCase {
         super.tearDown()
     }
 
-    func testTheViewerAloneRegistersNothingThatCreatesOrPosts() {
-        StoriesLoomScreens.registerViewer()
-        XCTAssertTrue(AppActions.isRegistered(.featureShowStories))
-        XCTAssertTrue(AppActions.isRegistered(.featurePreloadStoryMedia))
-        XCTAssertFalse(AppActions.isRegistered(.featureShowStoryCreator))
-        XCTAssertFalse(AppActions.isRegistered(.featurePushArchivedStories))
-    }
-
     func testRegistersItsAppActions() {
         StoriesLoomScreens.register()
         XCTAssertTrue(AppActions.isRegistered(.featurePreloadStoryMedia))

@@ -25,7 +25,6 @@ import InputDataUI; import LoomPlugins
 import LoomUI
 import InstantPageRendering
 import InstantPageUI
-import StoriesUI
 import EntertainmentUI
 import WebAppUI
 import StatisticsUI
@@ -89,7 +88,7 @@ func installLoomScreens() {
             aiWidgetHooks.renderHTMLWidgetSnapshot = HTMLWidgetSnapshot.render
             AIAssistantWidgetHooks.install(aiWidgetHooks)
         },
-        InstantPageInlineViews.install, StoriesLoomScreens.register, WebAppLoomScreens.register, WalletLoomScreens.register,
+        InstantPageInlineViews.install, WebAppLoomScreens.register, WalletLoomScreens.register,
     ]
     screens.forEach { $0() }
 }
@@ -184,13 +183,6 @@ private func installStarsAppActions() {
 
 private func installBrowserAppActions() {
     AppActions.register(.browserOpenInvoice) { presentBrowserInvoice(context: $0, invoice: $1.0, slug: $1.1, window: $1.2, analyticsContext: $1.3, completion: $1.4) }
-    registerForAccount(.browserUploadStory) { context, input in
-        let (source, botPeer, text, window) = input
-        _ = (Sender.generateMedia(for: .init(path: source), account: context.account, isSecretRelated: false, isUniquelyReferencedTemporaryFile: false) |> deliverOnMainQueue).startStandalone(next: { media, _ in
-            LoomScreens.present("stories.privacy", context: context, state: ["caption": .string(text ?? "")], native: ["post": StoryPostMedia(context: context, presentation: theme, reason: .upload(media, .init(botPeer)))], window: window)
-        })
-    }
-
 }
 
 private func presentBrowserInvoice(context: any AccountContextProtocol, invoice: TelegramMediaInvoice, slug: String, window: PlatformWindow, analyticsContext: AnalyticsContext, completion: @escaping (String) -> Void) {

@@ -189,25 +189,3 @@ extension AccountContext {
         return LoomAppDataAccountBackend(engine: engine, hooks: hooks)
     }
 }
-
-func makeStorySearchMapHost(coordinate: PlatformCoordinate, appearance: PlatformAppearance) -> LoomHostProvider? {
-    guard let map = Platform.current.makePreviewMap(showsPitchControl: false, showsBuildings: false), let host = map.host as? LoomHost else { return nil }
-    return StorySearchMap(map, host: host, coordinate: coordinate, appearance: appearance)
-}
-
-private final class StorySearchMap: LoomHostedControl {
-    private let map: PlatformPreviewMap
-
-    init(_ map: PlatformPreviewMap, host: LoomHost, coordinate: PlatformCoordinate, appearance: PlatformAppearance) {
-        self.map = map
-        super.init(host)
-        map.host.frame = CGRect(x: 0, y: 0, width: 350, height: 200)
-        map.setAppearance(isDark: appearance == .dark)
-        map.focus(coordinate, span: 0.005, animated: false)
-        map.setPin(PlatformMapPin(.icon(PlatformImage(TelegramThemeHooks.shared.darkAppearance().icons[.locationMapPin]))), at: coordinate)
-    }
-
-    override func update(_ element: Element, theme: LoomTheme, animated: Bool) {
-        map.setAccessibilityLabel(element.style.accessibilityLabel)
-    }
-}

@@ -35,6 +35,7 @@ import Postbox
 import PreviewSenderUI
 import QrStudioUI
 import StarsUI
+import StoriesUI
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
@@ -63,6 +64,7 @@ public enum AppHooks {
             panel?.update(with: chatInteraction)
             panel?.prepareForPresentation()
         }
+        hooks.showSingleStory = { StoryModalController.ShowSingleStory(context: $0, storyId: $1, initialId: $2, emptyCallback: $3, analyticsContext: $4, waiting: ambientInlineWait($0.window)) }
         hooks.addForumMembers = { selectForumMembers(context: $0, peerId: $1) }
         hooks.makeForumSidebarRows = { makeTopicRows($0, select: $1) }
         hooks.editForumTopic = { peerId, data, threadId, context in ForumUI.editTopic(peerId, data: data, threadId: threadId, context: context) }
