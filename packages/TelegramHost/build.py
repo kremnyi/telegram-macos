@@ -20,7 +20,7 @@ FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/package-app"))
 from package import ARCHITECTURES, app_information
-HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "LiveCaptions": ["LiveCaptionsService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "ModelPreviewUI": ["ModelPreviewService"], "TelegramXPC": ["LottieRenderService"]}
+HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService", "DocumentRecognitionService"], "ImageDecodeXPC": ["ImageDecodeService"], "LiveCaptions": ["LiveCaptionsService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "ModelPreviewUI": ["ModelPreviewService"], "TelegramXPC": ["LottieRenderService"]}
 NEWER_VISUAL_STUDIO = ["-Xcxx", "-D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH"]
 
 

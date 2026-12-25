@@ -36,7 +36,7 @@ The tray icon (`StartTray`) follows the switch in General Settings. A click on i
 
 ## Build and run
 
-Install what [the engine](../../tools/engine/README.md), [Loom's desktop kit](../Loom/Devkit/desktop/README.md) and [the call library](../../core-xprojects/calls/README.md#build) need, with its submodules, and stage the engine once. The first build also builds the call library, in a few minutes, the speech library, FFmpeg and the helpers, and puts them beside the program, `ModelPreviewService` for 3D models among them. On Windows it copies the Swift runtime DLLs from PATH, so that the helpers can load them. `LiveCaptionsService` writes the captions of a call and needs `submodules/tinyasr`, whose models take 700 MB. `MediaDecodeService` reads films and sounds and needs [FFmpeg's tools](../../core-xprojects/ffmpeg/README.md), so on Windows it is built for x64 only, and so is the speech library, which gets the sound of a voice message from it. On Windows the scripts of the libraries run in the `bash` of Git for Windows. On Linux there are also the helpers that read photos and documents and draw animations; on Windows these are still missing. The helpers are always built as release, because a debug one needs several seconds for a photo:
+Install what [the engine](../../tools/engine/README.md), [Loom's desktop kit](../Loom/Devkit/desktop/README.md) and [the call library](../../core-xprojects/calls/README.md#build) need, with its submodules, and stage the engine once. The first build also builds the call library, in a few minutes, the speech library, FFmpeg and the helpers, and puts them beside the program, `ModelPreviewService` for 3D models among them. On Windows it copies the Swift runtime DLLs from PATH, so that the helpers can load them. `LiveCaptionsService` writes the captions of a call and needs `submodules/tinyasr`, whose models take 700 MB. `MediaDecodeService` reads films and sounds and needs [FFmpeg's tools](../../core-xprojects/ffmpeg/README.md), so on Windows it is built for x64 only, and so is the speech library, which gets the sound of a voice message from it. On Windows the scripts of the libraries run in the `bash` of Git for Windows. On Linux there are also the helpers that read photos, the text in them and documents, and draw animations; on Windows these are still missing. The helpers are always built as release, because a debug one needs several seconds for a photo:
 
 ```sh
 python3 -B tools/engine/stage.py <folder>
@@ -47,6 +47,8 @@ packages/TelegramHost/.build/debug/Telegram
 On Windows run the script with `python`. It prints where `Telegram.exe` is: SwiftPM can't make the link `.build/debug` there without extra rights. Take the Swift toolchain without assertions, as the engine's README says; the usual one stops while it compiles `TelegramCoreBackend`.
 
 PDF files get no preview outside the Mac yet, and a GIF can't be sent as a film: nothing there draws the one or writes the other.
+
+On Linux, install Tesseract 5 and its language data to read the text in photos, on Debian or Ubuntu `tesseract-ocr` and `tesseract-ocr-eng` for English. Without them only QR codes are read.
 
 | Option | Effect |
 |---|---|
