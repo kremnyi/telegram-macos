@@ -44,6 +44,7 @@ public extension LoomAppDataAccountHooks {
 
     mutating func connect(_ context: any AppAccountContext) {
         let account = context.account
+        connectFeatureScreens(context)
         copyPollText = { text, entities in
             if !copyPollTextWithEmoji(text, entities: entities) { Platform.current.pasteboard.copy(text) }
         }

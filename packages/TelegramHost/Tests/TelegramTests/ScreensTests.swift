@@ -147,7 +147,7 @@ final class ScreensTests: XCTestCase {
 
     func testARowOpensItsPageOrSaysThatThePageIsNotInTheProgram() throws {
         let missing: Set = ["An error occurred. Please try again later.", "Saved Messages"]
-        for (row, expected) in [("clearCache", ["Storage Usage", "MAXIMUM CACHE SIZE"] as Set), ("changePhoneNumber", missing), ("setPasscode", missing)] {
+        for (row, expected) in [("clearCache", ["Storage Usage", "MAXIMUM CACHE SIZE"] as Set), ("changePhoneNumber", missing), ("setPasscode", ["Turn Passcode On"])] {
             XCTAssertEqual(try texts(shown("--sample", folder.path, "--wait", "6", "--open", "settings.logout", "--tap", row, "--wait", "2")).intersection(expected), expected, row)
         }
     }

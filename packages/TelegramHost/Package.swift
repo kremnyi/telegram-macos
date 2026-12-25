@@ -94,6 +94,7 @@ let package = Package(
             .product(name: "TelegramHelpers", package: "TelegramHelpers"),
             .product(name: "TelegramMedia", package: "TelegramMedia"),
             .product(name: "TelegramUtils", package: "TelegramUtils"),
+            .product(name: "ThemeTestSupport", package: "TelegramTheme"),
         ] + platform, exclude: linuxTests),
     ]
 )
