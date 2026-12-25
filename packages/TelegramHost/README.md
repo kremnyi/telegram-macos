@@ -9,6 +9,8 @@ A screen needs no code here. It opens when its package is a dependency of `Teleg
 
 `StartShared` and `StartContext` are the shared and the account context of this program. Almost everything in them comes from `SharedAccountCore` and `AccountContextCore` in `TelegramContext`, the base classes of the Mac app's contexts too.
 
+The program keeps the media of every open account within the storage limit and the times of the settings, and warns when less than 5 GB of the disk are free (`DataUsageUI`). `MemoryPressureMonitor` in `TelegramContext` gives memory back when the system is short of it or nobody uses the app.
+
 The account databases are encrypted. Their key is in the keyring of the desktop. Without a keyring the key is in a file that only the user can read, and the program says so when it makes the file.
 
 The program uses Telegram's test servers unless it gets `--production`.

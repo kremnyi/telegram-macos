@@ -1,4 +1,5 @@
 import AuthUI
+import DataUsageUI
 import Foundation
 import FoundationUtils
 import InputDataUI
@@ -32,6 +33,7 @@ public final class TelegramStart {
     private let subscriptions = DisposableSet()
     private var signIn: SignIn?
     private var context: StartContext?
+    private var memory: MemoryPressureMonitor?
     private lazy var environment = LoomUIEnvironment(themeKey: { ObjectIdentifier(theme) }, retheme: { $0.theme = StartTheme.look(theme) }) { [libraries] in libraries.context() }
 
     public static func takeLinks(from arguments: inout [String]) -> [String] {
@@ -74,6 +76,8 @@ public final class TelegramStart {
 
     public func start(first screen: String = "settings.general", sample: String? = nil) {
         let accounts = shared.openAccounts!
+        memory = MemoryPressureMonitor(shared)
+        subscriptions.add(CacheStorageEnforcement.enforce(accounts))
         subscriptions.add(accounts.signIns.start(next: { [weak self] request in
             self?.show(request)
             #if DEBUG

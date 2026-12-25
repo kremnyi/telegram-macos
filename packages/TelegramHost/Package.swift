@@ -4,7 +4,7 @@ import PackageDescription
 
 let hostLibrary = Context.environment["LOOM_HOST_LIBRARY"] ?? Context.packageDirectory + "/../Loom/Devkit/gpui/target/release"
 let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
-let packages = ["ApiCredentials", "AuthUI", "InputDataUI", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "SettingsUI", "SharedCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramTheme", "TelegramUtils"]
+let packages = ["ApiCredentials", "AuthUI", "DataUsageUI", "InputDataUI", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "SettingsUI", "SharedCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramTheme", "TelegramUtils"]
 
 #if os(Linux)
 let linux: [Target.Dependency] = [.product(name: "PlatformLinux", package: "PlatformServices")]
@@ -25,6 +25,7 @@ let package = Package(
         .target(name: "TelegramStart", dependencies: [
             .product(name: "ApiCredentials", package: "ApiCredentials"),
             .product(name: "AuthUI", package: "AuthUI"),
+            .product(name: "DataUsageUI", package: "DataUsageUI"),
             .product(name: "EncryptionProvider", package: "TelegramEngine"),
             .product(name: "InputDataUI", package: "InputDataUI"),
             .product(name: "LoomCore", package: "Loom"),

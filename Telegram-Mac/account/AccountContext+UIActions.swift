@@ -11,7 +11,6 @@ import TelegramContext
 import ChatHistoryModel
 import ChatModeTypes
 import ChatListUI
-import DataUsageUI
 import InputDataUI
 import PremiumUI
 import TelegramCoreBackend
@@ -52,10 +51,6 @@ extension AccountContext {
 
     func presentStarsDisabledAlert() {
         LoomAppUI.toast(L.chatReaction.starsDisabled, for: self.window)
-    }
-
-    func presentOutOfMemoryWarning(freeSpace: UInt64) {
-        showOutOfMemoryWarning(freeSpace: freeSpace, context: self)
     }
 
     func navigateToThread(_ threadId: MessageId, fromId: MessageId) {

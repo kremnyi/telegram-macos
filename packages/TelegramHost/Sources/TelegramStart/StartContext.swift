@@ -51,6 +51,7 @@ final class StartContext: AccountContextCore<StartShared>, AccountContextProtoco
         repliesPeerId = account.testingEnvironment ? test_repliesPeerId : prod_repliesPeerId
         super.init(engine: TelegramEngine(account: account), sharedContext: shared, window: window)
         observePremiumProducts(.single([]))
+        warnAboutLowDiskSpace()
     }
 
     func updateMessagesPrivacy(noPaidMessages: SelectivePrivacySettings, globalSettings: GlobalPrivacySettings) {}
