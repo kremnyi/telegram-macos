@@ -1,7 +1,11 @@
 import ApiCredentials
 import AppWiring
+import ChatCore
+@testable import ChatInputPanel
+import FeatureNavigation
 import Foundation
 import ImageDecodeXPC
+import InlineStickerLayer
 import InputDataUI
 import IsolatedProcess
 import LoomCore
@@ -9,6 +13,7 @@ import LoomUI
 import MediaRecorder
 import PlatformServices
 import Postbox
+import SceneEffects
 import SwiftSignalKit
 import TelegramCore
 import TelegramHelpers
@@ -409,6 +414,58 @@ final class AccountMediaTests: XCTestCase {
         XCTAssertTrue(Self.wait(5) { (100 ..< 150).allSatisfy { !Self.files.fileExists(atPath: temporaryMediaFolder + "\($0).mp4") } })
     }
 
+    func testAPageKeepsItsValuesForTheNextStartAndASensitivePageHasNoStore() throws {
+        let recent = Value.record(["kind": "query", "id": "query:plush", "name": "Plush"])
+        let open = { (id: String) throws -> (context: StartContext, page: LoomScreenController) in
+            let environment = LoomUIEnvironment {
+                var context = LoomUIContext(theme: .light, localize: { $0 })
+                context.libraries = StartLibraries.registry { _, _ in nil }
+                return context
+            }
+            let context = StartContext(Self.account, shared: Self.shared, window: PortableWindow(size: CGSize(width: 800, height: 600)), environment: environment)
+            let page = try XCTUnwrap(LoomScreens.modal(id, context: context)).screen
+            _ = page.view
+            return (context, page)
+        }
+        StartTheme.install { .standart }
+        installLibraries()
+        let first = try open("stars.marketplace")
+        XCTAssertEqual(first.page.loomView?.runtime.value(of: "recents"), .list([]))
+        first.page.set("data", .record(["ready": true, "market": true, "query": "Plush", "listingCount": 1]))
+        first.page.set("query", "Plush")
+        first.page.handle("rememberQuery")
+        XCTAssertTrue(Self.wait { first.page.loomView?.runtime.value(of: "recents") == .list([recent]) })
+        let card = try open("payments.card")
+        withExtendedLifetime(card) {
+            XCTAssertNotNil(card.page.account)
+            XCTAssertNil(LoomScreenController.storeLibraries?(card.page))
+        }
+
+        try needs("LoomAssetService")
+        NotificationCenter.default.post(name: Platform.current.application.notification(.willTerminate), object: nil)
+
+        let next = try open("stars.marketplace")
+        XCTAssertTrue(Self.wait { next.page.loomView?.runtime.value(of: "recents") == .list([recent]) })
+    }
+
+    func testTheLockedSendButtonOfSlowModeShowsTheTimeLeft() {
+        StartTheme.install { .standart }
+        let environment = LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) }, window = PortableWindow(size: CGSize(width: 800, height: 600))
+        InputDataUIHooks.install(InputDataUIHooks(mainWindow: { window }, loomEnvironment: { _ in environment }))
+        let interaction = ChatInteraction(chatLocation: .peer(Self.account.peerId), context: StartContext(Self.account, shared: Self.shared, window: window, environment: environment))
+        let end = Int32(Date().timeIntervalSince1970) + 60
+        interaction.update { $0.updatingHeader { $0.slowMode = SlowMode(validUntil: end, timeout: 90) } }
+        let notice = { window.root.subviews.compactMap { ($0 as? LoomView)?.runtime.value(of: "text")?.asString }.last }
+        XCTAssertNil(notice())
+
+        ChatInputSendModel.slowModeTap(interaction, anchor: .init(view: window.root, rect: CGRect(x: 700, y: 500, width: 30, height: 30)))
+        XCTAssertEqual(notice(), slowModeTooltipText(90))
+        XCTAssertTrue(Self.wait { (50 ... 60).contains { notice() == slowModeTooltipText($0) } })
+        XCTAssertNotEqual(notice(), slowModeTooltipText(90))
+    }
+
+    private func installLibraries() { _ = StartLibraries(Self.shared, window: PortableWindow(size: CGSize(width: 800, height: 600))) }
+
     private func showAccount() -> StartContext {
         StartTheme.install { .standart }
         let environment = LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) }
@@ -456,5 +513,40 @@ final class AccountMediaTests: XCTestCase {
 
         AppHooks.install { nil }
         VideoRecorderPresentationHooks.shared.closeModal()
+    }
+
+    func testTheEffectOfACustomReactionPlaysToItsEnd() throws {
+        let file = { (id: Int64, pack: StickerPackReference?) in
+            TelegramMediaFile(fileId: MediaId(namespace: Namespaces.Media.CloudFile, id: id), partialReference: nil, resource: Self.photoId, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil,
+                              mimeType: "image/webp", size: nil, attributes: [.CustomEmoji(isPremium: false, isSingleColor: false, alt: "🔥", packReference: pack)], alternativeRepresentations: [])
+        }
+        let emoji = file(9_100, nil), side = CGSize(width: 24, height: 24)
+        _ = Self.outcome(Self.account.postbox.transaction { $0.storeMediaIfNotPresent(media: emoji) })
+        installLibraries()
+        let context = showAccount(), hooks = SceneEffectsHooks.shared, window = PortableWindow(size: CGSize(width: 200, height: 200))
+        XCTAssertNotNil(hooks.customReactionFallbackData())
+        XCTAssertEqual([nil, .id(id: 1, accessHash: 0), .id(id: 773_947_703_670_341_676, accessHash: 0)].map { hooks.isDefaultStatusesPack(file(9_101, $0)) }, [false, false, true])
+        let sticker = try XCTUnwrap(hooks.inlineStickerContent(context, 9_100, nil).make?(side) as? InlineStickerItemLayer)
+        XCTAssertTrue(Self.wait { sticker.file == emoji })
+        XCTAssertEqual(sticker.size, side)
+        XCTAssertEqual(sticker.isPlayable, true)
+
+        var ends = 0
+        let effect = try XCTUnwrap(FeatureSceneEffectsHooks.reactionSlot(frame: window.root.bounds, context: context, fileId: 9_100) { ends += 1 }), view = try XCTUnwrap(effect.view as? LoomView)
+        window.root.addSubview(view)
+        XCTAssertTrue(Self.wait(20) {
+            view.updateNow()
+            return ends > 0
+        })
+        XCTAssertEqual(ends, 1)
+        XCTAssertNil(view.superview)
+
+        let reaction = AvailableReactions.Reaction(isEnabled: true, isPremium: false, value: .builtin("🔥"), title: "", staticIcon: emoji, appearAnimation: emoji, selectAnimation: emoji, activateAnimation: emoji, effectAnimation: emoji, aroundAnimation: emoji, centerAnimation: nil)
+        for (reactions, plays) in [([], false), ([reaction], true)] {
+            context.reactions.installAvailable(AvailableReactions(hash: 0, reactions: reactions))
+            let loaded = try XCTUnwrap(Self.outcome(hooks.loadCustomReactionFileAndAnimation(context, 9_100, side)).value)
+            XCTAssertEqual(loaded.0, emoji)
+            XCTAssertEqual(loaded.1 != nil, plays)
+        }
     }
 }

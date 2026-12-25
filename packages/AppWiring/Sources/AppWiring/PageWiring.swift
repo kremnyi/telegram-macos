@@ -18,6 +18,7 @@ import Postbox
 import PremiumUI
 import PreviewSenderUI
 import QrStudioUI
+import SceneEffects
 import SwiftSignalKit
 import TelegramCore
 import TelegramMedia
@@ -29,6 +30,8 @@ public extension AppHooks {
         FeatureNavigationHooks.install(featureNavigation)
         PollResultsHooks.install(pollResultsHooks())
         GroupCallScreenUIHooks.install(groupCallHooks())
+        SceneEffectsHooks.install(sceneEffectsHooks())
+        installLoomStoreHooks()
         installTranslation()
         WallpaperHooks.install(WallpaperHooks(makeChatPreview: { context in
             let interaction = ChatInteraction(chatLocation: .peer(PeerId(0)), context: context, disableSelectAbility: true)

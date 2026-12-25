@@ -5,6 +5,7 @@ import Foundation
 import InputDataUI
 import Localization
 import LockdownDialogs
+import LoomAssetHelper
 import LoomCore
 import LoomSignalBridge
 import LoomTelegram
@@ -57,6 +58,7 @@ final class StartLibraries {
     init(_ shared: StartShared, window: PortableWindow) {
         self.window = window
         AppHooks.install { StartContext.current }
+        IsolatedLoomAssets.install()
         data = LoomAppDataAppBackend(accountManager: shared.accountManager, hooks: LoomAppDataAppHooks(
             theme: AppData.theme, locale: AppData.locale,
             info: { LoomAppInfo(name: "Telegram", channel: "portable", liquidGlass: false) },

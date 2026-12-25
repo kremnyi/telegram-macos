@@ -19,7 +19,7 @@ FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "tools/package-app"))
 from package import app_information
-HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "TelegramXPC": ["LottieRenderService"]}
+HELPERS = {"DocumentXPC": ["DocumentService", "DocumentFastService"], "ImageDecodeXPC": ["ImageDecodeService"], "LoomCompilerXPC": ["LoomAssetService"], "MediaDecodeXPC": ["MediaDecodeService", "MediaDecodeStandbyService"], "TelegramXPC": ["LottieRenderService"]}
 
 
 def run(*command, cwd=PACKAGE, output=None, **environment):

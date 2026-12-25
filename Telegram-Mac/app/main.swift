@@ -136,7 +136,6 @@ let hookInstallers: [() -> Void] = [
     installLoomEngines,
     installInterfaceDirection,
     installLoomAgentScreens,
-    installLoomStoreHooks,
     LoomEditorTools.install
 ]
 hookInstallers.forEach { $0() }
