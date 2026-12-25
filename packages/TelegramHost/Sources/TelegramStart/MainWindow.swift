@@ -41,6 +41,7 @@ final class MainWindow {
         panes.follow()
         panes.prepare(first)
         panes.open()
+        context.sharedContext.showRunning(in: context)
         appearance.applyTheme()
         DispatchQueue.main.async { shell.preloadNews() }
     }

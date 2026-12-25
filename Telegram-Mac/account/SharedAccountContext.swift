@@ -106,7 +106,7 @@ final class SharedAccountContext: SharedAccountContextBase {
             #endif
         }, closed: { [weak self] id in
             #if !SHARE
-            if let self, self.getAudioPlayer()?.account.id == id { self.endInlinePlayer(animated: false) }
+            self?.accountClosed(id)
             #endif
         }, upgrading: { progress, _ in displayUpgradeProgress(progress) }, cleanup: {
             managedCleanupAccounts(networkArguments: networkArguments, accountManager: accountManager, rootPath: rootPath, auxiliaryMethods: telegramAccountAuxiliaryMethods, encryptionParameters: encryptionParameters)

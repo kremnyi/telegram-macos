@@ -82,6 +82,7 @@ private func presentCallScreen(_ session: PCallSession, source: WindowSource?) {
 
     let screen = sharedContext.peerCall.flatMap { $0.onCompletion != nil ? $0 : nil } ?? PeerCallScreen(external: arguments, isConference: session.isIncomingConference)
     screen.update(arguments: arguments)
+    screen.window?.setAccessibilityTitle(session.peer?.displayTitle)
     screen.show(source: source, animated: true)
     session.window = screen.window
     screen.contextObject = session

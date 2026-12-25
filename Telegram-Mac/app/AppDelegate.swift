@@ -953,7 +953,7 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
                     LaunchTimeline.mark("context.accountContextCreated")
                     #endif
                     if restricted { return .restricted(context) }
-                    let applicationContext = AuthorizedApplicationContext(window: window, context: context, launchSettings: settings ?? LaunchSettings.defaultSettings, callSession: sharedContext.getCrossAccountCallSession(), groupCallContext: sharedContext.getCrossAccountGroupCall(), inlinePlayerContext: sharedContext.getCrossInlinePlayer(), folders: folders)
+                    let applicationContext = AuthorizedApplicationContext(window: window, context: context, launchSettings: settings ?? LaunchSettings.defaultSettings, folders: folders)
                     #if DEBUG
                     LaunchTimeline.mark("context.created")
                     LaunchTimeline.observeNetwork(account.network.connectionStatus)

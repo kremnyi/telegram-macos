@@ -99,7 +99,7 @@ final class AuthorizedApplicationContext: NSObject {
         appearance.applyTheme()
     }
 
-    init(window: Window, context: AccountContext, launchSettings: LaunchSettings, callSession: PCallSession?, groupCallContext: GroupCallContext?, inlinePlayerContext: InlineAudioPlayer?, folders: ChatListFolders?) {
+    init(window: Window, context: AccountContext, launchSettings: LaunchSettings, folders: ChatListFolders?) {
         self.context = context
         RemoteAnimations.shared.attach(account: context.account)
         EmojiPanelStore.shared.warm()
@@ -142,9 +142,7 @@ final class AuthorizedApplicationContext: NSObject {
         if let folders { panes.show(folders, layout: context.layout) }
         split.layout()
         panes.prepare(launchSettings.navigation)
-        if let callSession { showNavigationCall(callSession, in: context) }
-        if let groupCallContext { showNavigationCall(groupCallContext, in: context) }
-        inlinePlayerContext?.show(in: rightController)
+        context.sharedContext.showRunning(in: context)
         panes.follow()
     }
 
