@@ -4,7 +4,7 @@ import PackageDescription
 
 let hostLibrary = Context.environment["LOOM_HOST_LIBRARY"] ?? Context.packageDirectory + "/../Loom/Devkit/gpui/target/release"
 let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
-let packages = ["ApiCredentials", "AppWiring", "AuthUI", "CallsUI", "FeatureNavigation", "HiddenChats", "InputDataUI", "LocalAnimations", "LockdownMode", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "MediaDecodeXPC", "PlatformIsolation", "SettingsUI", "SharedCore", "TelegramCallsCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
+let packages = ["ApiCredentials", "AppAnalytics", "AppWiring", "AuthUI", "CallsUI", "FeatureNavigation", "HiddenChats", "InputDataUI", "LocalAnimations", "LockdownMode", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "MediaDecodeXPC", "PlatformIsolation", "PreviewSenderUI", "SettingsUI", "SharedCore", "TelegramCallsCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
 
 let shared = ["AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatInputPanel", "ChatListUI", "ChatModeTypes", "ChatUI", "EntertainmentUI", "FeatureScreensUI", "InstantPageRendering", "MediaRecorder", "SceneEffects"]
 
@@ -112,7 +112,12 @@ let package = Package(
         .testTarget(name: "TelegramTests", dependencies: [
             "TelegramStart",
             .product(name: "ApiCredentials", package: "ApiCredentials"),
+            .product(name: "AppAnalytics", package: "AppAnalytics"),
             .product(name: "AppWiring", package: "AppWiring"),
+            .product(name: "ChatCore", package: "ChatCore"),
+            .product(name: "ChatListUI", package: "ChatListUI"),
+            .product(name: "ChatModeTypes", package: "ChatModeTypes"),
+            .product(name: "ChatUI", package: "ChatUI"),
             .product(name: "FeatureNavigation", package: "FeatureNavigation"),
             .product(name: "FeatureScreensUI", package: "FeatureScreensUI"),
             .product(name: "HiddenChats", package: "HiddenChats"),
@@ -125,6 +130,7 @@ let package = Package(
             .product(name: "LottiePlayer", package: "LottiePlayer"),
             .product(name: "MediaRecorder", package: "MediaRecorder"),
             .product(name: "PlatformServices", package: "PlatformServices"),
+            .product(name: "PreviewSenderUI", package: "PreviewSenderUI"),
             .product(name: "SharedCore", package: "SharedCore"),
             .product(name: "TelegramApi", package: "TelegramEngine"),
             .product(name: "TelegramCallsCore", package: "TelegramCallsCore"),

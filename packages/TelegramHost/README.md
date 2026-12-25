@@ -19,7 +19,7 @@ The media files are encrypted too. Their key is in the encrypted database of the
 
 The program uses Telegram's test servers unless it gets `--production`.
 
-A crash leaves a marker in the folder and a report in `Telegram Crash Reports` in the data folder of the user ([crash reports](../../docs/CRASH_REPORTS.md#on-linux)); a clean end removes the marker.
+A crash leaves a marker in the folder and a report in `Telegram Crash Reports` in the data folder of the user ([crash reports](../../docs/CRASH_REPORTS.md#on-linux)); a clean end removes the marker. The next start offers the report above the chat list.
 
 Shortcuts changed on the Keyboard Shortcuts page are kept for the next start: `KeyboardShortcutsCatalog.install()` gives the list and the store to both apps. Two keys that the Mac takes from its menu bar are in `StartMenuKeys`: Ctrl+Q ends the program and Ctrl+M minimises the window.
 
