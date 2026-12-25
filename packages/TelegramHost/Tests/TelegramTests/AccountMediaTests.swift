@@ -718,6 +718,33 @@ final class AccountMediaTests: XCTestCase {
 
     func testAnInstalledPluginReadsAChatAndNothingOfItWhenItIsHidden() throws {
         try needs("LoomCompileService")
+        func start(_ program: String, _ arguments: [String] = []) throws {
+            let process = Process(), errors = Pipe(), output = Pipe(), input = Pipe()
+            process.executableURL = URL(fileURLWithPath: program)
+            process.arguments = arguments
+            (process.standardError, process.standardOutput, process.standardInput) = (errors, output, input)
+            try process.run()
+            try input.fileHandleForWriting.close()
+            print("DIAG error", String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).prefix(1500))
+            print("DIAG output", String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).prefix(3000))
+            process.waitUntilExit()
+            print("DIAG", program, process.terminationStatus, process.terminationReason.rawValue)
+        }
+        for name in ["LoomAssetService", "LoomCompileService"] { try start(Self.programs.appendingPathComponent(name).path) }
+        try start("/usr/bin/ldd", [Self.programs.appendingPathComponent("LoomCompileService").path])
+        print("DIAG folders", (try Self.files.contentsOfDirectory(atPath: Self.programs.path)).filter { $0.contains("LoomTelegram_") || $0.contains("LoomCompiler") })
+        var note: String?
+        DispatchQueue.global().async {
+            for source in ["Text(\"a\")", "import telegram\nstate messages = [] from telegram.chats.lastMessages(\"1\", 5)\nText(\"Clock\")"] {
+                let start = Date()
+                do {
+                    _ = try LoomPluginPackage.compileIsolated(source, "documents/main.loom") { path, _ in throw LoomPluginError.unavailable(path) }
+                    print("DIAG compiled", Date().timeIntervalSince(start))
+                } catch { print("DIAG failed", error, Date().timeIntervalSince(start)) }
+            }
+            DispatchQueue.main.async { note = "" }
+        }
+        XCTAssertTrue(Self.wait { note != nil })
         try installPlugin()
         let runtime = try plugins(pluginContext().context).runtime, chats = HiddenChatsContext.context(for: Self.account), space = HiddenSpace()
         XCTAssertTrue(Self.wait { !runtime.contributions(LoomPluginPoint.settings).isEmpty }, "\(runtime.registry.records.map(\.notice)) \(runtime.available)")
