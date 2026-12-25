@@ -111,6 +111,11 @@ extension CrashSignalMarkerTests {
         XCTAssertEqual(stack.filter { $0 != "libc.so.6" && $0 != "announceAndPause" }, ["pauseInHandler", "interruptItself"], "\(stack)")
     }
 
+    func testAWorkerOfDispatchIsInTheReportWithItsStack() throws {
+        let program = try Program(child), report = try XCTUnwrap(reported("worker").report), stacks = report.threads.dropFirst().map { functions($0, report, program) }
+        XCTAssertTrue(stacks.contains { $0.contains("pauseOnQueue") && $0.contains("libdispatch.so") }, "\(stacks)")
+    }
+
     func testAThreadThatBlocksEverySignalHasNoFrames() throws {
         let plain = try crash("blocked", "plain"), crashed = try reported("blocked"), report = try XCTUnwrap(crashed.report)
         XCTAssertEqual(crashed.ending, plain.ending)

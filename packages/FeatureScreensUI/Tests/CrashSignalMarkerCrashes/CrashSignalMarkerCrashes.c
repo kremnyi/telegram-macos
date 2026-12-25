@@ -165,6 +165,11 @@ static void *blockSignals(void *argument) {
     return announceAndPause(NULL, 0, NULL) == 0 ? NULL : argument;
 }
 
+extern void *dispatch_get_global_queue(intptr_t priority, uintptr_t flags);
+extern void dispatch_async_f(void *queue, void *context, void (*work)(void *));
+
+static void pauseOnQueue(void *argument) { announceAndPause(NULL, 0, NULL); }
+
 static void pauseInHandler(int signalNumber) { announceAndPause(NULL, 0, NULL); }
 
 static void *interruptItself(void *argument) {
@@ -222,6 +227,10 @@ static void crashByOwnMeans(const char *kind) {
     if (strcmp(kind, "sandbox") == 0) { forbidReadingMemory(); }
     if (strcmp(kind, "loader") == 0) { startThread(holdLoaderLock); }
     if (strcmp(kind, "blocked") == 0) { startThread(blockSignals); }
+    if (strcmp(kind, "worker") == 0) {
+        dispatch_async_f(dispatch_get_global_queue(0, 0), NULL, pauseOnQueue);
+        sem_wait(&started);
+    }
     if (strcmp(kind, "handler") == 0) { startThread(interruptItself); }
     if (strcmp(kind, "interrupted") == 0) { startThread(interruptReport); }
     if (strcmp(kind, "jump") == 0) { ((void (*)(void))16)(); }
