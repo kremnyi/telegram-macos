@@ -1,0 +1,113 @@
+import LoomCore
+
+typealias LoomBakedGlassFillKey = LoomBakedFillKey<CGColor>
+
+enum LoomBakedGlass {
+    static let pad = LoomBakedGlassKey.pad
+    static let fillLimit = LoomBakedGlassKey.fillLimit
+    static var cache: [LoomBakedGlassKey: CGImage] = [:]
+    static var fills: [LoomBakedGlassFillKey: [CGFloat]] = [:]
+    static var mixedFills = 0
+
+    static func fill(_ spec: LoomGlassSpec, dark: Bool, card: CGColor) -> [CGFloat] {
+        if dark && spec.tint == nil { return LoomBakedGlassKey.darkFill(alpha: spec.tintAlpha) }
+        let key = LoomBakedGlassFillKey(tint: spec.tint, tintAlpha: spec.tintAlpha, dark: dark, card: card)
+        if let known = fills[key] { return known }
+        let mixed = mix(spec, dark: dark, card: card)
+        if fills.count >= fillLimit { fills.removeAll(keepingCapacity: true) }
+        fills[key] = mixed
+        mixedFills += 1
+        return mixed
+    }
+
+    static func mix(_ spec: LoomGlassSpec, dark: Bool, card: CGColor) -> [CGFloat] {
+        let tint = spec.tint ?? card.copy(alpha: spec.tintAlpha) ?? card
+        let color = tint.converted(to: LoomRasterSpace.sRGB, intent: .defaultIntent, options: nil) ?? tint
+        return LoomBakedGlassKey.mix(color.components, dark: dark)
+    }
+
+    static func image(_ key: LoomBakedGlassKey) -> CGImage? {
+        if let image = cache[key] { return image }
+        let px = key.pixelSize
+        guard px > 0,
+              let ctx = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8, bytesPerRow: 0, space: LoomRasterSpace.sRGB, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.scaleBy(x: key.scale, y: key.scale)
+        let rect = key.rect
+        let path = CGPath(roundedRect: rect, cornerWidth: key.radius, cornerHeight: key.radius, transform: nil)
+        let fill = CGColor.loomSRGB(red: key.fill[0], green: key.fill[1], blue: key.fill[2], alpha: key.fill[3])
+        if key.shadow {
+            ctx.saveGState()
+            ctx.setShadow(offset: CGSize(width: 0, height: -LoomBakedGlassKey.shadowDrop), blur: LoomBakedGlassKey.shadowBlur, color: CGColor.loomSRGB(red: 0, green: 0, blue: 0, alpha: key.shadowAlpha))
+            ctx.addPath(path)
+            ctx.setFillColor(fill)
+            ctx.fillPath()
+            ctx.restoreGState()
+        }
+        ctx.addPath(path)
+        ctx.setFillColor(fill)
+        ctx.fillPath()
+        if key.border {
+            ctx.saveGState()
+            ctx.addPath(path)
+            ctx.clip()
+            let inner = CGPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), cornerWidth: max(0, key.radius - 0.5), cornerHeight: max(0, key.radius - 0.5), transform: nil)
+            ctx.addPath(inner)
+            ctx.setLineWidth(1)
+            ctx.replacePathWithStrokedPath()
+            ctx.clip()
+            let top = CGColor.loomSRGB(red: 1, green: 1, blue: 1, alpha: key.rimAlphas.top)
+            let bottom = CGColor.loomSRGB(red: 1, green: 1, blue: 1, alpha: key.rimAlphas.bottom)
+            if let g = CGGradient(colorsSpace: LoomRasterSpace.sRGB, colors: [top, bottom] as CFArray, locations: [0, 1]) {
+                ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: rect.maxY), end: CGPoint(x: 0, y: rect.minY), options: [])
+            }
+            ctx.restoreGState()
+            ctx.addPath(CGPath(roundedRect: rect.insetBy(dx: -0.25, dy: -0.25), cornerWidth: key.radius + 0.25, cornerHeight: key.radius + 0.25, transform: nil))
+            ctx.setLineWidth(0.5)
+            let line = key.hairline
+            ctx.setStrokeColor(CGColor.loomSRGB(red: line.white, green: line.white, blue: line.white, alpha: line.alpha))
+            ctx.strokePath()
+        }
+        guard let image = ctx.makeImage() else { return nil }
+        if LoomBakedGlassPlan.shouldClearCache(count: cache.count) { cache.removeAll() }
+        cache[key] = image
+        return image
+    }
+}
+
+extension Renderer {
+    static func bakesGlass(_ v: Value) -> Bool {
+        LoomBakedGlassPlan.isBakedLook(LoomSurfaceValues.field(v, "look")?.text)
+    }
+
+    func applyBakedGlass(_ l: LoomLayer, _ e: Element, _ v: Value) {
+        let spec = Renderer.glassSpec(v, e, theme: theme)
+        let dark = LoomBakedGlassPlan.resolvedDark(appearance: spec.appearance, themeIsDark: theme.isDark)
+        let size = l.bounds.size
+        let radius = LoomBakedGlassKey.radius(spec.radius, in: size)
+        let card = theme.color(ColorRef(.string("card")), default: "card")
+        let key = LoomBakedGlassKey(dark: dark, fill: LoomBakedGlass.fill(spec, dark: dark, card: card), radius: radius, scale: scale, shadow: spec.shadow, border: spec.border)
+        let surface = l.surfaceIfNeeded()
+        let b = surface.baked ?? {
+            let created = LoomBakedGlassLayer()
+            created.anchorPoint = .zero
+            surface.baked = created
+            return created
+        }()
+        if b.superlayer !== l || l.sublayers?.first !== b { l.insertSublayer(b, at: 0) }
+        let frame = LoomBakedGlassPlan.paddedFrame(size: size, pad: LoomBakedGlass.pad)
+        if b.frame != frame { b.frame = frame }
+        shapeGlass(b, l, e, offset: LoomBakedGlass.pad)
+        guard let image = LoomBakedGlass.image(key) else { return }
+        if b.contents as CFTypeRef? !== image as CFTypeRef? {
+            b.contents = image
+            b.contentsScale = scale
+            b.contentsCenter = key.contentsCenter
+        }
+    }
+
+    func dropBakedGlass(_ l: LoomLayer) {
+        guard let b = l.surface?.baked else { return }
+        b.removeFromSuperlayer()
+        l.surface?.baked = nil
+    }
+}
