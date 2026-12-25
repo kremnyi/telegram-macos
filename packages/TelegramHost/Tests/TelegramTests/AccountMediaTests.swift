@@ -431,7 +431,11 @@ final class AccountMediaTests: XCTestCase {
         first.page.set("query", "Plush")
         first.page.handle("rememberQuery")
         XCTAssertTrue(Self.wait { first.page.loomView?.runtime.value(of: "recents") == .list([recent]) })
-        XCTAssertNil(LoomScreenController.storeLibraries?(try open("payments.card").page))
+        let card = try open("payments.card")
+        withExtendedLifetime(card) {
+            XCTAssertNotNil(card.page.account)
+            XCTAssertNil(LoomScreenController.storeLibraries?(card.page))
+        }
 
         try needs("LoomAssetService")
         NotificationCenter.default.post(name: Platform.current.application.notification(.willTerminate), object: nil)
