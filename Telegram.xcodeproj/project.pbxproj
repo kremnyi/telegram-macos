@@ -540,7 +540,6 @@
 		C2FD33FB1E6C169C008D13D4 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C2FD33FA1E6C169C008D13D4 /* Security.framework */; };
 		C96F356D1A29E509EB4765EC /* TelegramThemeHooksInstall.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0FBEF6A73A2A8EABDCC2720 /* TelegramThemeHooksInstall.swift */; };
 		CCD1B8E49B25C1FDF7E58B20 /* TelegramTheme in Frameworks */ = {isa = PBXBuildFile; productRef = 73CE745EC0FEF1BD8F78477C /* TelegramTheme */; };
-		CD43762E46BA48F697A64271 /* FolderSharingUIIntegration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047835680ACB43C8BAE552A3 /* FolderSharingUIIntegration.swift */; };
 		D00746EE2577A6BE0000DF74 /* Carbon.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C2C9B92A1E8011CD00380D79 /* Carbon.framework */; };
 		D0076EEB25685BB5007EF588 /* libbz2.1.0.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = D0076EEA25685BB5007EF588 /* libbz2.1.0.tbd */; };
 		D06E38AC24A5F3B700C7D03A /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D06E38AA24A5F3B700C7D03A /* MetalKit.framework */; };
@@ -1096,7 +1095,6 @@
 		FD784E303A88B94212763B13 /* MTProtoRustEngine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = MTProtoRustEngine; path = "submodules/telegram-ios/submodules/MTProtoRustEngine"; sourceTree = "<group>"; };
 		00AE230B300112A4002DAD5B /* menu_article.tgs */ = {isa = PBXFileReference; lastKnownFileType = file; path = menu_article.tgs; sourceTree = "<group>"; };
 		6DF2B389CBB80EB29FD391E4 /* menu_message.tgs */ = {isa = PBXFileReference; lastKnownFileType = file; path = menu_message.tgs; sourceTree = "<group>"; };
-		047835680ACB43C8BAE552A3 /* FolderSharingUIIntegration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FolderSharingUIIntegration.swift; sourceTree = "<group>"; };
 		0622EFB547D10790F4F02F6D /* Exports.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Exports.swift; sourceTree = "<group>"; };
 		56476F0CAFE1B8E84B91B0D2 /* InstantPageRenderHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InstantPageRenderHooksInstall.swift; sourceTree = "<group>"; };
 		8F8A6D0AEE41736F5602A06E /* FeatureNavigationHooksInstall.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FeatureNavigationHooksInstall.swift; sourceTree = "<group>"; };
@@ -3311,7 +3309,6 @@
 				C2BB12091ED87C5A00BDE46A /* ControllerExtension.swift */,
 				15BED5823DFD010B03AD4846 /* FeatureControllerAliases.swift */,
 				50709F8105EA74A00964D55C /* ChatListFilterPredicate.swift */,
-				047835680ACB43C8BAE552A3 /* FolderSharingUIIntegration.swift */,
 				8DE33C58072B4802BE646848 /* SidebarUIIntegration.swift */,
 			);
 			path = bridges;
@@ -5122,7 +5119,6 @@
 				05976A10C30DCDC2DE7A700B /* main.swift in Sources */,
 				44CA2DA9CAA980BF3DCC85DC /* TelegramThemeHooksInstall.swift in Sources */,
 				12D364FFF19D45B18AA545D6 /* InputDataUIHooksInstall.swift in Sources */,
-				CD43762E46BA48F697A64271 /* FolderSharingUIIntegration.swift in Sources */,
 				AD3BD9CEA2704F31B1959842 /* SidebarUIIntegration.swift in Sources */,
 				F6679659E4D9A18FC9DBFF58 /* Exports.swift in Sources */,
 				AAFDB93441D554F4DDDD2A3C /* MMMenuItem.swift in Sources */,

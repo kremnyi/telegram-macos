@@ -27,5 +27,17 @@ extension LoomAppDataAccountHooks {
             return ChatListRowItem.dialogFields(peer: item.renderedPeer.peer?._asPeer(), peerId: item.renderedPeer.peerId, messages: item.messages.map { $0._asMessage() },
                                                 renderedPeer: item.renderedPeer, pinned: item.chatListIndex.pinningIndex != nil, muted: item.isMuted, context: context)
         }
+        sharedFolder = binding("sharedFolder") { (scope: SharedFolderBinding) in
+            var slug: String?, updates: ChatFolderUpdates?, filter: ChatListFilter?
+            switch scope.content {
+            case let .join(value, _): slug = value
+            case let .joinChats(value, _, current): updates = value; filter = current
+            case let .remove(current, _, _), let .sharedLinks(current, _): filter = current
+            }
+            return (scope.peers, slug, updates, filter, scope.managesLinks, scope.changes.get(), scope.link, scope.change, scope.limits, peerCanBeSharedInFolder)
+        }
+        folderLink = binding("folderLink") { (link: FolderLinkBinding) in
+            (link.id, link.link, link.included, link.exposed, peerCanBeSharedInFolder, { (link.saved, link.deleted) = ($0, $0 == nil) })
+        }
     }
 }
