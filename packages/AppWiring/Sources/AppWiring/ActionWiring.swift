@@ -131,6 +131,7 @@ public enum AppHooks {
         installPaymentsHooks(.init(meUrlHost: { account()?.meUrlHost }))
         MediaRenderHooks.install(media(account))
         VideoRecorderPresentationHooks.shared = videoRecorderPresentationHooks()
+        installModelPreviews()
         ChatHistoryUIHooks.install(history)
         PeerModerationHooks.install(moderation)
         AppActions.register(.chatInterfaceNewsFeedEnabled) { context, _ in newsFeedEnabled(context: context) }

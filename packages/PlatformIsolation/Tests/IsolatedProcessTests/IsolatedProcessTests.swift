@@ -190,6 +190,16 @@ final class IsolatedProcessTests: XCTestCase {
     }
     #endif
 
+    func testAHelperIsInstalledWhenItsProgramIsInTheFolder() throws {
+        let service = Platform.headless(isolatedHelpers: ProcessIsolatedBackend(directory: scratch)).isolatedService(IsolatedFixture.helper), program = scratch.appendingPathComponent(Self.program)
+        XCTAssertFalse(service.isInstalled)
+        try Data("program".utf8).write(to: program)
+        XCTAssertFalse(service.isInstalled)
+        try FileManager.default.removeItem(at: program)
+        try FileManager.default.copyItem(at: Self.directory.appendingPathComponent(Self.program), to: program)
+        XCTAssertTrue(service.isInstalled)
+    }
+
     func testAHelperWithoutIsolationOrThatCannotStartIsRefused() throws {
         let before = warmedUp()
         let program = scratch.appendingPathComponent(Self.program)

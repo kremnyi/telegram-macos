@@ -6,7 +6,7 @@ let hostLibrary = Context.environment["LOOM_HOST_LIBRARY"] ?? Context.packageDir
 let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
 let packages = ["ApiCredentials", "AppWiring", "AuthUI", "CallsUI", "FeatureNavigation", "HiddenChats", "InputDataUI", "LocalAnimations", "LockdownMode", "LoomAppKit", "LoomTelegram", "LoomTelegramAPI", "LottiePlayer", "MediaDecodeXPC", "PlatformIsolation", "SettingsUI", "SharedCore", "TelegramCallsCore", "TelegramContext", "TelegramCoreBackend", "TelegramHelpers", "TelegramMedia", "TelegramMediaImages", "TelegramTheme", "TelegramUtils"]
 
-let shared = ["AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatInputPanel", "ChatListUI", "ChatModeTypes", "ChatUI", "EntertainmentUI", "FeatureScreensUI", "InstantPageRendering", "MediaRecorder", "SceneEffects"]
+let shared = ["AvatarEditorUI", "ChatCore", "ChatHistoryModel", "ChatInputPanel", "ChatListUI", "ChatModeTypes", "ChatUI", "EntertainmentUI", "FeatureScreensUI", "InstantPageRendering", "MediaRecorder", "ModelPreviewUI", "SceneEffects"]
 
 #if os(Linux)
 let screens = shared + ["ChannelSettingsUI", "ImageCanvasUI", "InstantPageUI", "InviteLinksUI"]
@@ -103,6 +103,9 @@ let package = Package(
         .testTarget(name: "DeviceNameTests", dependencies: [
             "TelegramStart",
             .product(name: "ApiCredentials", package: "ApiCredentials"),
+            .product(name: "ChatCore", package: "ChatCore"),
+            .product(name: "ChatListUI", package: "ChatListUI"),
+            .product(name: "ModelPreviewGLTF", package: "ModelPreviewUI"),
             .product(name: "PlatformServices", package: "PlatformServices"),
             .product(name: "SharedCore", package: "SharedCore"),
             .product(name: "TelegramContext", package: "TelegramContext"),
@@ -134,6 +137,7 @@ let package = Package(
             .product(name: "TelegramScreenBackend", package: "TelegramCoreBackend"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
             .product(name: "TelegramUtils", package: "TelegramUtils"),
+            .product(name: "ThemeTestSupport", package: "TelegramTheme"),
         ] + platform + securityKeys, exclude: linuxTests),
     ]
 )
