@@ -193,7 +193,6 @@ extension AccountContext {
         hooks.applyTheme = AppearanceThemeDraft.apply
         hooks.nightThemes = { [weak self] data in self.map { LoomThemeThumbnails.catalog(data, context: $0) } ?? .complete() }
         hooks.nightTheme = LoomThemeThumbnails.preferredTheme
-        hooks.solarTimes = nightSolarTimes
         hooks.nightModeChanged = nightModeChanged
         hooks.locateNight = locateNightSchedule
         hooks.settingsCatalog = { [weak self] recent in self.map { SettingsAgentSearch.catalog(context: $0, recent: recent) } ?? .complete() }
@@ -201,7 +200,6 @@ extension AccountContext {
             guard let self else { return call.reply() }
             SettingsAgentSearch.openResult(context: self, id: id, index: index, call: call)
         }
-        hooks.clearRecentSettings = { [weak self] in self?.engine.clearRecentSettingsSearchItems() }
         hooks.themeDraft = { [manager = sharedContext.accountManager] call, title in
             if let title { return AppearanceThemeDraft.upload(call, title: title) }
             let palette = theme.colors.withUpdatedWallpaper(theme.wallpaper.paletteWallpaper)

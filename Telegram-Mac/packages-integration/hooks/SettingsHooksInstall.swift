@@ -185,11 +185,6 @@ func loomAppUpdateAction(_ action: LoomAppDataAction) {
 }
 #endif
 
-func nightSolarTimes(_ latitude: Double, _ longitude: Double) -> Value {
-    guard let sun = SunTimes(date: Date(), timeZone: .current, latitude: latitude, longitude: longitude) else { return .null }
-    return ["sunset": .int(Int(sun.sunset.timeIntervalSince1970)), "sunrise": .int(Int(sun.sunrise.timeIntervalSince1970))]
-}
-
 func locateNightSchedule(_ call: LoomCall, apply: @escaping (AutoNightSchedule) -> Void) {
     let schedule = requestUserLocation() |> take(1) |> mapToSignal { result -> Signal<AutoNightSchedule, UserLocationError> in
         switch result {
