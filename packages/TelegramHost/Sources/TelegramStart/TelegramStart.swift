@@ -10,11 +10,13 @@ import PlatformServices
 import Postbox
 import Strings
 import TelegramContext
+import WindowChrome
 
 public final class TelegramStart {
     public struct LinksHandedOver: Error {}
 
     public static let size = CGSize(width: 900, height: 640)
+    private static let systemBars: CGFloat = 80
 
     public let window: PortableWindow
     public var unopened: String? { app?.unopened }
@@ -25,6 +27,12 @@ public final class TelegramStart {
 
     public static var home: URL { StartFolder.home }
     public static var hasOwnFolder: Bool { StartFolder.name != nil }
+
+    static func minimumSize(for size: CGSize, on screens: [PlatformScreen]) -> CGSize {
+        let areas = screens.map(\.visibleFrame.size)
+        let available = CGSize(width: areas.map(\.width).min() ?? 0, height: areas.map { $0.height - systemBars }.min() ?? 0)
+        return LoomWindowScalePlan.clampedMinimum(minimum: WindowColumns.minimumSize, frame: size, maximum: CGSize(width: CGFloat.infinity, height: .infinity), available: available)
+    }
 
     static func isLink(_ argument: String) -> Bool { argument.lowercased().hasPrefix("tg:") }
 
@@ -45,6 +53,7 @@ public final class TelegramStart {
         let folder = try StartFolder(folder, links: links, warn: warn), language = AppLanguage(in: folder.url)
         System.updateScaleFactor(Platform.current.screens.main?.backingScaleFactor ?? System.backingScale)
         window = PortableWindow(size: size)
+        window.minSize = Self.minimumSize(for: size, on: Platform.current.screens.all)
         window.backingScaleFactor = System.backingScale
         window.root.addSubview(screenScale)
         _ = AppInterfaceDirection.follow()

@@ -114,7 +114,7 @@ final class AuthorizedApplicationContext: NSObject {
             window.center()
         }
         window.maxSize = NSMakeSize(.greatestFiniteMagnitude, .greatestFiniteMagnitude)
-        LoomWindowScale.shared.setMinimum(NSMakeSize(380, 550), for: window)
+        LoomWindowScale.shared.setMinimum(WindowColumns.minimumSize, for: window)
         rightController = MainPanes<AccountContext>.pages(emptyController, in: window)
         _ = HiddenChatsContext.context(for: context.account)
         HiddenChatsCoordinator.shared.reconcilePins(context: context)
@@ -273,8 +273,8 @@ final class AuthorizedApplicationContext: NSObject {
     }
 
     private func updateWindowMinimum() {
-        let width: CGFloat = 380 + panes.foldersWidth
-        LoomWindowScale.shared.setMinimum(NSMakeSize(width, 550), for: window)
+        let width = WindowColumns.minimumSize.width + panes.foldersWidth
+        LoomWindowScale.shared.setMinimum(NSMakeSize(width, WindowColumns.minimumSize.height), for: window)
     }
 
     func runLaunchAction() {
