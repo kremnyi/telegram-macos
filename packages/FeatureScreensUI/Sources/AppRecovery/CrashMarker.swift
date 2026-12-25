@@ -1,5 +1,6 @@
 import Foundation
 import CrashSignalMarker
+import PlatformServices
 
 private let instantCrashInterval: Double = 15
 
@@ -22,7 +23,7 @@ public func disarmCrashMarker() { disarmCrashSignalMarker() }
 
 public func readCrashMarker(folder: String) -> CrashMarker? {
     let path = crashMarkerPath(folder)
-    guard let data = FileManager.default.contents(atPath: path) else { return nil }
+    guard let data = PlatformFiles.contents(URL(fileURLWithPath: path)) else { return nil }
     let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date ?? Date()
     return parseCrashMarker(String(decoding: data, as: UTF8.self), timestamp: Int32(clamping: Int64(modified.timeIntervalSince1970)))
 }
@@ -61,6 +62,6 @@ public func takeCrashMarker(folder: String, log: (String) -> Void) -> CrashMarke
 }
 
 public func clearCrashMarker(folder: String) {
-    try? FileManager.default.removeItem(atPath: folder + "/" + "crashhandler")
-    try? FileManager.default.removeItem(atPath: crashMarkerPath(folder))
+    PlatformFiles.remove(URL(fileURLWithPath: folder + "/crashhandler"))
+    PlatformFiles.remove(URL(fileURLWithPath: crashMarkerPath(folder)))
 }

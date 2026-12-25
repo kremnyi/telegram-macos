@@ -11,23 +11,20 @@ import XCTest
 
 final class StartRecoveryTests: XCTestCase {
     private static var started: [(TelegramStart, Logger)] = []
-    private var root = URL(fileURLWithPath: "/")
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("recovery-" + UUID().uuidString)
     private var warnings: [String] = []
     private var marker: URL { root.appendingPathComponent("crashhandler-signal") }
-
-    override func setUpWithError() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("recovery-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-    }
 
     override func tearDown() { try? FileManager.default.removeItem(at: root) }
 
     private func start(own: Bool = true, seconds: Int = 3) throws -> TelegramStart {
+        let signal = own ? marker : root.appendingPathComponent("temp/app/crashhandler-signal")
+        try FileManager.default.createDirectory(at: signal.deletingLastPathComponent(), withIntermediateDirectories: true)
         if own { try Data().write(to: root.appendingPathComponent("telegram.folder")) }
-        try Data("11 \(seconds)\nbundle 7\n".utf8).write(to: marker)
+        try Data("11 \(seconds)\nbundle 7\n".utf8).write(to: signal)
         let start = try TelegramStart(folder: root, size: TelegramStart.size, isDark: true) { [weak self] in self?.warnings.append($0) }
         Self.started.append((start, .shared))
-        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: signal.path))
         return start
     }
 
@@ -67,12 +64,17 @@ final class StartRecoveryTests: XCTestCase {
     }
 
     func testAFolderOfSomebodyElseIsNeverReset() throws {
+        let note = root.appendingPathComponent("crashhandler/note")
+        try FileManager.default.createDirectory(at: note.deletingLastPathComponent(), withIntermediateDirectories: true)
+        for file in [note, marker] { try Data("keep".utf8).write(to: file) }
         let start = try start(own: false), answer = try recovery(start)
         answer("reset")
         answer("confirmReset")
         XCTAssertFalse(isLocalWipePending(rootPath: root.path))
         XCTAssertNotNil(start.app)
         XCTAssertTrue(warnings.contains { $0.contains("can't be reset") }, "\(warnings)")
+        start.finish()
+        for file in [note, marker] { XCTAssertEqual(try Data(contentsOf: file), Data("keep".utf8)) }
     }
 
     func testALateCrashOpensTheAppAtOnce() throws {
