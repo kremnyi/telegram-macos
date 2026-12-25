@@ -42,7 +42,9 @@ final class StartApp {
     private var presence: AccountPresence?
     private var signIn: SignIn?
     private var isSaved = false
+    private var session: StartContext?
     private(set) var context: StartContext?
+    private var restricted: RestrictedAccountPage?
     private(set) var main: MainWindow?
     private var notifications: StartNotifications?
     #if DEBUG
@@ -65,7 +67,7 @@ final class StartApp {
         AppScenes.install()
         LoomScreenConfiguration.missingLibrary = { [unowned self] in
             warn($0)
-            if main != nil || context == nil { libraries.unavailable() }
+            if main != nil || session == nil { libraries.unavailable() }
         }
         LoomScreenConfiguration.missingScreen = LoomScreenConfiguration.missingLibrary
         NavigationBarStyle.makeContext = { [unowned self] in environment.refreshTheme() }
@@ -140,10 +142,12 @@ final class StartApp {
             if let self, let sample, let account = request?.account { OfflineAccountSeed.run(sample, account: account, accounts: accounts, accountManager: shared.accountManager, folder: folder.url.path) }
             #endif
         }))
-        subscriptions.add((accounts.states |> map { $0.primary } |> distinctUntilChanged(isEqual: { $0 === $1 }) |> deliverOnMainQueue).start(next: { [weak self] in self?.show($0, first: screen, state: state) }))
+        subscriptions.add((accounts.states |> map { $0.primary } |> distinctUntilChanged(isEqual: { $0 === $1 }) |> mapToSignal { account in
+            RestrictedAccountPage.isNeeded(for: account) |> map { (account, $0) }
+        } |> deliverOnMainQueue).start(next: { [weak self] in self?.show($0, restricted: $1, first: screen, state: state) }))
         memory = MemoryPressureMonitor(accounts: { [weak shared] in shared })
         accounts.start()
-        var lock = AppLock.Host(windows: { [chats, shared] in chats.contexts + shared.openWindows }, hideContent: { [weak self] in self?.main?.hide($0) }, erase: folder.erase)
+        var lock = AppLock.Host(windows: { [weak self, chats] in chats.contexts + [self?.session].compactMap { $0 } }, hideContent: { [weak self] in self?.hideContent($0) }, erase: folder.erase)
         lock.relaunches = folder.relaunches
         lock.didChange = { [weak self] in
             self?.presence?.update()
@@ -153,23 +157,30 @@ final class StartApp {
         notifications = StartNotifications(shared, window: window)
     }
 
-    private func show(_ account: Account?, first screen: String?, state: [String: Value]) {
+    private func hideContent(_ hidden: Bool) {
+        main?.hide(hidden)
+        restricted?.hide(hidden)
+    }
+
+    private func show(_ account: Account?, restricted isRestricted: Bool, first screen: String?, state: [String: Value]) {
         main?.saveChat(until: .now() + Self.savingTime)
         main?.close()
-        main = nil
-        if let context {
-            context.cleanup()
+        (main, restricted) = (nil, nil)
+        if let session {
+            session.cleanup()
             LoomPopovers.closeAll(in: window)
             for modal in LoomModals.controllers(in: window) where modal !== signIn?.modal && !shared.lock.isLockScreen(modal) { modal.modal?.close() }
             LoomMenuPresenter.closeAll()
         }
-        context = account.map { StartContext($0, shared: shared, window: window, environment: environment) }
+        session = account.map { StartContext($0, shared: shared, window: window, environment: environment, restricted: isRestricted) }
+        context = isRestricted ? nil : session
+        restricted = isRestricted ? session.flatMap(RestrictedAccountPage.init) : nil
         main = context.map { MainWindow($0, window: window, first: shared.getLaunchActionOnce(for: $0.account.id)) }
-        main?.hide(shared.lock.state.isPasscodeLocked)
+        hideContent(shared.lock.state.isPasscodeLocked)
         if context != nil { AppHooks.prepareMenuIcons() }
         HiddenChatsCoordinator.shared.leaveAll()
         if let context { HiddenChatsCoordinator.shared.reconcilePins(context: context) }
-        navigation.view.isHidden = main != nil
+        navigation.view.isHidden = session != nil
         if main == nil { window.rootController = navigation }
         openWaitingLink()
         guard context != nil, let screen, !open(screen, state: state) else { return }
@@ -214,7 +225,7 @@ final class StartApp {
     func open(_ id: String, state: [String: Value] = [:]) -> Bool { show(id, state: state) != nil }
 
     func show(_ id: String, state: [String: Value], native: [String: Any] = [:]) -> LoomPresentable? {
-        guard LoomScreenRegistry.entry(id) != nil, let screen = LoomScreens.controller(id, environment: environment, account: context, state: state, native: native) else { return nil }
+        guard session == nil || context != nil, LoomScreenRegistry.entry(id) != nil, let screen = LoomScreens.controller(id, environment: environment, account: context, state: state, native: native) else { return nil }
         return LoomScreens.present(screen, presentation: .automatic, push: show, show: { LoomScreens.present($0, for: window) })
     }
 

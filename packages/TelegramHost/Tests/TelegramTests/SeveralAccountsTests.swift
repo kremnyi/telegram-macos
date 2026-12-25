@@ -13,7 +13,7 @@ import TelegramMedia
 @testable import TelegramStart
 import XCTest
 
-final class SeveralAccountsTests: XCTestCase {
+class OfflineAccountsTestCase: XCTestCase {
     private final class SilentServer: NetworkEngineFactory, NetworkEngine, NetworkEngineSession, NetworkEngineRequestService {
         let kind: NetworkEngineKind = .rust
         let datacenterId = 2
@@ -29,26 +29,12 @@ final class SeveralAccountsTests: XCTestCase {
         func add(_ request: NetworkEngineRequest) -> Disposable { EmptyDisposable }
     }
 
-    private static var logger: Logger!
+    static var loggers: [Logger] = []
 
-    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("several-accounts-" + UUID().uuidString)
-    private let window = PortableWindow(size: CGSize(width: 900, height: 640))
-    private var shared: StartShared!
-    private var libraries: StartLibraries!
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("several-accounts-" + UUID().uuidString)
+    var shared: StartShared!
 
-    override func setUpWithError() throws {
-        StartTheme.install { .standart }
-        let opened = try StartFolder(folder, warn: { _ in })
-        shared = StartAccounts.open(opened, encryption: try XCTUnwrap(opened.encryption), usesTestServers: true)
-        Self.logger = .shared
-        libraries = StartLibraries(shared, window: window)
-        shared.beginNewAuth(testingEnvironment: false)
-        _ = value(shared.accountManager.accountRecords()) { $0.currentAuthAccount != nil }
-        shared.openAccounts(with: offlineHost())
-        shared.openAccounts.start()
-    }
-
-    private func offlineHost() -> OpenAccounts.Host {
+    func offlineHost() -> OpenAccounts.Host {
         let encryption = ValueBoxEncryptionParameters(forceEncryptionIfNoSet: false, key: .init(data: Data(repeating: 7, count: 32))!, salt: .init(data: Data(repeating: 9, count: 16))!)
         let network = NetworkInitializationArguments(apiId: 1, apiHash: "", languagesCategory: "macos", appVersion: "TelegramTests", voipMaxLayer: 92, voipVersions: [], appData: .single(nil),
                                                      externalRequestVerificationStream: .single([:]), externalRecaptchaRequestVerification: { _, _ in .complete() }, autolockDeadine: .single(nil),
@@ -60,7 +46,7 @@ final class SeveralAccountsTests: XCTestCase {
         return OpenAccounts.Host(open: open, openSignIn: open, setup: { _ in }, cleanup: { .complete() }, signsInToTest: true)
     }
 
-    private func value<T>(_ signal: Signal<T, NoError>, _ isExpected: @escaping (T) -> Bool = { _ in true }) -> T? {
+    func value<T>(_ signal: Signal<T, NoError>, _ isExpected: @escaping (T) -> Bool = { _ in true }) -> T? {
         let arrives = expectation(description: "a value arrives")
         var result: T?
         let disposable = (signal |> filter(isExpected) |> take(1) |> deliverOnMainQueue).start(next: {
@@ -72,13 +58,14 @@ final class SeveralAccountsTests: XCTestCase {
         return result
     }
 
-    private func person(_ id: Int64) -> PeerId { PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(id)) }
+    fileprivate func person(_ id: Int64) -> PeerId { PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(id)) }
 
-    private func signIn(_ id: Int64) throws {
+    func signIn(_ id: Int64, state: PreferencesEntry? = nil) throws {
         let account = try XCTUnwrap(value(shared.openAccounts.signIns, { $0 != nil }) ?? nil).account
         XCTAssertTrue(account.testingEnvironment)
         let user = TelegramUser(id: person(id), accessHash: nil, firstName: "Person \(id)", lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
         _ = value(account.postbox.transaction { transaction in
+            transaction.setPreferencesEntry(key: PreferencesKeys.simBindState, value: state)
             transaction.updatePeersInternal([user]) { $1 }
             transaction.setState(AuthorizedAccountState(isTestingEnvironment: true, masterDatacenterId: 2, peerId: user.id, state: nil, invalidatedChannels: []))
         })
@@ -88,6 +75,23 @@ final class SeveralAccountsTests: XCTestCase {
             transaction.removeAuth()
         })
         XCTAssertEqual(value(shared.activeAccounts) { $0.primary?.peerId == user.id }?.accounts.count, Int(id))
+    }
+}
+
+final class SeveralAccountsTests: OfflineAccountsTestCase {
+    private let window = PortableWindow(size: CGSize(width: 900, height: 640))
+    private var libraries: StartLibraries!
+
+    override func setUpWithError() throws {
+        StartTheme.install { .standart }
+        let opened = try StartFolder(folder, warn: { _ in })
+        shared = StartAccounts.open(opened, encryption: try XCTUnwrap(opened.encryption), usesTestServers: true)
+        Self.loggers.append(.shared)
+        libraries = StartLibraries(shared, window: window)
+        shared.beginNewAuth(testingEnvironment: false)
+        _ = value(shared.accountManager.accountRecords()) { $0.currentAuthAccount != nil }
+        shared.openAccounts(with: offlineHost())
+        shared.openAccounts.start()
     }
 
     private func logOutPage() throws -> LoomView {

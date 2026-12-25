@@ -95,11 +95,11 @@ open class AppContext<Shared: AppShared & SharedAccountContextProtocol>: Account
         reactions.starsDisabled = { [weak self] in if let self { LoomAppUI.toast(L.chatReaction.starsDisabled, for: hostWindow) } }
     }
 
-    public func follow(in window: PlatformWindow) {
+    public func follow(in window: PlatformWindow, restricted: Bool = false) {
         guard let context = self as? any AppAccountContext else { return }
         let id = account.id, shared = sharedContext
-        subscriptions.add(followServer(showTerms: { [weak context] in if let context { LoomScreens.present("auth.terms", context: context) } }, showNotice: { [weak window] text, logOut in
-            guard let window else { return }
+        subscriptions.add(followServer(showTerms: { [weak context] in if !restricted, let context { LoomScreens.present("auth.terms", context: context) } }, showNotice: { [weak window] text, logOut in
+            guard !restricted, let window else { return }
             let notice = ServerNotice()
             LoomAppUI.notice(text, logOut: logOut, for: window, closed: notice.end)
         }, ended: {
@@ -111,6 +111,7 @@ open class AppContext<Shared: AppShared & SharedAccountContextProtocol>: Account
                 if let call = shared.getCrossAccountCallSession(), call.account.id == id { _ = call.hangUpCurrentCall() }
             }
         }))
+        guard !restricted else { return }
         subscriptions.add(askForLanguage(context))
         subscriptions.add(DeliveredNotifications.clearRead(of: account))
     }
