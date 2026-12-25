@@ -7,7 +7,7 @@ import XCTest
 @testable import InputTextView
 
 final class LoomInputFactoryTests: XCTestCase {
-    private let window = EditorWindow(size: CGSize(width: 300, height: 400))
+    lazy var window = EditorWindow(size: CGSize(width: 300, height: 400))
     private let form = """
     state title = "ab"
     state about = "one"
@@ -19,7 +19,7 @@ final class LoomInputFactoryTests: XCTestCase {
     }
     """
 
-    private func show() throws -> LoomView {
+    func show() throws -> LoomView {
         UITestBootstrap.install()
         var context = LoomUIContext(theme: .light, localize: { $0 })
         context.hostTextFields()
