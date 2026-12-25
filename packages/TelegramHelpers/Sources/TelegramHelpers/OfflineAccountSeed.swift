@@ -249,7 +249,6 @@ public enum OfflineAccountSeed {
         transaction.closeHistoryRange(peerId: channelId, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
     }
 
-    /// A whole story of the seed: its picture or film (a fixture) lies in the media box, so a viewer can open it without a network.
     private static func sampleStory(peerId: PeerId, id: Int32, media: Media, text: String, timestamp: Int32, expiration: Int32) -> Stories.StoredItem {
         return .item(Stories.Item(id: id, timestamp: timestamp, expirationTimestamp: expiration, media: media, alternativeMediaList: [], mediaAreas: [], text: text, entities: [], views: nil, privacy: nil, isPinned: false, isExpired: false,
                                   isPublic: false, isCloseFriends: false, isContacts: false, isSelectedContacts: false, isForwardingDisabled: false, isEdited: false, isMy: false, myReaction: nil, forwardInfo: nil, music: nil, authorId: peerId, folderIds: nil))
@@ -267,7 +266,6 @@ public enum OfflineAccountSeed {
         let names = ["Anna", "Boris", "Clara", "Dmitri", "Elena", "Fyodor", "Galina", "Igor", "Julia", "Kirill", "Lydia", "Maya", "Nina", "Oleg", "Polina", "Roman", "Sofia", "Timur", "Vera", "Yuri"]
         let peers = names.enumerated().map { index, name in
             let id = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_100 + Int64(index)))
-            // a story is fetched by the reference of its author, which needs the access hash of the person
             return user(id, name, "", storiesHidden: index >= 16, accessHash: .personal(id.toInt64()))
         }
         transaction.updatePeersInternal(peers, update: { _, updated in updated })
@@ -280,7 +278,6 @@ public enum OfflineAccountSeed {
         for (index, peer) in peers.enumerated() {
             let group = peer.storiesHidden == true ? Namespaces.PeerGroup.archive : PeerGroupId.root
             let date = timestamp - Int32(index + 2) * 60
-            // the first person has two whole stories (pictures of the seed), the second one a film; the others a placeholder that the engine would load from the server
             let stories: [Stories.StoredItem]
             switch index {
             case 0: stories = [sampleStory(peerId: peer.id, id: 1, media: storyPicture(items[0]), text: "A story from the lab", timestamp: date, expiration: expiration),

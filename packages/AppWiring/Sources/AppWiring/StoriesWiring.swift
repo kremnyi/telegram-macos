@@ -8,8 +8,6 @@ import TelegramCore
 import TelegramHelpers
 import TelegramUtils
 
-/// The hooks the story viewer needs, for every platform: they read the engine through the account's `loomAppData` and use no Mac class.
-/// The Mac adds its own hooks (chat session, emoji, recording, posting) to the same value; where an app has none, the viewer's default does nothing.
 public enum StoriesWiring {
     public static func installViewer(into hooks: inout StoriesHooks) {
         hooks.storyViewers = { context, input in
@@ -22,7 +20,6 @@ public enum StoriesWiring {
         hooks.animatedEmojies = { context, emojis in context.diceCache.animatedEmojies(for: Set(emojis)) }
     }
 
-    /// For apps that have no other story hooks: the viewer alone.
     public static func install() {
         var hooks = StoriesHooks()
         installViewer(into: &hooks)

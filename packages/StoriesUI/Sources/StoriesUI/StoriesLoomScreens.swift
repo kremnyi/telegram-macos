@@ -5,7 +5,6 @@ import TelegramCore
 import TelegramUtils
 
 public enum StoriesLoomScreens {
-    /// What the viewer alone needs: opening the stories of a ring and loading their media ahead.
     public static func registerViewer() {
         AppActions.register(.featurePreloadStoryMedia) { context, info in
             preloadStoryMedia(context: context, info: info)
@@ -15,7 +14,6 @@ public enum StoriesLoomScreens {
         }
     }
 
-    /// Opens the stories of one person, as a tap on the ring of the chat list does.
     public static func showStories(context: any AccountContextProtocol, peerId: PeerId, isHidden: Bool = false) {
         StoryViewerLoomLibrary.showStories(context: context, isHidden: isHidden, initialId: StoryInitialIndex(peerId: peerId, id: nil, messageId: nil), singlePeer: true, analyticsContext: nil)
     }

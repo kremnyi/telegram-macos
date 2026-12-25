@@ -35,7 +35,6 @@ final class StartStoriesTests: XCTestCase {
     }
 }
 
-/// The program itself, offline, with the stories of the seed: a ring of the chat list opens the viewer.
 final class StoriesInTheProgramTests: XCTestCase {
     #if os(Windows)
     private static let program = "Telegram.exe"
