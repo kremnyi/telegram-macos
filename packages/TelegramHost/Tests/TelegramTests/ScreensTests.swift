@@ -104,6 +104,10 @@ final class ScreensTests: XCTestCase {
         XCTAssertEqual(try Array(toggles(run(screen).elements).prefix(2)), [false, false])
     }
 
+    func testGeneralSettingsOpenThePageOfThePlugins() throws {
+        _ = try page("--sample", folder.path, "--size", "900x1650", "--open", "settings.general", "--tap", "plugins", "--wait", "2", shows: "No Plugins")
+    }
+
     func testAShortcutIsRecordedFromTheKeyboard() throws {
         let record = ["--open", "settings.shortcuts", "--size", "900x1650", "--tap", "toggle_camera", "--wait", "1"]
         let recording = "Press a shortcut…", changed = "Reset"
