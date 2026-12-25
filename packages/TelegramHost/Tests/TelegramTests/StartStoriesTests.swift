@@ -68,34 +68,41 @@ final class StoriesInTheProgramTests: XCTestCase {
         return (process.terminationStatus, Set(elements.compactMap { $0["text"] as? String }), log)
     }
 
-    private func texts(_ arguments: String...) throws -> Set<String> {
+    private func texts(_ arguments: [String]) throws -> Set<String> {
         let result = try run(arguments)
         XCTAssertEqual(result.status, 0, result.log)
         return result.texts
     }
 
-    func testTheChatListShowsTheRingsOfThePeopleWithStories() throws {
-        let page = try texts()
+    private let anna = ["--story", "7770100", "--wait", "6"]
+
+    func testTheChatListShowsThePeopleWithStoriesAndNoViewer() throws {
+        let page = try texts([])
         XCTAssertTrue(page.isSuperset(of: ["Anna", "Boris"]), "\(page)")
-        XCTAssertFalse(page.contains("A story from the lab"), "the viewer is not open before a tap")
+        XCTAssertFalse(page.contains("A story from the lab"), "the viewer is not open before somebody asks for it")
     }
 
-    func testARingOpensTheFirstStoryOfItsPerson() throws {
-        let page = try texts("--tap", "story-avatar-7770100", "--wait", "4")
+    func testTheViewerOpensWithTheFirstStoryOfAPerson() throws {
+        let page = try texts(anna)
         XCTAssertTrue(page.contains("A story from the lab"), "\(page)")
+        XCTAssertFalse(page.contains("The second story"), "\(page)")
     }
 
     func testRightGoesToTheNextStoryAndLeftBack() throws {
-        let opened = ["--tap", "story-avatar-7770100", "--wait", "4"]
-        let next = try texts(opened + ["--key", "right", "--wait", "2"])
+        let next = try texts(anna + ["--key", "right", "--wait", "3"])
         XCTAssertTrue(next.contains("The second story") && !next.contains("A story from the lab"), "\(next)")
-        let back = try texts(opened + ["--key", "right", "--wait", "2", "--key", "left", "--wait", "2"])
+        let back = try texts(anna + ["--key", "right", "--wait", "3", "--key", "left", "--wait", "3"])
         XCTAssertTrue(back.contains("A story from the lab") && !back.contains("The second story"), "\(back)")
     }
 
     func testEscapeClosesTheViewerAndTheChatsAreThereAgain() throws {
-        let page = try texts("--tap", "story-avatar-7770100", "--wait", "4", "--key", "escape", "--wait", "2")
+        let page = try texts(anna + ["--key", "escape", "--wait", "3"])
         XCTAssertFalse(page.contains("A story from the lab"), "\(page)")
         XCTAssertTrue(page.contains("Anna"), "\(page)")
+    }
+
+    func testAFilmStoryOpensWithItsCaption() throws {
+        let page = try texts(["--story", "7770101", "--wait", "6"])
+        XCTAssertTrue(page.contains("A film from the lab"), "\(page)")
     }
 }

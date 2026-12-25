@@ -44,6 +44,7 @@ public final class TelegramStart {
     private var signIn: SignIn?
     private var context: StartContext?
     private var main: MainWindow?
+    private var storyToOpen: PeerId?
     private var pages: LoomNavigationHost { main?.pages ?? navigation }
     private lazy var environment = LoomUIEnvironment(themeKey: { ObjectIdentifier(theme) }, retheme: { $0.theme = AppTheme.loomTheme(theme) }) { [libraries] in libraries.context() }
 
@@ -111,7 +112,8 @@ public final class TelegramStart {
         }))
     }
 
-    public func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil) {
+    public func start(first screen: String? = nil, state: [String: Value] = [:], sample: String? = nil, story: Int64? = nil) {
+        storyToOpen = story.map { PeerId($0) }
         let accounts = shared.openAccounts!
         presence = AccountPresence(accounts)
         subscriptions.add(accounts.signIns.start(next: { [weak self] request in
@@ -135,6 +137,10 @@ public final class TelegramStart {
         }
         context = account.map { StartContext($0, shared: shared, window: window, environment: environment) }
         main = context.map { MainWindow($0, window: window) }
+        if let peerId = storyToOpen, let context {
+            storyToOpen = nil
+            StartStories.open(peerId, context: context)
+        }
         navigation.view.isHidden = main != nil
         if main == nil { window.rootController = navigation }
         guard context != nil, let screen, !open(screen, state: state) else { return }

@@ -33,6 +33,7 @@ let folder = take("--root").map { URL(fileURLWithPath: $0) } ?? home
 let screen = take("--open")
 let sample = take("--sample")
 let peer = take("--peer").flatMap(Int.init)
+let story = take("--story").flatMap(Int64.init)
 let production = takeFlag("--production")
 let isDark = takeFlag("--night") ? true : takeFlag("--day") ? false : nil
 let links = markedLinks + TelegramStart.takeLinks(from: &arguments)
@@ -48,7 +49,7 @@ do {
     let program = try LoomHostProgram(arguments, size: TelegramStart.size)
     let start = try TelegramStart(folder: folder, size: program.size, isDark: isDark, usesTestServers: !production, links: links, warn: report)
     if let sample {
-        start.start(first: screen, state: peer.map { ["peerId": .int($0)] } ?? [:], sample: sample)
+        start.start(first: screen, state: peer.map { ["peerId": .int($0)] } ?? [:], sample: sample, story: story)
     } else if let screen {
         guard start.open(screen) else { throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "\(screen) can't be opened"]) }
     } else {

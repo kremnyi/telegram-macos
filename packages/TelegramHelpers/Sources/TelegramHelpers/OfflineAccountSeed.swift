@@ -67,8 +67,8 @@ public enum OfflineAccountSeed {
         }
     }
 
-    private static func user(_ id: PeerId, _ firstName: String, _ lastName: String, storiesHidden: Bool? = nil) -> TelegramUser {
-        return TelegramUser(id: id, accessHash: nil, firstName: firstName, lastName: lastName, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: storiesHidden, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
+    private static func user(_ id: PeerId, _ firstName: String, _ lastName: String, storiesHidden: Bool? = nil, accessHash: TelegramPeerAccessHash? = nil) -> TelegramUser {
+        return TelegramUser(id: id, accessHash: accessHash, firstName: firstName, lastName: lastName, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: storiesHidden, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
     }
 
     private static func file(_ item: Item, mimeType: String, size: Int, attributes: [TelegramMediaFileAttribute]) -> TelegramMediaFile {
@@ -237,7 +237,8 @@ public enum OfflineAccountSeed {
         let names = ["Anna", "Boris", "Clara", "Dmitri", "Elena", "Fyodor", "Galina", "Igor", "Julia", "Kirill", "Lydia", "Maya", "Nina", "Oleg", "Polina", "Roman", "Sofia", "Timur", "Vera", "Yuri"]
         let peers = names.enumerated().map { index, name in
             let id = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_100 + Int64(index)))
-            return user(id, name, "", storiesHidden: index >= 16)
+            // a story is fetched by the reference of its author, which needs the access hash of the person
+            return user(id, name, "", storiesHidden: index >= 16, accessHash: .personal(id.toInt64()))
         }
         transaction.updatePeersInternal(peers, update: { _, updated in updated })
         let subscriptions = CodableEntry(Stories.SubscriptionsState(opaqueState: "offline-lab", refreshId: 0, hasMore: false))
