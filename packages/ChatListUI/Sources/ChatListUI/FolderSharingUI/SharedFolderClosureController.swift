@@ -1,5 +1,6 @@
 import FeatureNavigation
 import Foundation
+import InAppSettings
 import InputDataUI
 import LoomCore
 import Postbox
@@ -12,7 +13,6 @@ public final class SharedFolderBinding: LoomBoundLibrary {
     public let content: JoinCloudFolderMode
     public let peers: [PeerId]
     public let changes: ValuePromise<[ExportedChatFolderLink]>
-    private let environment: FolderSharingUIEnvironment
     private var links: [ExportedChatFolderLink] {
         didSet { changes.set(links) }
     }
@@ -20,9 +20,8 @@ public final class SharedFolderBinding: LoomBoundLibrary {
     private let context: any AccountContextProtocol
 
     public init?(_ arguments: LoomScreenArguments) {
-        guard let context = arguments.context, let content: JoinCloudFolderMode = arguments.native("content"),
-              let environment = arguments.native("environment") ?? (context as? FolderSharingUIEnvironment) else { return nil }
-        (self.context, self.content, self.environment) = (context, content, environment)
+        guard let context = arguments.context, let content: JoinCloudFolderMode = arguments.native("content") else { return nil }
+        (self.context, self.content) = (context, content)
         peers = content.peers.map(\.id)
         links = content.inviteLinks ?? []
         changes = ValuePromise(links, ignoreRepeated: true)
@@ -42,7 +41,11 @@ public final class SharedFolderBinding: LoomBoundLibrary {
 
     public func limits(_ deleting: [String]) -> Signal<(limitFilters: Bool, limitInvites: Bool), NoError> {
         guard case let .sharedLinks(filter, _) = content else { return .never() }
-        return environment.sharingLimits(current: filter, links: links.filter { !deleting.contains($0.slug) })
+        let context = context, limits = context.premiumLimits, isPremium = context.isPremium, count = links.filter { !deleting.contains($0.slug) }.count
+        return chatListFilterPreferences(engine: context.engine) |> take(1) |> map {
+            folderSharingLimits(folders: $0.list, current: filter, links: count, isPremium: isPremium, foldersLimit: isPremium ? limits.communities_joined_limit_premium : limits.communities_joined_limit_default,
+                                linksLimit: isPremium ? limits.community_invites_limit_premium : limits.community_invites_limit_default)
+        }
     }
 
     public func bind(_ screen: inout LoomScreenConfiguration) {
@@ -79,7 +82,7 @@ public final class SharedFolderBinding: LoomBoundLibrary {
             guard let self, let args = value.asList, args.count == 2 else { return }
             switch args[0].text {
             case "navigate":
-                if let id = args[1].asInt.flatMap(Int32.init(exactly:)) { environment.navigateToFilter(id) }
+                if let id = args[1].asInt.flatMap(Int32.init(exactly:)) { context.selectChatFilter(id) }
             case "limit":
                 switch args[1].text {
                 case "folders": AppActions.perform(.featureShowPremiumLimit, context, (.folders, nil))
@@ -100,4 +103,10 @@ public final class SharedFolderBinding: LoomBoundLibrary {
             }
         }
     }
+}
+
+func folderSharingLimits(folders: [ChatListFilter], current: ChatListFilter, links: Int, isPremium: Bool, foldersLimit: Int, linksLimit: Int) -> (limitFilters: Bool, limitInvites: Bool) {
+    let sharedCount = (current.data?.isShared == true && current.data?.hasSharedLinks == true) ? 0 : folders.filter { $0.data?.isShared == true }.count
+    let limitFilters = sharedCount >= foldersLimit
+    return (limitFilters, (!isPremium || !limitFilters) && links >= linksLimit)
 }

@@ -10,9 +10,9 @@ final class FolderSharingUITests: XCTestCase {
     private func channel(_ value: Int64, username: String? = nil, flags: TelegramChannelFlags = [], member: Bool = true) -> TelegramChannel {
         TelegramChannel(id: PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(value)), accessHash: nil, title: "Channel", username: username, photo: [], creationDate: 0, version: 0, participationStatus: member ? .member : .left, info: .broadcast(.init(flags: [])), flags: flags, restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)
     }
-    private func filter(hasLinks: Bool = false) -> ChatListFilter {
+    private func filter(shared: Bool = true, hasLinks: Bool = false) -> ChatListFilter {
         var includes = ChatListFilterIncludePeers(); includes.setPeers([group(1).id, group(2).id])
-        return .filter(id: 10, title: .init(text: "QA", entities: [.init(range: 0..<2, type: .Bold)], enableAnimations: false), emoticon: "📁", data: ChatListFilterData(isShared: true, hasSharedLinks: hasLinks, categories: [], excludeMuted: false, excludeRead: false, excludeArchived: false, includePeers: includes, excludePeers: [], color: nil))
+        return .filter(id: 10, title: .init(text: "QA", entities: [.init(range: 0..<2, type: .Bold)], enableAnimations: false), emoticon: "📁", data: ChatListFilterData(isShared: shared, hasSharedLinks: hasLinks, categories: [], excludeMuted: false, excludeRead: false, excludeArchived: false, includePeers: includes, excludePeers: [], color: nil))
     }
     private func link(_ slug: String = "first") -> ExportedChatFolderLink {
         ExportedChatFolderLink(title: "Original", link: "https://t.me/addlist/\(slug)", peerIds: [group(1).id], isRevoked: false)
@@ -42,5 +42,15 @@ final class FolderSharingUITests: XCTestCase {
         let remove = JoinCloudFolderMode.remove(filter: filter(hasLinks: true), peers: [group(2), group(1)], default: [group(1).id, group(99).id])
         XCTAssertEqual(remove.initialSelection, [group(1).id, group(99).id]); XCTAssertEqual(remove.peers.map(\.id), [group(2).id, group(1).id])
         XCTAssertEqual(folderSharingJoinedChannelIds([.channel(channel(1)), .channel(channel(2, member: false)), .legacyGroup(group(1))]), [channel(1).id])
+    }
+
+    func testSharingLimits() {
+        for (current, isPremium, foldersLimit, linksLimit, folders, links) in [
+            (filter(shared: false), false, 1, 0, true, true), (filter(shared: false), true, 1, 0, true, false), (filter(hasLinks: true), true, 1, 0, false, true),
+            (filter(), false, 1, 0, true, true), (filter(shared: false), false, 2, 1, false, false),
+        ] as [(ChatListFilter, Bool, Int, Int, Bool, Bool)] {
+            let limits = folderSharingLimits(folders: [filter()], current: current, links: 0, isPremium: isPremium, foldersLimit: foldersLimit, linksLimit: linksLimit)
+            XCTAssertTrue(limits.limitFilters == folders && limits.limitInvites == links)
+        }
     }
 }

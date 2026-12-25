@@ -404,7 +404,7 @@ private func resolveConfirmedLink(_ inapp: inAppLink, window: PlatformWindow?, i
         return resolver(context).settings(section, afterComplete: afterComplete)
     case let .urlAuth(link, context): resolver(context).authorize(url: link, isOAuth: false)
     case let .folder(_, slug, context):
-        LoomSpinnerBinding.during(progress) { loadAndShowSharedFolder(context: context, environment: context, slug: slug) }
+        LoomSpinnerBinding.during(progress) { loadAndShowSharedFolder(context: context, slug: slug) }
     case let .loginCode(_, code): appDelegate?.applyExternalLoginCode(code)
     case let .boost(_, username, context): resolver(context).boost(username)
     case let .gift(_, slug, context): resolver(context).gift(slug)
