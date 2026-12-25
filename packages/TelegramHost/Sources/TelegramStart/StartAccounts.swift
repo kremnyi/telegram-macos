@@ -2,6 +2,7 @@ import ApiCredentials
 import AppWiring
 import BuildConfig
 import EncryptionProvider
+import FeatureScreensUI
 import Foundation
 import MTProtoRustEngine
 import PlatformServices
@@ -28,6 +29,7 @@ final class StartFolder {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let arrivals = ValuePipe<[String]>(), hold = try StartLinks.hold(folder, links: links, openLinks: arrivals.putNext, warn: warn)
         if isNew { _ = PlatformFiles.save([], to: folder.appendingPathComponent(Self.own)) }
+        armCrashMarker(folder: folder.path)
         if Self.isOwn(folder) {
             guard performPendingLocalWipe(rootPath: folder.path, keeping: Self.kept, deleteDeviceKey: { _ in DatabaseKey.forget(in: folder, secrets: Platform.current.secrets) }) != .failed else { throw DatabaseKey.Failure.unerased }
             DispatchQueue.global(qos: .utility).async { _ = removeLocalWipeLeftovers(rootPath: folder.path) }
