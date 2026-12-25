@@ -31,6 +31,7 @@ final class StartApp {
     private let warn: (String) -> Void
     private let language: AppLanguage
     private let shared: StartShared
+    private let incomingCalls: IncomingCalls
     private let navigation: LoomNavigationHost
     private let libraries: StartLibraries
     private let settings = UserDefaults.settings
@@ -47,6 +48,7 @@ final class StartApp {
     init(_ folder: StartFolder, encryption: ValueBoxEncryptionParameters, window: PortableWindow, scale: Signal<CGFloat, NoError>, isDark: Bool?, usesTestServers: Bool, language: AppLanguage, warn: @escaping (String) -> Void) {
         (self.folder, self.window, self.language, self.warn) = (folder, window, language, warn)
         shared = StartAccounts.open(folder, encryption: encryption, usesTestServers: usesTestServers)
+        incomingCalls = IncomingCalls(shared)
         PasscodeCredentialHooks.install(.database(rootPath: { folder.url.path }, encryption: { folder.key }))
         StartTheme.install { [shared] in shared.baseSettings.liteMode }
         LottieRemoteHooks.install(log: warn)

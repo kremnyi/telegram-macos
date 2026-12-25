@@ -22,7 +22,7 @@ final class StartLibrariesTests: XCTestCase {
     func testTheTonesAndEffectsLieBesideTheProgram() throws {
         guard Bundle.main.path(forResource: "en", ofType: "lproj") != nil else { throw XCTSkip("build.py puts the files there") }
         let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Resources").standardizedFileURL
-        for folder in ["notifies", "sounds"] {
+        for folder in ["audio", "notifies", "sounds"] {
             let names = try FileManager.default.contentsOfDirectory(atPath: resources.appendingPathComponent(folder).path).filter { !$0.hasPrefix(".") }
             XCTAssertFalse(names.isEmpty, folder)
             for name in names { XCTAssertNotNil(Bundle.main.path(forResource: name, ofType: nil), name) }

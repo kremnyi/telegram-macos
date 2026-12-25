@@ -1,9 +1,11 @@
 import AppWiring
+import CallsUI
 import HiddenChats
 import InputDataUI
 import LoomCore
 import LoomNavigation
 import LoomUI
+import PlatformServices
 import Postbox
 import SwiftSignalKit
 import TelegramApi
@@ -94,6 +96,8 @@ extension AccountMediaTests {
         return try XCTUnwrap(host.getCrossAccountCallSession())
     }
 
+    private func page(under view: LoomHostView) -> LoomView? { view as? LoomView ?? view.subviews.lazy.compactMap { self.page(under: $0) }.first }
+
     private func end(_ call: PCallSession) {
         call.setToRemovableState()
         call.hangUpCurrentCall()
@@ -124,6 +128,40 @@ extension AccountMediaTests {
         XCTAssertFalse(host.hasActiveCall)
         XCTAssertTrue(settles { stage.shown.isEmpty && host.peerCall == nil })
         XCTAssertEqual(dropReason(id), .ended(.hungUp))
+    }
+
+    func testTheWindowOfACallIsNamedMovesAndFollowsThePointer() throws {
+        let stage = openStage(), call = try startsACall { AppHooks.navigation.startPhoneCall(stage.context, Self.friend, false) }
+        defer { end(call) }
+        let window = try XCTUnwrap(stage.shown.first as? PortableWindow), page = try XCTUnwrap(self.page(under: window.root))
+        XCTAssertEqual(window.title, "Alice Cooper")
+        XCTAssertTrue(settles { sequence(first: page, next: \.superview).allSatisfy { $0.shownOpacity == 1 } })
+        XCTAssertEqual(page.runtime.value(of: "animating"), true)
+        func follows(_ kind: PlatformEventKind, _ isInside: Bool, line: UInt = #line) {
+            window.sendEvent(DesktopInputEvent(typeMask: DesktopInputEvent.mask(for: kind), kind: kind, hostWindow: window, location: CGPoint(x: 20, y: 20)))
+            XCTAssertTrue(settles {
+                guard case let .record(data)? = page.runtime.value(of: "data") else { return false }
+                return data["mouseInside"] == .bool(isInside)
+            }, line: line)
+        }
+        follows(.mouseExited, false)
+        follows(.mouseMoved, true)
+        follows(.mouseExited, false)
+        follows(.mouseEntered, true)
+        let usual = Platform.current, windows = HeadlessWindows()
+        Platform.install(Platform.headless(windows: windows))
+        windows.update(window) { $0.isOrderedIn = true }
+        follows(.mouseMoved, false)
+        windows.bringToFront(window, frame: window.frame)
+        follows(.mouseMoved, true)
+        windows.bringForeignToFront(frame: window.frame)
+        follows(.mouseMoved, false)
+        Platform.install(usual)
+        window.close()
+        XCTAssertTrue(settles { page.runtime.value(of: "animating") == false && stage.shown.isEmpty })
+        XCTAssertTrue(Self.shared.getCrossAccountCallSession() === call)
+        showCallWindow(call)
+        XCTAssertTrue(settles { page.runtime.value(of: "animating") == true && stage.shown.first === window })
     }
 
     func testTheCallButtonOfAChatStartsACallAndASecondCallIsMissed() throws {

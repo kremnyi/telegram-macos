@@ -14,7 +14,7 @@ final class StartScaleTests: XCTestCase {
     private static var started: TelegramStart?
 
     func testTheAppTakesTheScaleOfItsScreenAndFollowsItsWindow() throws {
-        guard ProcessInfo.processInfo.environment["TELEGRAM_TEST_ALONE"] != nil else { return try runAlone("testTheAppTakesTheScaleOfItsScreenAndFollowsItsWindow") }
+        guard ProcessInfo.processInfo.environment["TELEGRAM_TEST_ALONE"] != nil else { return try runAppTestAlone("StartScaleTests/testTheAppTakesTheScaleOfItsScreenAndFollowsItsWindow") }
         let usual = Platform.current, usualScale = System.backingScale
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-" + UUID().uuidString)
         defer {
@@ -45,16 +45,6 @@ final class StartScaleTests: XCTestCase {
         }
     }
 
-    private func runAlone(_ test: String) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-        process.arguments = ["TelegramTests.StartScaleTests/" + test]
-        process.environment = ProcessInfo.processInfo.environment.merging(["TELEGRAM_TEST_ALONE": "1"]) { $1 }
-        try process.run()
-        process.waitUntilExit()
-        XCTAssertEqual(process.terminationStatus, 0, "the app failed in its own process")
-    }
-
     private func wait(until isReady: () -> Bool) -> Bool {
         let limit = Date(timeIntervalSinceNow: 30)
         while !isReady() {
@@ -63,4 +53,14 @@ final class StartScaleTests: XCTestCase {
         }
         return true
     }
+}
+
+func runAppTestAlone(_ test: String) throws {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+    process.arguments = ["TelegramTests." + test]
+    process.environment = ProcessInfo.processInfo.environment.merging(["TELEGRAM_TEST_ALONE": "1"]) { $1 }
+    try process.run()
+    process.waitUntilExit()
+    XCTAssertEqual(process.terminationStatus, 0, "the app failed in its own process")
 }

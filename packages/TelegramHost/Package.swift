@@ -44,7 +44,7 @@ let linuxTests = ["LottieHooksTests.swift", "PictureHelperTests.swift"]
 let platformPackages: [Package.Dependency] = [.package(name: "PlatformMac", path: "../PlatformMac")]
 let platform: [Target.Dependency] = services
 let ownFilms = ["StartFilms.swift"]
-let linuxTests = ["AccountMediaTests.swift", "CallsTests.swift", "FilmLayerTests.swift", "GalleryWiringTests.swift", "LottieHooksTests.swift", "PictureHelperTests.swift"]
+let linuxTests = ["AccountMediaTests.swift", "CallsTests.swift", "FilmLayerTests.swift", "GalleryWiringTests.swift", "LottieHooksTests.swift", "PictureHelperTests.swift", "RunningCallTests.swift"]
 #else
 let platformPackages: [Package.Dependency] = [.package(name: "LinuxServices", path: "../LinuxServices")]
 let platform: [Target.Dependency] = services + [.product(name: "LinuxServices", package: "LinuxServices")]
@@ -60,6 +60,7 @@ let helperPackages = ["GalleryUI", "HiddenChats", "PlatformIsolation"]
 let helperTests: [Target.Dependency] = [
     .product(name: "ApiCredentials", package: "ApiCredentials"),
     .product(name: "AvatarEditorUI", package: "AvatarEditorUI"),
+    .product(name: "CallsUI", package: "CallsUI"),
     .product(name: "ChatCore", package: "ChatCore"),
     .product(name: "ChatListUI", package: "ChatListUI"),
     .product(name: "ChatModeTypes", package: "ChatModeTypes"),
