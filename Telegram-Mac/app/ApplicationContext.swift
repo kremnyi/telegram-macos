@@ -29,7 +29,7 @@ import TelegramCallsCore
 import WebAppUI
 
 func isEmptyChatPane(_ controller: LoomScreenHost) -> Bool {
-    return (controller as? LoomScreenController)?.screenId == "widget.emptychat" || PluginMount.emptyPane(controller) != nil
+    return HiddenChatsCoordinator.isEmptyPage(controller) || PluginMount.emptyPane(controller) != nil
 }
 
 final class UnauthorizedApplicationContext {

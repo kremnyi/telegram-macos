@@ -194,6 +194,19 @@ class DescriptionTests(unittest.TestCase):
 
 
 class TelegramPackageTests(unittest.TestCase):
+    def test_sent_and_call_sounds_are_packed_beside_the_app(self):
+        with tempfile.TemporaryDirectory() as folder:
+            products, output = Path(folder) / "products", Path(folder) / "output"
+            products.mkdir()
+            output.mkdir()
+            for source in package.load(HOST / "build.py").app_resources():
+                if source.parent == REPOSITORY / "Resources/audio":
+                    (products / source.name).symlink_to(source)
+            package.copy_links(products, products, output)
+            for name in ("sent.mp3", "opening.m4a", "voip_connecting.mp3", "voip_busy.caf", "voip_end.caf", "voip_fail.caf", "voip_ringback.caf"):
+                self.assertEqual((output / name).read_bytes(), (REPOSITORY / "Resources/audio" / name).read_bytes())
+
+
     def test_the_app_and_every_helper_of_the_build_script_are_packed(self):
         app = package.App(HOST)
         helpers = package.load(HOST / "build.py").HELPERS

@@ -25,6 +25,15 @@ import TelegramMediaResources
 import XCTest
 
 final class PageWiringTests: WiringTestCase {
+    func testEmptyPageSurvivesSwitchingToHiddenChats() throws {
+        for hidden in [false, true] {
+            let page = try LoomScreenController(.screen(id: "widget.emptychat", bundled: "Rect()"), environment: environment, state: ["hiddenSpace": .bool(hidden)])
+            XCTAssertTrue(HiddenChatsCoordinator.isEmptyPage(page))
+        }
+        XCTAssertFalse(HiddenChatsCoordinator.isEmptyPage(try LoomScreenController(.screen(id: "chat", bundled: "Rect()"), environment: environment)))
+        XCTAssertFalse(HiddenChatsCoordinator.isEmptyPage(LoomScreenHost()))
+    }
+
     func testGroupCallsAndFeaturesAreConnectedForEveryApp() {
         AppHooks.install { nil }
         XCTAssertNotNil(GroupCallScreenUIHooks.shared.callRoom)

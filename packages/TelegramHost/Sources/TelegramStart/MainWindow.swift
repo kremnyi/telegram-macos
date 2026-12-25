@@ -26,7 +26,7 @@ final class MainWindow {
         panes.bind(turnWallpaper: appearance.turnWallpaper)
         panes.installKeys(in: window)
         var hooks = FeatureNavigationHooks.shared
-        hooks.isEmptyChatController = { $0 === empty }
+        hooks.isEmptyChatController = HiddenChatsCoordinator.isEmptyPage
         FeatureNavigationHooks.install(hooks)
         window.rootController = pages
         context.sharedContext.lock.installShortcut(in: context, for: self)
