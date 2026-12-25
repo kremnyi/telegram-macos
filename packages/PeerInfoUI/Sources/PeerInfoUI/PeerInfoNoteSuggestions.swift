@@ -1,4 +1,4 @@
-import ChatHistoryModel
+import ChatCore
 import Foundation; import InputTextView
 import InputView
 import PlatformServices
@@ -20,7 +20,7 @@ final class PeerInfoNoteSuggestions {
 
         static func from(_ state: Updated_ChatTextInputState) -> Self? {
             let input = state.textInputState()
-            guard let (query, kind, _) = ChatHistoryModelHooks.shared.textInputStateContextQueryRange(input, false),
+            guard let (query, kind, _) = textInputStateContextQueryRangeAndType(input, includeContext: false),
                   kind.contains(.swapEmoji) else { return nil }
             let range = NSRange(query, in: input.inputText)
             guard range.length > 0, !input.isAnimatedEmoji(at: range) else { return nil }
