@@ -13,11 +13,18 @@ final class ScreensTests: XCTestCase {
 
     override func tearDownWithError() throws { try FileManager.default.removeItem(at: folder) }
 
-    private func run(_ arguments: [String]) throws -> (status: Int32, elements: [[String: Any]], log: String) {
-        let tree = folder.appendingPathComponent("tree.json"), output = Pipe(), process = Process()
+    private var tree: URL { folder.appendingPathComponent("tree.json") }
+
+    private func program(_ arguments: [String]) -> Process {
+        let process = Process()
         process.executableURL = Bundle.main.bundleURL.appendingPathComponent("Telegram")
         process.arguments = ["--root", folder.appendingPathComponent("root").path] + arguments + ["--shot", folder.appendingPathComponent("shot.png").path, "--tree", tree.path]
         process.environment = ProcessInfo.processInfo.environment.merging(["HOME": folder.path, "XDG_CONFIG_HOME": folder.path, "XDG_DATA_HOME": folder.path]) { $1 }
+        return process
+    }
+
+    private func run(_ arguments: [String]) throws -> (status: Int32, elements: [[String: Any]], log: String) {
+        let output = Pipe(), process = program(arguments)
         process.standardError = output
         try process.run()
         let log = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
@@ -75,6 +82,25 @@ final class ScreensTests: XCTestCase {
         XCTAssertTrue(set.contains(changed) && !set.contains(recording), "\(set)")
         let stopped = try texts(run(["--day", "--wait", "3"] + record + ["--key", "escape", "--wait", "1"]).elements)
         XCTAssertFalse(stopped.contains(changed) || stopped.contains(recording), "\(stopped)")
+    }
+
+    func testACrashLeavesAMarkerAndAReportAndACleanEndRemovesTheMarker() throws {
+        let process = program(["--open", "settings.general", "--wait", "60"]), marker = folder.appendingPathComponent("root/crashhandler-signal")
+        try process.run()
+        let tasks = "/proc/\(process.processIdentifier)/task"
+        while process.isRunning, try !FileManager.default.contentsOfDirectory(atPath: tasks).contains(where: { (try? String(contentsOfFile: "\(tasks)/\($0)/comm", encoding: .utf8)) == "crash-report\n" }) {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        kill(process.processIdentifier, SIGSEGV)
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationReason, .uncaughtSignal)
+        XCTAssertEqual(process.terminationStatus, SIGSEGV)
+        XCTAssertTrue(try String(contentsOf: marker, encoding: .utf8).hasPrefix("11 "))
+        let reports = try FileManager.default.contentsOfDirectory(at: folder.appendingPathComponent("Telegram Crash Reports"), includingPropertiesForKeys: nil)
+        XCTAssertEqual(reports.map { $0.lastPathComponent.hasPrefix("Telegram-") }, [true])
+        XCTAssertTrue(try String(contentsOf: XCTUnwrap(reports.first), encoding: .utf8).contains(#""triggered":true"#))
+        _ = try shown("--open", "settings.general")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
     }
 
     func testASecondCopyStopsWithoutTouchingTheFolder() throws {

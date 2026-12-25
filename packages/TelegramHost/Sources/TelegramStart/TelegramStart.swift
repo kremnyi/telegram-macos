@@ -1,3 +1,4 @@
+import AppRecovery
 import AuthUI
 import Foundation
 import FoundationUtils
@@ -47,6 +48,7 @@ public final class TelegramStart {
         self.warn = warn
         DateUtils.setDateLocalizationFunc { _NSLocalizedString($0) }
         shared = try StartAccounts.open(in: folder, usesTestServers: usesTestServers, links: links, openLinks: openLinks, warn: warn)
+        armCrashMarker(folder: folder.path)
         StartTheme.install { [shared] in shared.baseSettings.liteMode }
         window = PortableWindow(size: size)
         navigation = LoomNavigationHost(LoomScreenHost(frame: .zero), window)
@@ -108,7 +110,11 @@ public final class TelegramStart {
         if let signIn { LoomScreens.present(signIn.modal, for: window, style: .sheet.animated(false), replacesSameClass: true, ordersFront: true) }
     }
 
-    public func finish() { settings.save() }
+    public func finish() {
+        settings.save()
+        disarmCrashMarker()
+        clearCrashMarker(folder: folder.path)
+    }
 
     deinit { subscriptions.dispose() }
 
