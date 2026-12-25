@@ -75,7 +75,7 @@ func refreshedWalletBalance(_ wallet: WalletContext) -> Signal<Int64?, NoError> 
 
 func installLoomScreens() {
     let screens: [() -> Void] = [
-        ChatLoomScreens.register, CommunityLoomScreens.register,
+        ChatLoomScreens.register,
         {
             var aiWidgetHooks = AIAssistantWidgetHooks()
             aiWidgetHooks.renderHTMLWidgetSnapshot = HTMLWidgetSnapshot.render

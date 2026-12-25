@@ -44,7 +44,7 @@ let linuxTests = ["LottieHooksTests.swift", "PictureHelperTests.swift"]
 let platformPackages: [Package.Dependency] = [.package(name: "PlatformMac", path: "../PlatformMac")]
 let platform: [Target.Dependency] = services
 let ownFilms = ["StartFilms.swift"]
-let linuxTests = ["AccountMediaTests.swift", "CallsTests.swift", "DraftTests.swift", "FilmLayerTests.swift", "GalleryWiringTests.swift", "LottieHooksTests.swift", "PictureHelperTests.swift", "SpeechTests.swift", "StartChatWindowsTests.swift"]
+let linuxTests = ["AccountMediaTests.swift", "AccountPagesTests.swift", "CallsTests.swift", "DraftTests.swift", "FilmLayerTests.swift", "GalleryWiringTests.swift", "LottieHooksTests.swift", "PictureHelperTests.swift", "SpeechTests.swift", "StartChatWindowsTests.swift"]
 #else
 let platformPackages: [Package.Dependency] = [.package(name: "LinuxServices", path: "../LinuxServices")]
 let platform: [Target.Dependency] = services + [.product(name: "LinuxServices", package: "LinuxServices")]
