@@ -2,21 +2,21 @@ import Foundation
 import FoundationUtils
 import LoomUI
 
-enum ChatSendFlightIds {
-    static let voice = "chat.send.voice"
-    static let text = "chat.send.text"
-    static let media = "chat.send.media"
-    static let handOverTimeout: Double = 1.0
+public enum ChatSendFlightIds {
+    public static let voice = "chat.send.voice"
+    public static let text = "chat.send.text"
+    public static let media = "chat.send.media"
+    public static let handOverTimeout: Double = 1.0
 }
 
-final class ChatVoiceSendFlight {
+public final class ChatVoiceSendFlight {
     private weak var tableView: ChatHistoryViewport?
 
-    init(tableView: ChatHistoryViewport) {
+    public init(tableView: ChatHistoryViewport) {
         self.tableView = tableView
     }
 
-    func launch(from overlay: LoomView) -> Bool {
+    public func launch(from overlay: LoomView) -> Bool {
         guard let window = tableView?.view.window, let source = overlay.window, let button = overlay.element(id: "overlay.disc"), let blob = overlay.element(id: "overlay.blob") else { return false }
         let frames = [button, blob].map { window.convertFromScreen(source.convertToScreen(overlay.convert(overlay.rect(of: $0), to: nil))) }
         let controls = ["lock.box", "pause.box", "once.box", "transcribe.box"]
@@ -27,7 +27,7 @@ final class ChatVoiceSendFlight {
                                                    timeout: ChatSendFlightIds.handOverTimeout, drop: .shrink(to: 0.1, duration: 0.3, fadeDuration: 0.18)), in: window)
     }
 
-    func cancel() {
+    public func cancel() {
         LoomFlights.cancel(ChatSendFlightIds.voice, in: tableView?.view.window, animated: true)
     }
 }

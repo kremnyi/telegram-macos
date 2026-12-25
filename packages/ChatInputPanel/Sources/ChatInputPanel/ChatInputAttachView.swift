@@ -17,7 +17,6 @@ import ChatHistoryModel
 import LocalAnimations
 import FeatureNavigation
 import InputDataUI
-import HiddenChats
 
 enum ChatInputAttachMenu {
     static let buttonSize: CGFloat = 40
@@ -87,12 +86,7 @@ enum ChatInputAttachMenu {
                 "editorSupported": .bool(supportsEditor), "editor": .bool(context.appConfiguration.isRichTextEditorEnabled),
                 "assistantLayout": .bool(chatInteraction.assistantLayout), "restricted": .bool(presentation.textRestriction != nil),
             ]))
-            if presentation.attachItems.isEmpty {
-                bots = []
-            } else {
-                let hiddenChats = HiddenChatsContext.context(for: context.account).current
-                bots = presentation.attachItems.filter { hiddenChats.allowsActivity(from: $0.peer.id) }
-            }
+            bots = chatInteraction.visibleAttachItems
             let botFacts: [Value] = bots.enumerated().map { index, bot in
                 .record(LoomRecord([
                     "index": .int(index), "title": .string(bot.shortName), "inMenu": .bool(bot.flags.contains(.showInAttachMenu)),
@@ -150,7 +144,7 @@ enum ChatInputAttachMenu {
                 }
             case "money":
                 guard #available(macOS 10.15, *), let user = peer as? TelegramUser else { return nil }
-                action = { ChatInputPanelHooks.shared.showWalletSendMoney(chatInteraction, user, true, morphRegion) }
+                action = { showWalletSendMoney(chatInteraction: chatInteraction, recipient: .peer(user), flyIntoChat: true, morphRegion: morphRegion) }
             case "bot":
                 guard let index = row["index"]?.asInt, bots.indices.contains(index) else { return nil }
                 let bot = bots[index]

@@ -84,16 +84,11 @@ public enum ChatInputRichTextEditorLink {
 }
 
 public struct ChatInputPanelHooks {
-    public var contextQueryRange: (ChatTextInputState, Bool) -> Range<String.Index>? = { _, _ in nil }
-    public var showWalletSendMoney: (ChatInteraction, TelegramUser, Bool, (() -> ModalMorphRegion?)?) -> Void = { _, _, _, _ in }
     public var showRichTextEditor: (ChatInteraction, ChatInputRichTextEditorSeed, (() -> ModalMorphRegion?)?) -> Void = { _, _, _ in }
     public var makeRichDraftPreview: () -> (any ChatInputRichDraftPreview)? = { nil }
     public var makeDocumentPasteCoordinator: () -> (any ChatInputDocumentPasteCoordinator)? = { nil }
     public var processPasteboard: (PlatformPasteboard, ChatInteraction, HandlerWindow) -> Bool = { _, _, _ in false }
     public var pasteboardRichText: (PlatformPasteboard) -> Signal<RichTextPaste, NoError>? = { _ in nil }
-    public var launchVoiceSendFlight: (ChatInteraction, LoomView) -> Bool = { _, _ in false }
-    public var makeWidgetCell: (TelegramMediaWidget, CGFloat?, @escaping () -> CGSize?, @escaping (CGFloat) -> Void) -> LoomHostedControl? = { _, _, _, _ in nil }
-    public var isRecordingNavigationHit: (PlatformWindow, NSPoint) -> Bool = { _, _ in false }
 
     public init() {}
     public static var shared = ChatInputPanelHooks()

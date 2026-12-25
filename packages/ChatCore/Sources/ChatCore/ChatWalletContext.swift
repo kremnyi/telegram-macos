@@ -1,3 +1,5 @@
+import LoomUI
+import PlatformServices
 import SwiftSignalKit
 import TelegramCore
 import Postbox
@@ -84,4 +86,41 @@ public protocol ChatWalletContext: AnyObject {
     var chatTransferSnapshot: ChatWalletTransferSnapshot { get }
     var chatTransferState: Signal<ChatWalletTransferSnapshot, NoError> { get }
     func openChatTonConnectRequest(sessionId: Int64, messageId: MessageId)
+}
+
+public protocol ChatWalletTransferDiamond: AnyObject {
+    var slot: LoomLayerSlot { get }
+    var isRenderingEnabled: Bool { get set }
+    func fly(width: CGFloat, rotationSpeed: Float, isDark: Bool, matchesCard: Bool)
+}
+
+public struct ChatWalletTransferFlightSource {
+    public let diamond: any ChatWalletTransferDiamond
+    public let window: PlatformWindow
+    public let center: CGPoint
+    public let width: CGFloat
+
+    public init(diamond: any ChatWalletTransferDiamond, window: PlatformWindow, center: CGPoint, width: CGFloat) {
+        self.diamond = diamond
+        self.window = window
+        self.center = center
+        self.width = width
+    }
+}
+
+public protocol ChatWalletTransferReceiver: AnyObject {
+    func prepare(id: String)
+    func receive(id: String, source: ChatWalletTransferFlightSource?) -> Bool
+}
+
+public struct ChatWalletSendHandlers {
+    public let transferAnimationWillStart: ((String) -> Void)?
+    public let transferAnimation: ((String, ChatWalletTransferFlightSource?) -> Bool)?
+    public let completed: () -> Void
+
+    public init(transferAnimationWillStart: ((String) -> Void)?, transferAnimation: ((String, ChatWalletTransferFlightSource?) -> Bool)?, completed: @escaping () -> Void) {
+        self.transferAnimationWillStart = transferAnimationWillStart
+        self.transferAnimation = transferAnimation
+        self.completed = completed
+    }
 }

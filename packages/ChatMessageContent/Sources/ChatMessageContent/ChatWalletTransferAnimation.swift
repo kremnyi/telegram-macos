@@ -5,42 +5,8 @@ import LoomUI
 import Postbox
 import TelegramTheme
 
-public protocol ChatWalletTransferDiamond: AnyObject {
-    var slot: LoomLayerSlot { get }
-    var isRenderingEnabled: Bool { get set }
-    func fly(width: CGFloat, rotationSpeed: Float, isDark: Bool, matchesCard: Bool)
-}
-
 @available(macOS 10.15, *)
-public struct ChatWalletTransferFlightSource {
-    public let diamond: any ChatWalletTransferDiamond
-    public let window: PlatformWindow
-    public let center: CGPoint
-    public let width: CGFloat
-
-    public init(diamond: any ChatWalletTransferDiamond, window: PlatformWindow, center: CGPoint, width: CGFloat) {
-        self.diamond = diamond
-        self.window = window
-        self.center = center
-        self.width = width
-    }
-}
-
-@available(macOS 10.15, *)
-public struct ChatWalletSendHandlers {
-    public let transferAnimationWillStart: ((String) -> Void)?
-    public let transferAnimation: ((String, ChatWalletTransferFlightSource?) -> Bool)?
-    public let completed: () -> Void
-
-    public init(transferAnimationWillStart: ((String) -> Void)?, transferAnimation: ((String, ChatWalletTransferFlightSource?) -> Bool)?, completed: @escaping () -> Void) {
-        self.transferAnimationWillStart = transferAnimationWillStart
-        self.transferAnimation = transferAnimation
-        self.completed = completed
-    }
-}
-
-@available(macOS 10.15, *)
-public final class ChatWalletTransferAnimation {
+public final class ChatWalletTransferAnimation: ChatWalletTransferReceiver {
     private static let dismissal = LoomKeyframePlayer(bundled: "chat.wallet.transfer.presentation", bundle: .module)
     private let findTransferViews: (PlatformHost, Bool) -> [ChatWalletTransferSurface]
     enum ArrivalState {

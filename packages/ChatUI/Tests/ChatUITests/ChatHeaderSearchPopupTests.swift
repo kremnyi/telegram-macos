@@ -10,6 +10,7 @@ import TelegramTheme
 import LoomAppKit; import FoundationUtils; import Colors
 import XCTest
 @testable import ChatHeaderPanels
+@testable import ChatInputPanel
 @testable import ChatUI
 
 extension ChatHistoryMediaModeTests {
@@ -68,9 +69,9 @@ extension ChatHistoryMediaModeTests {
             nav.runtime.perform(action: try XCTUnwrap(button.style.onTap), on: button, arguments: [])
             nav.runtime.perform(action: try XCTUnwrap(button.style.onLongPress), on: button, arguments: [])
             let r = nav.rect(of: button)
-            XCTAssertTrue(ChatScreenLoomHost.containsNavigationHit(in: nav, at: CGPoint(x: r.midX, y: r.midY)) && button.style.accessibilityRole == "button")
+            XCTAssertTrue(ChatInputRecordingPanel.containsNavigationHit(in: nav, at: CGPoint(x: r.midX, y: r.midY)) && button.style.accessibilityRole == "button")
         }
-        XCTAssertFalse(ChatScreenLoomHost.containsNavigationHit(in: nav, at: CGPoint(x: 10, y: 150)))
+        XCTAssertFalse(ChatInputRecordingPanel.containsNavigationHit(in: nav, at: CGPoint(x: 10, y: 150)))
         func heard(_ point: CGPoint, by view: NSView) -> AnyObject? {
             view.accessibilityHitTest(window.convertPoint(toScreen: nav.convert(point, to: nil))) as AnyObject?
         }
@@ -89,7 +90,7 @@ extension ChatHistoryMediaModeTests {
             XCTAssertEqual(buttons.map { nav.rect(of: $0).origin }, planned())
             XCTAssertEqual(chat.history.contentInsets.top, chat.screenPlan()?.number("content"))
             for r in buttons.map({ nav.rect(of: $0) }) {
-                XCTAssertTrue(ChatScreenLoomHost.isRecordingNavigationHit(in: window, at: nav.convert(NSPoint(x: r.midX, y: r.midY), to: nil)))
+                XCTAssertTrue(ChatInputRecordingPanel.isNavigationHit(in: window, at: nav.convert(NSPoint(x: r.midX, y: r.midY), to: nil)))
             }
         }
         XCTAssertEqual(hits, ["mention tap", "mention hold", "reaction tap", "reaction hold", "poll tap", "reaction hold"])

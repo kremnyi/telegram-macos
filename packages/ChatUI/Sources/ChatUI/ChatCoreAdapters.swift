@@ -41,11 +41,6 @@ extension ChatInteraction {
         return layout
     }
 
-    var voiceSendFlight: ChatVoiceSendFlight? {
-        get { voiceSendFlightStorage as? ChatVoiceSendFlight }
-        set { voiceSendFlightStorage = newValue }
-    }
-
     public var mediaSendFlight: ChatMediaSendFlight? {
         get { mediaSendFlightStorage as? ChatMediaSendFlight }
         set { mediaSendFlightStorage = newValue }

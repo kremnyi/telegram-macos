@@ -1,5 +1,5 @@
 import Foundation
-import AppAnalytics; import LoomCore
+import LoomCore
 import TelegramMedia
 import ChatCore
 import ChatHistoryModel
@@ -18,14 +18,6 @@ import TelegramUtils
 private let installChatInputPanelHooksOnce: Void = {
     ChatInputPanelBundle.overrideBundle = Bundle.module
     var hooks = ChatInputPanelHooks()
-    hooks.contextQueryRange = { input, includeContext in
-        textInputStateContextQueryRangeAndType(input, includeContext: includeContext)?.0
-    }
-    hooks.showWalletSendMoney = { chatInteraction, user, flyIntoChat, morphRegion in
-        if #available(macOS 10.15, *) {
-            showWalletSendMoney(chatInteraction: chatInteraction, recipient: .peer(user), flyIntoChat: flyIntoChat, morphRegion: morphRegion)
-        }
-    }
     hooks.showRichTextEditor = { chatInteraction, seed, morphRegion in
         guard #available(macOS 12, *) else { return }
         showRichTextEditor(chatInteraction: chatInteraction, seed: seed, morphRegion: morphRegion)
@@ -37,54 +29,11 @@ private let installChatInputPanelHooksOnce: Void = {
     hooks.makeDocumentPasteCoordinator = { ChatDocumentPasteCoordinator() }
     hooks.processPasteboard = { InputPasteboardParser.proccess(pasteboard: $0, chatInteraction: $1, window: $2) }
     hooks.pasteboardRichText = InputPasteboardParser.richText
-    hooks.launchVoiceSendFlight = { $0.voiceSendFlight?.launch(from: $1) ?? false }
-    hooks.makeWidgetCell = { InputContextLoomWidgetCell(widget: $0, reportedHeight: $1, viewport: $2, reported: $3) }
-    hooks.isRecordingNavigationHit = ChatScreenLoomHost.isRecordingNavigationHit(in:at:)
     ChatInputPanelHooks.shared = hooks
 }()
 
 func installChatInputPanelHooksIfNeeded() {
     _ = installChatInputPanelHooksOnce
-}
-
-@available(macOS 10.15, *)
-public extension AppAction where Input == (any ChatWalletContext, ChatWalletSendRecipient, ChatWalletSendHandlers, AnalyticsContext, (() -> ModalMorphRegion?)?), Output == Void {
-    static var chatInputPresentWalletSend: Self { .init("chatInput.presentWalletSend") }
-}
-
-@available(macOS 10.15, *)
-func showWalletSendMoney(chatInteraction: ChatInteraction, recipient: ChatWalletSendRecipient, flyIntoChat: Bool, morphRegion: (() -> ModalMorphRegion?)? = nil) {
-    let context = chatInteraction.context
-    let peerId: PeerId
-    switch recipient {
-    case let .peer(user):
-        peerId = user.id
-    case .address:
-        peerId = chatInteraction.peerId
-    }
-    let analyticsContext = chatInteraction.captureAnalyticsContext().restricting(peerId: peerId)
-    let presentation = analyticsContext.beginPresentation()
-    defer { withExtendedLifetime(presentation) {} }
-    guard let walletContext = AppActions.perform(.chatInputWalletContext, context) ?? nil else {
-        return
-    }
-    var acceptedTransferAnimation = false
-    let handlers = ChatWalletSendHandlers(transferAnimationWillStart: !flyIntoChat ? nil : { [weak chatInteraction] id in
-        let presentation = analyticsContext.beginPresentation()
-        withExtendedLifetime(presentation) { chatInteraction?.walletTransferAnimation?.prepare(id: id) }
-    }, transferAnimation: !flyIntoChat ? nil : { [weak chatInteraction] id, source in
-        let presentation = analyticsContext.beginPresentation()
-        defer { withExtendedLifetime(presentation) {} }
-        acceptedTransferAnimation = chatInteraction?.walletTransferAnimation?.receive(id: id, source: source) ?? false
-        return acceptedTransferAnimation
-    }, completed: { [weak chatInteraction] in
-        let presentation = analyticsContext.beginPresentation()
-        defer { withExtendedLifetime(presentation) {} }
-        if !acceptedTransferAnimation {
-            chatInteraction?.scrollToLatest(true)
-        }
-    })
-    AppActions.perform(.chatInputPresentWalletSend, context, (walletContext, recipient, handlers, analyticsContext, morphRegion))
 }
 
 extension ChatDocumentPasteCoordinator: ChatInputDocumentPasteCoordinator {}
