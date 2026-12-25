@@ -58,7 +58,12 @@ public final class CrashReportStore {
         let path = executablePath
         let isAtHome = path.hasPrefix(home + "/")
         #endif
-        return isAtHome && !home.isEmpty ? "/Users/USER" + path.dropFirst(home.count) : executablePath
+        #if os(Linux)
+        let elsewhere = URL(fileURLWithPath: executablePath).lastPathComponent
+        #else
+        let elsewhere = executablePath
+        #endif
+        return isAtHome && !home.isEmpty ? "/Users/USER" + path.dropFirst(home.count) : elsewhere
     }
 
     public var reports: Signal<[CrashReport], NoError> {

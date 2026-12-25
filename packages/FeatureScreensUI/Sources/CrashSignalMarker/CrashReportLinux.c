@@ -173,11 +173,14 @@ static void addImageDetails(const CrashImage *image) {
     addText("\"");
 }
 
-static unsigned long long programCounter(const CrashRegisters *registers) { return registers->values[programCounterRegister]; }
+static unsigned long long programCounter(const CrashRegisters *registers) {
+    uint64_t address = registers->values[programCounterRegister];
+    return findImage(address) < imageCount ? address : 0;
+}
 
 static int unwindFrame(CrashRegisters *registers, int isFirst) {
-    size_t image = findImage(programCounter(registers) - (registers->isExact ? 0 : 1));
-    return unwindCrashFrame(registers, image < imageCount ? images[image].details.unwindTable : 0) && findImage(programCounter(registers)) < imageCount;
+    size_t image = findImage(registers->values[programCounterRegister] - (registers->isExact ? 0 : 1));
+    return unwindCrashFrame(registers, image < imageCount ? images[image].details.unwindTable : 0) && programCounter(registers) != 0;
 }
 
 static const char *readThreadFile(pid_t thread, const char *name) {
@@ -301,10 +304,36 @@ static void addOtherThreads(void) {
 
 static void finishReport(void) { (void)!write(reportFinished, &(uint64_t){ 1 }, sizeof(uint64_t)); }
 
+static void bindFunctions(void) {
+    ucontext_t here;
+    struct sigaction action;
+    char name[16];
+    getcontext(&here);
+    readCrashRegisters(&request.context, &here.uc_mcontext);
+    collectImages();
+    addCurrentTime();
+    addThread(0, reportThread, &request.context, 4);
+    isStoppable(reportThread);
+    writeReportText(-1);
+    sigfillset(&action.sa_mask);
+    sigaction(SIGPROF, NULL, &action);
+    sigemptyset(&action.sa_mask);
+    sigaddset(&action.sa_mask, SIGPROF);
+    pthread_sigmask(SIG_BLOCK, &action.sa_mask, NULL);
+    pthread_getname_np(pthread_self(), name, sizeof(name));
+    poll(NULL, 0, 0);
+    pauseMicroseconds(1);
+    raise(0);
+    memset(images, 0, sizeof(images));
+    memset(&request, 0, sizeof(request));
+    imageCount = reportLength = 0;
+}
+
 static void *reportMain(void *argument) {
     uint64_t requests;
     pthread_setname_np(pthread_self(), "crash-report");
     reportThread = currentThread();
+    bindFunctions();
     finishReport();
     while (read(reportRequested, &requests, sizeof(requests)) != sizeof(requests)) {
     }

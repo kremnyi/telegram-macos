@@ -27,7 +27,8 @@ Windows writes no `.ips` file, so the app writes one itself. `armCrashMarker` al
 - `usedImages[].buildID` is the whole ELF build ID (`readelf -n` shows it), and `uuid` its first 16 bytes. An image without a build ID has an empty `buildID` and zeros in `uuid`.
 - The stacks come from the unwind tables of the images (`CrashStackLinux.c`), and from frame pointers where an image has none. The images come from `/proc/self/maps` at the time of the crash, so libraries that were loaded later are in.
 - `imageOffset` counts from the first byte of the image, which is the address in the file for a program or library that can be loaded anywhere: `addr2line -f -e <file with symbols> <imageOffset in hexadecimal>`. Every frame but the first is a return address, so look up one byte less.
-- Only the first frame can lie outside the images, after a jump to a wrong address. A stack ends before any later address that no image holds.
+- A stack ends at the last known image. When the crash itself lies outside the images, after a jump to a wrong address for example, the first frame has `imageOffset` 0 in the last entry of `usedImages`.
+- A program outside the home folder is in `procPath` by its file name alone, so two copies outside the home folder with the same file name see each other's reports.
 - The other threads are stopped one by one with `SIGPROF`. A thread that blocks this signal is in the report without frames.
 - An overflowed stack leaves a marker and a report only on the thread that armed the marker, because only that thread has a second stack.
 

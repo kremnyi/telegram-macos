@@ -59,6 +59,7 @@ extension CrashSignalMarkerTests {
                     XCTAssertEqual(own, threads == 0 ? ["crash", "crashThisProcess", "main"] : ["crash", "threadMain"], "\(message) \(stack)")
                     XCTAssertEqual(stack.last, threads == 0 ? "_start" : "libc.so.6", "\(message) \(stack)")
                 }
+                XCTAssertTrue(report.threads.flatMap(\.frames).allSatisfy { $0.imageOffset == 0 || report.usedImages[$0.imageIndex].source == "P" }, message)
                 XCTAssertEqual(Set(report.threads.map(\.id)).count, report.threads.count)
                 XCTAssertEqual(report.threads.count, 1 + threads + (kind == "loader" ? 1 : 0), message)
                 XCTAssertTrue(report.threads.dropFirst().allSatisfy { !$0.frames.isEmpty && $0.triggered == nil && $0.queue == nil }, message)
@@ -80,7 +81,7 @@ extension CrashSignalMarkerTests {
         XCTAssertEqual(report.usedImages.last?.source, "A")
         XCTAssertEqual(Set(report.usedImages.map(\.base)).count, report.usedImages.count)
         XCTAssertFalse(report.usedImages.contains { $0.name?.contains("/") == true })
-        for frame in report.threads.flatMap(\.frames) { XCTAssertLessThan(frame.imageOffset, report.usedImages[frame.imageIndex].size) }
+        for frame in report.threads.flatMap(\.frames) where report.usedImages[frame.imageIndex].source == "P" { XCTAssertLessThan(frame.imageOffset, report.usedImages[frame.imageIndex].size) }
     }
 
     func testAReportHasTheTimeOfTheCrash() throws {
@@ -115,7 +116,9 @@ extension CrashSignalMarkerTests {
         let plain = try crash("outside", "plain"), crashed = try reported("outside"), report = try XCTUnwrap(crashed.report)
         XCTAssertEqual(crashed.ending, plain.ending)
         XCTAssertEqual(report.threads[0].frames.map { report.usedImages[$0.imageIndex].source }, ["A"])
-        XCTAssertFalse(report.threads[0].frames.contains { $0.imageOffset == 0x5061_7474_6572_6e21 })
+        _ = try crash("outside", report: reportFile.path, beginning: "{}\n{\"procPath\":\"\"")
+        let text = try String(contentsOf: reportFile, encoding: .utf8), planted = 0x5061_7474_6572_6e21
+        XCTAssertFalse([String(planted), String(planted, radix: 16), "Pattern!", "!nrettaP"].contains { text.contains($0) }, text)
     }
 
     func testAWorkerOfDispatchIsInTheReportWithItsStack() throws {

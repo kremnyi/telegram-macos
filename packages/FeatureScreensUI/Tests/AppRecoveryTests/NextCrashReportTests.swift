@@ -58,7 +58,7 @@ final class NextCrashReportTests: XCTestCase {
     }
 
     #if os(Linux)
-    func testAHomeBehindALinkIsNotNamed() throws {
+    func testNoFolderOfTheUserIsNamed() throws {
         let place = folder.appendingPathComponent("place/Тестер"), link = folder.appendingPathComponent("link")
         try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: folder.appendingPathComponent("place"))
@@ -67,6 +67,8 @@ final class NextCrashReportTests: XCTestCase {
             let report = try NextCrashReport(folder: reports, executablePath: program, homeDirectory: home, info: [:])
             XCTAssertFalse(report.beginning.contains("Тестер"), report.beginning)
         }
+        let outside = try NextCrashReport(folder: reports, executablePath: place.path + "/Telegram", homeDirectory: "/opt/telegram/other", info: [:])
+        XCTAssertTrue(outside.beginning.contains(#""procPath":"Telegram""#) && !outside.beginning.contains("Тестер"), outside.beginning)
     }
     #endif
 
