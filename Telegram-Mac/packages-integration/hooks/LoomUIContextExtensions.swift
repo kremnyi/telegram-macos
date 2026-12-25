@@ -315,14 +315,6 @@ enum LoomAppDataInstall {
 extension AccountContext {
     func makeLoomAppData() -> LoomAppDataAccountBackend {
         let account = self.account
-        let discovery: LoomAppDataAccountHooks.Discovery = (
-            recent: { [weak self] in self?.visibleRecentlyPeerUsed ?? [] },
-            avatars: { [weak self] accounts, call in
-                guard let self, let avatars = LoomPeerRecords.avatars(call, self) else { return }
-                for (other, peer, _) in accounts { avatars.updateAccount(other, peer: peer) }
-            },
-            icon: { ForumUI.makeIconFile(title: $0, iconColor: $1, isGeneral: $2) }
-        )
         var hooks = LoomAppDataAccountHooks(
             context: self,
             present: { [weak self] peers, call in self.flatMap { LoomPeerRecords.avatars(call, $0) }?.update(peers) },
@@ -367,11 +359,6 @@ extension AccountContext {
         hooks.callLogsDirectory = callLogsPath(account: account)
         hooks.openMiniApp = { [weak self] peer in guard let self else { return false }; BrowserStateContext.get(self).open(tab: .mainapp(bot: peer, source: .generic)); return true }
         hooks.pickAutoremoveChats = { [weak self] timeout, apply in if let self { LoomScreens.present("share.modal", context: self, native: ["share": SettingsAutoremoveCallbackObject(self, currentValue: timeout, callback: apply)], window: self.window) } }
-        hooks.createSupergroup = { [weak self] title, call, created in
-            guard let self, let screen = call.ownerScreen else { return }
-            let nav = self.bindings.rootNavigation(), holder = screen.hostObject("peers.createSupergroup") { MetaDisposable() }
-            holder.set((createSupergroup(with: self, defaultText: title) |> filter { $0 != nil } |> take(1) |> deliverOnMainQueue).start(next: { [weak screen, weak nav] id in if let id, let screen, nav?.previousController === screen { created(id) } }))
-        }
         hooks.walletProtection = PasscodeCredentialHooks.shared.walletProtection() |> map { $0.map { (enabled: $0.enabled, biometricsEnabled: $0.biometricsEnabled) } }; hooks.passcodeForm = PasscodeLoomScreens.form
         hooks.toneTooLarge = { [weak self] size, _ in if let self { SettingsNotices.show("info", ["toneSize", .int(size)], context: self) } }
         hooks.notificationAuthorization = (AppActions.perform(.notificationAuthorizationStatus, self) ?? .single(.authorized)) |> map { String(describing: $0) }
@@ -424,7 +411,6 @@ extension AccountContext {
             guard #available(macOS 10.15, *), let wallet = self?.walletContext else { return .single(nil) }
             return refreshedWalletBalance(wallet)
         }
-        hooks.discovery = discovery
         hooks.pickPeerPhoto = { [weak self] peerId, call, progress, done, failed in
             guard let self else { return EmptyDisposable }; let d = MetaDisposable(), picked = call.ownerScreen.map { s -> LoomPickedImages in if let p = s.images as? LoomPickedImages { return p }; let p = LoomPickedImages(fallback: s.images); s.images = p; return p }
             FeatureFilePanelsHooks.filePanel(with: FeatureFilePanelsHooks.photoExts, allowMultiple: false, canChooseDirectories: false, for: self.window) { [weak self] paths in
@@ -445,18 +431,6 @@ extension AccountContext {
             }; return d
         }
         hooks.choosePalette = AppearanceThemeDraft.choosePalette; hooks.messagePrivacy = MessageFeeExceptions.commit
-        hooks.loginWidget = binding("loginWidget") { [weak self] (target: LoginWidgetBinding) in
-            let data = target.data
-            return (data.subject, data.bot._asPeer(), data.userIdHint, { [weak self] in self?.diceCache.animatedEmojies(for: $0) ?? .single([:]) }, { accounts, event, selected, call in
-                guard let view = call.origin as? LoomView else { return }
-                let items = accounts.map { account, peer, _ -> ContextMenuItem in
-                    let id = String(account.id.int64), item = makeAccountMenuItem(AccountWithInfo(account: account, peer: peer))
-                    (item.handler, item.state) = ({ call.send(event, [.string(id)]) }, id == selected ? .on : .off)
-                    return item
-                }
-                view.showMenu(items, event: Platform.current.input.nativeEvent.flatMap { $0.window === view.window && $0.type == .leftMouseUp ? $0 : nil })
-            })
-        }
         return LoomAppDataAccountBackend(engine: engine, hooks: hooks)
     }
 
