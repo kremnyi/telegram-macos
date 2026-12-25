@@ -150,6 +150,9 @@ public final class TelegramStart {
         if let signIn { LoomScreens.present(signIn.modal, for: window, style: .sheet.animated(false), replacesSameClass: true, ordersFront: true) }
     }
 
+    /// A run that ends with an error no longer leaves a crash report for the exit.
+    public static func disarmCrashReports() { disarmCrashMarker() }
+
     public func finish() {
         settings.save()
         MediaBoxPlaintextLeaseStore.shared.purgeAll()
