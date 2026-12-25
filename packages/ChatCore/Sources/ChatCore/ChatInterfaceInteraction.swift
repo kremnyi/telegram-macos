@@ -16,6 +16,7 @@ import ChatHistoryModel
 import TelegramMedia
 import AppAnalytics
 import FeatureNavigation
+import HiddenChats
 import InputDataUI
 import LoomCore
 import DraftSaves
@@ -77,6 +78,13 @@ public final class ChatInteraction {
     public var hidesCustomHeaderActions = false
     public var assistantLayout = false
     public var hiddenChatsFloor: Int32?
+
+    public var visibleAttachItems: [AttachMenuBot] {
+        let items = presentation.attachItems
+        guard !items.isEmpty else { return [] }
+        let hiddenChats = HiddenChatsContext.context(for: context.account).current
+        return items.filter { hiddenChats.allowsActivity(from: $0.peer.id) }
+    }
 
     public var recordingMode: RecordingStateSettings {
         return assistantLayout ? .voice : FastSettings.recordingState
@@ -741,7 +749,7 @@ public final class ChatInteraction {
     public var markAdAction:(Data, Bool)->Void = { _, _ in }
     public var contextHolder:()->Atomic<ChatLocationContextHolder?> = { Atomic(value: nil) }
 
-    public var voiceSendFlightStorage: AnyObject?
+    public var voiceSendFlight: ChatVoiceSendFlight?
     public var voiceTranscriptionStorage: AnyObject?
     public var mediaSendFlightStorage: AnyObject?
     public var walletTransferAnimationStorage: AnyObject?

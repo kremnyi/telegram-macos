@@ -459,7 +459,7 @@ final class ChatInputRecordingPanel {
 
         let duration: Double = 0.3
         if !isVideoRecorder, !recorder.isCancelled, !isTranscribing, let overlay = overlayScreen?.presenter?.view {
-            overlayHandedOff = ChatInputPanelHooks.shared.launchVoiceSendFlight(chatInteraction, overlay)
+            overlayHandedOff = chatInteraction.voiceSendFlight?.launch(from: overlay) ?? false
         }
 
         let hasBlob = overlayScreen != nil && !overlayHandedOff && !isTranscribing
@@ -591,10 +591,19 @@ final class ChatInputRecordingPanel {
         push("spring")
     }
 
+    static func isNavigationHit(in window: PlatformWindow, at point: CGPoint) -> Bool {
+        guard let view = window.host(at: point) as? LoomView, view.slotName == "chat.screen" else { return false }
+        return containsNavigationHit(in: view, at: view.convert(point, from: nil))
+    }
+
+    static func containsNavigationHit(in view: LoomView, at point: CGPoint) -> Bool {
+        view.interactiveElement(at: point)?.style.id.hasPrefix("nav.") == true
+    }
+
     private func shouldPassMouseEvent(includeNavigation: Bool) -> Bool {
         guard includeNavigation || isTranscribing, let parent else { return false }
         let point = parent.pointerLocation
-        if includeNavigation, ChatInputPanelHooks.shared.isRecordingNavigationHit(parent, point) { return true }
+        if includeNavigation, Self.isNavigationHit(in: parent, at: point) { return true }
         guard isTranscribing, let document = screen.documentHost, document.fieldContains(document.view.convert(point, from: nil)) else { return false }
         var view = parent.host(at: point)
         if view === document.view { return true }

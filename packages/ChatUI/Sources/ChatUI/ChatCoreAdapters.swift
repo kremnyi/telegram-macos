@@ -100,11 +100,6 @@ extension ChatInteraction {
         return layout
     }
 
-    var voiceSendFlight: ChatVoiceSendFlight? {
-        get { voiceSendFlightStorage as? ChatVoiceSendFlight }
-        set { voiceSendFlightStorage = newValue }
-    }
-
     var voiceTranscription: ChatVoiceTranscription? {
         get { voiceTranscriptionStorage as? ChatVoiceTranscription }
         set { voiceTranscriptionStorage = newValue }
