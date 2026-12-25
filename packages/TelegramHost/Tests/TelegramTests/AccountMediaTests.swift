@@ -408,6 +408,36 @@ final class AccountMediaTests: XCTestCase {
         XCTAssertTrue(Self.wait(5) { (100 ..< 150).allSatisfy { !Self.files.fileExists(atPath: temporaryMediaFolder + "\($0).mp4") } })
     }
 
+    func testAPageKeepsItsValuesForTheNextStartAndASensitivePageHasNoStore() throws {
+        let recent = Value.record(["kind": "query", "id": "query:plush", "name": "Plush"])
+        let open = { (id: String) throws -> (context: StartContext, page: LoomScreenController) in
+            let environment = LoomUIEnvironment {
+                var context = LoomUIContext(theme: .light, localize: { $0 })
+                context.libraries = StartLibraries.registry { _, _ in nil }
+                return context
+            }
+            let context = StartContext(Self.account, shared: Self.shared, window: PortableWindow(size: CGSize(width: 800, height: 600)), environment: environment)
+            let page = try XCTUnwrap(LoomScreens.modal(id, context: context)).screen
+            _ = page.view
+            return (context, page)
+        }
+        StartTheme.install { .standart }
+        StartStore.install()
+        let first = try open("stars.marketplace")
+        XCTAssertEqual(first.page.loomView?.runtime.value(of: "recents"), .list([]))
+        first.page.set("data", .record(["ready": true, "market": true, "query": "Plush", "listingCount": 1]))
+        first.page.set("query", "Plush")
+        first.page.handle("rememberQuery")
+        XCTAssertTrue(Self.wait { first.page.loomView?.runtime.value(of: "recents") == .list([recent]) })
+        XCTAssertNil(LoomScreenController.storeLibraries?(try open("payments.card").page))
+
+        try needs("LoomAssetService")
+        NotificationCenter.default.post(name: Platform.current.application.notification(.willTerminate), object: nil)
+
+        let next = try open("stars.marketplace")
+        XCTAssertTrue(Self.wait { next.page.loomView?.runtime.value(of: "recents") == .list([recent]) })
+    }
+
     func testTheRecorderOfARoundVideoOpensAndEndsTheRecording() throws {
         StartTheme.install { .standart }
         let environment = LoomUIEnvironment { LoomUIContext(theme: .light, localize: { $0 }) }

@@ -417,6 +417,7 @@
   "SecurityKeyFixtures -> PlatformLinux": "SimulatedSecurityKey.swift imports it inside #if os(Linux), which the lint does not read",
   "SecurityKeyFixtures -> PlatformServices": "SimulatedSecurityKey.swift imports it inside #if os(Linux), which the lint does not read",
   "LoomAppsBridge -> IsolatedProcess": "On Linux and Windows a Loom app runs in the shared sandboxed process program",
+  "AppWiring -> LoomStore": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
   "AppWiring -> MediaRecorder": "The wiring that the Mac app and TelegramHost share (#1244): it alone may see every package, and only the two apps link it",
   "NewsUI -> ChatCompactRows": "Shows the same reactions panel above a post's menu as the chat.",
   "ChannelSettingsUI -> InputTextView": "Puts the picked reactions into the rich field of the channel's reactions page.",
