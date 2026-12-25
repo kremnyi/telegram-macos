@@ -64,7 +64,7 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
             guard let context else { return nil }
             return LoomTelegramEngineWriteBackend(engine: context.engine)
         }, isPeerVisible: { peer in
-            guard let id = TelegramReadPeerID(peer.id), visibility.isLoaded, !visibility.current.isPrivate,
+            guard let id = TelegramReadPeerID(peer.id), visibility.isLoaded,
                   id.namespace != Namespaces.Peer.SecretChat._internalGetInt32Value() else { return false }
             let peerId = PeerId(namespace: ._internalFromInt32Value(id.namespace), id: ._internalFromInt64Value(id.id))
             return visibility.current.isVisible(peerId)
@@ -170,7 +170,7 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
             let messageId = MessageId(peerId: peerId, namespace: message.namespace, id: message.id)
             signal = account.postbox.transaction { $0.getMessage(messageId) }
                 |> mapToSignal { message -> Signal<LoomPixelImage?, NoError> in
-                    guard let message, !message.containsSecretMedia, !message.isCopyProtected(),
+                    guard let message, !message.containsSecretMedia,
                           let photo = message.media.first(where: { $0 is TelegramMediaImage }) as? TelegramMediaImage else { return .single(nil) }
                     return Self.cachedThumbnail(account, representations: photo.representations, inline: photo.immediateThumbnailData, maxPixelSize: maxPixelSize)
                 }
@@ -278,7 +278,7 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
     }
 
     private func updateAvailability() {
-        let blocked = passcodeLocked == true || LockdownMode.isEnabled || visibility.current.isPrivate
+        let blocked = passcodeLocked == true || LockdownMode.isEnabled
         let available = !blocked && passcodeLocked == false && visibility.isLoaded
         runtime.setAvailable(available)
         if available { TelegramLoomPlugins.serviceAvailable() }
@@ -409,6 +409,6 @@ public final class TelegramLoomPluginAccount: LoomPluginHostImageProvider {
     func canDispatch(_ message: Message) -> Bool {
         message.id.namespace == Namespaces.Message.Cloud &&
             runtime.isPeerVisible(TelegramLoomPlugins.pluginPeer(message.id.peerId)) &&
-            !message.containsSecretMedia && !message.isCopyProtected()
+            !message.containsSecretMedia
     }
 }

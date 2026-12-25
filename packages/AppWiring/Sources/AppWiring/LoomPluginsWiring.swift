@@ -86,7 +86,6 @@ public enum TelegramLoomPlugins {
 
     private static func resetService() {
         surfacesReady()
-        service?.shutdown()
         service = nil
         loadID = nil
         let completions = loadCompletions

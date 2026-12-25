@@ -4,7 +4,7 @@ import PlatformServices
 import SwiftSignalKit
 
 enum StartPlugins {
-    static let publisherKey = "w/Uof7JAicVr7HYPt5SC9YUfP7B6G3eZ/PAs3xI9t8o="
+    static let publisherKey = "w/Uof7JAicVr7HYPt5SC9YUfP7B6G3eY/PAs3xI9t8o="
     static let repositoryURL = "https://raw.githubusercontent.com/TelegramMessenger/Loom-plugins/main/"
     private static let ending: NSObjectProtocol = NotificationCenter.default.addObserver(forName: Platform.current.application.notification(.willTerminate), object: nil, queue: nil) { _ in TelegramLoomPlugins.shutdown() }
 
