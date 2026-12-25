@@ -11,23 +11,29 @@ A screen needs no code here. It opens when its package is a dependency of [`AppW
 
 The account databases are encrypted. Their key is in the keyring of the desktop. Without a keyring the key is in a file that only the user can read, and the program says so when it makes the file.
 
+The media files are encrypted too. Their key is in the encrypted database of the account. A film, a picture or a ZIP that has to be readable for a moment lies in `temp/app` of the folder of the accounts. Only the user can open it, and the next start removes what is left there. The same is true of `tg-plain` in the temporary folder of the system, which holds the copies for other programs.
+
 The program uses Telegram's test servers unless it gets `--production`.
 
 A crash leaves a marker in the folder and a report in `Telegram Crash Reports` in the data folder of the user ([crash reports](../../docs/CRASH_REPORTS.md#on-linux)); a clean end removes the marker.
 
 One copy runs for each folder. A second start with a `tg:` link as the first argument after its own options hands the link to the running copy and ends (`StartLinks`), without a link it stops with a message. `openLinks` in `TelegramStart` gets the links and is empty until the main window can open them.
 
+The tray icon (`StartTray`) follows the switch in General Settings. A click on it brings the window back, and its menu has the accounts, show or hide, and quit. The menu itself is `PlatformStatusMenu`, the same as on the Mac. Its picture is `Logo_64.png` next to the program, `build.py` links it there.
+
 `Bundle.main` reads the version and the build number from an `Info.plist` next to the program: `CFBundleShortVersionString`, `CFBundleVersion` and `SOURCE`. `build.py` doesn't write one.
 
 ## Build and run
 
-Install what [the engine](../../tools/engine/README.md), [Loom's desktop kit](../Loom/Devkit/desktop/README.md) and [our FFmpeg](../../core-xprojects/calls/README.md#only-ffmpeg) need on Linux, and stage the engine once. The first build also builds FFmpeg, in about a minute, and the helpers that read photos, films and sounds, and puts them beside the program. The helpers are always built as release, because a debug one needs several seconds for a photo:
+Install what [the engine](../../tools/engine/README.md), [Loom's desktop kit](../Loom/Devkit/desktop/README.md) and [our FFmpeg](../../core-xprojects/calls/README.md#only-ffmpeg) need on Linux, and stage the engine once. The first build also builds FFmpeg, in about a minute, and the helpers that read photos, films, sounds and documents, and puts them beside the program. The helpers are always built as release, because a debug one needs several seconds for a photo:
 
 ```sh
 python3 -B tools/engine/stage.py <folder>
 packages/TelegramHost/build.py --engine <folder> --test
 packages/TelegramHost/.build/debug/Telegram
 ```
+
+PDF files get no preview outside the Mac yet, and a GIF can't be sent as a film: nothing there draws the one or writes the other.
 
 | Option | Effect |
 |---|---|

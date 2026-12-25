@@ -126,6 +126,7 @@ public final class TelegramStart {
 
     public func finish() {
         settings.save()
+        MediaBoxPlaintextLeaseStore.shared.purgeAll()
         disarmCrashMarker()
         clearCrashMarker(folder: folder.path)
     }
