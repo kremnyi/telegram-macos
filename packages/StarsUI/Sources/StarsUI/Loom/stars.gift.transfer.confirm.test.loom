@@ -16,6 +16,7 @@ test "transfer labels and rarity are derived from the gift and recipient" {
     expect(contains(element("row.value").text, "12"))
     expect(transfer().attributes[0].rarityColor == "#25a3b9ff" && transfer().header.avatar == "peer:42" && transfer().header.withdraw == false)
     expect(!element("row.other").exists)
+    expect(element("row.model").frame.x >= 20)
     handle("done")
     expectCall("ui.publish", args: [true], count: 1)
 }
