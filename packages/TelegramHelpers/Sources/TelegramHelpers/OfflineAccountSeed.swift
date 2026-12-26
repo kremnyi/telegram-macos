@@ -174,10 +174,63 @@ public enum OfflineAccountSeed {
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_MESSAGES"] == "1" {
             populateMessageGroup(transaction: transaction, timestamp: now)
         }
+        if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_CARDS"] == "1" { populateCards(transaction: transaction, timestamp: now) }
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_STORIES"] == "1" {
             populateStoryChats(transaction: transaction, timestamp: now)
         }
         if let chats = ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_CHATS"].flatMap(Int.init) { populateLongList(chats, transaction: transaction, timestamp: now - 3600) }
+    }
+
+    private static func populateCards(transaction: Transaction, timestamp: Int32) {
+        let names = ["Anna", "Boris", "Clara", "Dmitri", "Elena", "Fyodor", "Galina", "Igor"]
+        let people = names.enumerated().map { user(PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_770_500 + Int64($0))), $1, "Sample") }
+        let crowdId = PeerId(namespace: Namespaces.Peer.CloudGroup, id: PeerId.Id._internalFromInt64Value(7_770_400))
+        let serviceId = PeerId(namespace: Namespaces.Peer.CloudGroup, id: PeerId.Id._internalFromInt64Value(7_770_401))
+        func group(_ id: PeerId, _ title: String) -> TelegramGroup {
+            TelegramGroup(id: id, title: title, photo: [], participantCount: 9, role: .creator(rank: nil), membership: .Member, flags: [], defaultBannedRights: .init(flags: [], untilDate: .max), migrationReference: nil, creationDate: timestamp - 900_000, version: 0)
+        }
+        transaction.updatePeersInternal(people + [group(crowdId, "Crowd"), group(serviceId, "Service Lab")], update: { _, updated in updated })
+        let words = "The samples are ready and the rig works again so come over when you have a minute and bring the notes from last week because nobody here can read them without the drawings that you made".split(separator: " ")
+        func message(_ chat: PeerId, _ id: Int, _ author: PeerId, _ text: String, _ media: [Media], _ date: Int32) -> StoreMessage {
+            StoreMessage(id: MessageId(peerId: chat, namespace: Namespaces.Message.Cloud, id: Int32(id)), customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: nil, timestamp: date, flags: author == selfId ? [] : [.Incoming], tags: [], globalTags: [], localTags: [],
+                         forwardInfo: nil, authorId: author, text: text, attributes: [], media: media)
+        }
+        let count = 400
+        let crowd = (1 ... count).map { id in
+            message(crowdId, id, (id / 2) % 9 == 4 ? selfId : people[(id / 2) % 8].id, words.prefix(2 + (id * 7) % 32).joined(separator: " "), [], timestamp - Int32(count - id) * 420)
+        }
+        let model = file(items.first { $0.fixture == "sticker.tgs" }!, mimeType: "application/x-tgsticker", size: 4_096, attributes: [.Sticker(displayText: "gift", packReference: nil, maskData: nil), .FileName(fileName: "sticker.tgs"), .ImageSize(size: PixelDimensions(width: 512, height: 512))])
+        let gift = StarGift.Gift(id: 4_001, title: "Flower", file: model, price: 50, convertStars: 42, availability: .init(remains: 100, total: 1_000, resale: 0, minResaleStars: nil), soldOut: nil, flags: [], upgradeStars: 100,
+                                 releasedBy: nil, perUserLimit: nil, lockedUntilDate: nil, auctionSlug: nil, auctionGiftsPerRound: nil, auctionStartDate: nil, upgradeVariantsCount: nil, background: nil)
+        let unique = StarGift.UniqueGift(id: 5_009, giftId: 4_000, title: "Flower", number: 9, slug: "Flower-9", owner: .peerId(selfId), attributes: [
+            .model(name: "Hyacinth", file: model, rarity: .permille(15), crafted: false), .backdrop(name: "Lavender", id: 1, innerColor: 0xB47BE0, outerColor: 0x8A5ABC, patternColor: 0x5B3A8C, textColor: 0xE6D4F7, rarity: .permille(12)),
+            .pattern(name: "Bull", file: model, rarity: .rare)], availability: .init(issued: 1_200, total: 4_000), giftAddress: nil, resellAmounts: nil, resellForTonOnly: false, releasedBy: nil, valueAmount: nil, valueCurrency: nil, valueUsdAmount: nil,
+            flags: [], themePeerId: nil, peerColor: nil, hostPeerId: nil, minOfferStars: nil, craftChancePermille: nil)
+        let given: TelegramMediaActionType = .starGift(gift: .generic(gift), convertStars: 42, text: "For you", entities: nil, nameHidden: false, savedToProfile: true, converted: false, upgraded: false, canUpgrade: true, upgradeStars: nil, isRefunded: false, isPrepaidUpgrade: false,
+            upgradeMessageId: nil, peerId: nil, senderId: nil, savedId: nil, prepaidUpgradeHash: nil, giftMessageId: nil, upgradeSeparate: false, isAuctionAcquired: false, toPeerId: nil, number: nil)
+        let rare: TelegramMediaActionType = .starGiftUnique(gift: .unique(unique), isUpgrade: false, isTransferred: false, savedToProfile: true, canExportDate: nil, transferStars: 25, isRefunded: false, isPrepaidUpgrade: false, peerId: nil, senderId: nil, savedId: nil, resaleAmount: nil, canTransferDate: nil,
+            canResaleDate: nil, dropOriginalDetailsStars: nil, assigned: false, fromOffer: false, canCraftAt: nil, isCrafted: false, text: nil, entities: nil, nameHidden: false)
+        let photo = TelegramMediaImage(imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: 9_601), representations: [TelegramMediaImageRepresentation(dimensions: PixelDimensions(width: 640, height: 640), resource: resource(items[0]), progressiveSizes: [], immediateThumbnailData: nil)],
+                                       immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
+        let group: [TelegramMediaActionType] = [.groupCreated(title: "Service Lab"), .addedMembers(peerIds: people.prefix(3).map(\.id)), .titleUpdated(title: "Service Lab"), .photoUpdated(image: photo), .boostsApplied(boosts: 2), .paidMessagesPriceEdited(stars: 10, broadcastMessagesAllowed: false),
+            .messageAutoremoveTimeoutUpdated(period: 86_400, autoSettingSource: nil), .customText(text: "A longer service line that needs more than one row in a narrow window because it explains in detail what happened in this group and why", entities: [], additionalAttributes: nil), .giveawayLaunched(stars: 500)]
+        let own: [TelegramMediaActionType] = [.peerJoined, given, rare, .giftPremium(currency: "USD", amount: 1_299, days: 90, cryptoCurrency: nil, cryptoAmount: nil, text: nil, entities: nil), .giftStars(currency: "USD", amount: 199, count: 100, cryptoCurrency: nil, cryptoAmount: nil, transactionId: nil),
+            .paymentSent(currency: "XTR", totalAmount: 10, invoiceSlug: nil, isRecurringInit: false, isRecurringUsed: false), .phoneCall(callId: 1, discardReason: .missed, duration: nil, isVideo: false)]
+        func lines(_ chat: PeerId, _ actions: [TelegramMediaActionType], _ author: PeerId) -> [StoreMessage] {
+            actions.enumerated().flatMap { index, action in
+                [message(chat, index * 2 + 1, author, "", [TelegramMediaAction(action: action)], timestamp - Int32(actions.count - index) * 30_000), message(chat, index * 2 + 2, index % 2 == 0 ? author : selfId, "A text between the lines", [], timestamp - Int32(actions.count - index) * 30_000 + 60)]
+            }
+        }
+        _ = transaction.addMessages(crowd + lines(serviceId, group, people[0].id) + lines(people[1].id, own, people[1].id), location: .UpperHistoryBlock)
+        for id in [crowdId, serviceId, people[1].id] {
+            transaction.updatePeerChatListInclusion(id, inclusion: .ifHasMessagesOrOneOf(groupId: .root, pinningIndex: nil, minTimestamp: nil))
+            transaction.closeHistoryRange(peerId: id, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
+        }
+        for id in [crowdId, serviceId] { storeMembers(of: id, about: "Many people", transaction: transaction, timestamp: timestamp) }
+        transaction.resetIncomingReadStates([crowdId: [Namespaces.Message.Cloud: .idBased(maxIncomingReadId: 340, maxOutgoingReadId: 400, maxKnownId: 400, count: 60, markedUnread: false)]])
+        for id in [selfId, friendId] {
+            transaction.updatePeerCachedData(peerIds: [id]) { _, current in ((current as? CachedUserData) ?? CachedUserData()).withUpdatedAbout("Keeps the rig calibrated").withUpdatedBirthday(TelegramBirthday(day: 14, month: 3, year: 1990)) }
+        }
     }
 
     private static func populateLongList(_ count: Int, transaction: Transaction, timestamp: Int32) {
