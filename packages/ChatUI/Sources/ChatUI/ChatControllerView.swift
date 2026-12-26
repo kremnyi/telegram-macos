@@ -35,6 +35,15 @@ extension ChatControllerView {
 
     func movePanels(animated: Bool) { updateLayout(animated && window != nil ? "panels" : .null) }
 
+    func moveComposer(animated: Bool) {
+        guard !holdsLayout, var placed, placed.facts == screenFacts else { return movePanels(animated: animated) }
+        placed.screen["motion"] = animated && window != nil ? placed.screen["panelMotion"] : .null
+        holdsLayout = true
+        mountComposer(placed.screen)
+        holdsLayout = false
+        textInputSuggestionsView?.updateRect(animated: animated)
+    }
+
     func screenPlan() -> LoomRecord? {
         screenLayout?.request("resolve", screenFacts)
     }
@@ -195,12 +204,11 @@ public final class ChatControllerView: ChatInputDelegate {
     var currentHeaderInset: CGFloat = 0
 
     var navigationOverflow: CGFloat = 0
-    private var hasLayout = false, holdsLayout = false
+    private var holdsLayout = false
+    private var placed: (facts: [Value], screen: LoomRecord)?
 
     func updateNavigationOverflow(_ overflow: CGFloat, _ motion: Value) {
-        guard navigationOverflow != overflow else {
-            return
-        }
+        guard navigationOverflow != overflow else { return }
         navigationOverflow = overflow
         updateLayout(motion)
     }
@@ -215,17 +223,18 @@ public final class ChatControllerView: ChatInputDelegate {
     func updateLayout(_ motion: Value = .null) {
         guard !holdsLayout else { return }
         bubblesView.batchHeaderDocument {
-            applyLayout(hasLayout ? motion : .null)
+            applyLayout(placed == nil ? .null : motion)
         }
     }
 
     private func applyLayout(_ motion: Value) {
-        hasLayout = true
-        guard var screen = screenLayout?.request("place", screenFacts + [motion]) else { return }
+        let facts = screenFacts
+        guard var screen = screenLayout?.request("place", facts + [motion]) else { return }
         if screen["again"]?.isTruthy == true {
             screenHost.flush()
             screen = screenLayout?.request("place", screenFacts + [motion]) ?? screen
         }
+        placed = (facts, screen)
         updateHeaderInsets(screen)
         mountHeader(screen, animated: motion != .null)
         loomHistoryList.holdContent(screen["slide"]) { screenHost.flush() }
