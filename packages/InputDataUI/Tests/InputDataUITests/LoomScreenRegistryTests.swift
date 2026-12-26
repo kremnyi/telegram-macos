@@ -189,6 +189,14 @@ final class LoomScreenRegistryTests: XCTestCase {
         return (libraries, environment)
     }
 
+    func testAPageKeepsItsOwnDataWhenItsParentIsAPageToo() throws {
+        try register("test.registry.child", "state session = \"\"\nScrollView { Text(session) }")
+        let own = Session(screen: { $0.state["session"] = "own" }), parent = Session(screen: { $0.state["session"] = "parent" })
+        let page = try XCTUnwrap(LoomScreens.controller("test.registry.child", environment: environment, native: ["library": own, "parent": parent]) as? LoomScreenController)
+        XCTAssertEqual(page.slotValue("session"), "own")
+        XCTAssertEqual([own.events, parent.events], [["attach"], []])
+    }
+
     func testAPageOpensACardWithoutAnAccountAndHearsItsResult() throws {
         let window = UITestBootstrap.window(420, 300, titled: true, key: true)
         defer { window.close() }
