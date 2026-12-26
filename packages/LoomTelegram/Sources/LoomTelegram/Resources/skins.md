@@ -121,6 +121,7 @@ The integer keys in `style.tokens` follow these ranges.
 | chatStackBack | 0–1 | Show a back action on nested chat pages. |
 | chatDateCalendar | 0–1 | Use the chat history calendar for date jumps. |
 | datePillFullWidth | 0–1 | Center chat dates across the visible history width. |
+| messageShareAlways | 0–1 | Keep the round share button beside a post in sight. By default it appears under the pointer. |
 | folderSettingsLayout | 0–1 | Use two-line folder rows and radio controls for tab placement and appearance. |
 | proxySettingsLayout | 0–1 | Show proxy choices and servers in a compact dialog with footer actions. |
 | languagePackLayout | 0–1 | Use 56-point language rows with the native name first and no separators. |

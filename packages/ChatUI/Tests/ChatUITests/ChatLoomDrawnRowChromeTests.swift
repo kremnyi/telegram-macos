@@ -51,6 +51,8 @@ final class ChatLoomDrawnRowChromeTests: ChatUITestCase {
             XCTAssertTrue(shown[.share] == share && shown[.senderName]?.origin == CGPoint(x: 52, y: 15) && shown[.adminBadge]?.origin == CGPoint(x: 200, y: 15))
             XCTAssertEqual(shown[.comments], CGRect(x: bubble.minX + (incoming ? tail : 0), y: bubble.maxY - 42, width: bubble.width - tail, height: 42))
         }
+        let kept = try ChatDecorationProbe.view("state h = false\nBubbleChrome(c: [\"k\": 7, \"share\": [\"hide\": true, \"w\": 31, \"h\": 31]], hovered: h)", tokens: ["messageShareAlways": 1])
+        XCTAssertNotNil(kept.element(id: "share-7")); kept.runtime.set("h", .null); kept.updateNow(); XCTAssertNil(kept.element(id: "share-7"))
         XCTAssertTrue(ChatLoomDrawnRowChrome.region(id: "share-17", key: 7) == nil && ChatLoomDrawnRowChrome.region(id: "reply-info-7", key: 7) == .replyInfo && ChatLoomDrawnRowChrome.region(id: "badge-effect-7", key: 7) == .effect)
     }
 
@@ -69,9 +71,7 @@ final class ChatLoomDrawnRowChromeTests: ChatUITestCase {
               let parts = published["parts"]?.asList, parts.count == 2,
               case let .record(comments) = parts[0], case let .record(title) = parts[1],
               case let .record(psa)? = published["um"]?.asList?.first else { return XCTFail("Missing chrome fields") }
-        XCTAssertEqual(published["ospin"], ChatLoomDrawnRecord.coloredRect(overlay, color: PlatformColor(0x00ff00)))
-        XCTAssertEqual(psa["n"], .string("i1"))
-        XCTAssertEqual(psa["x"], .double(110))
+        XCTAssertTrue(psa["n"] == .string("i1") && psa["x"] == .double(110) && published["ospin"] == ChatLoomDrawnRecord.coloredRect(overlay, color: PlatformColor(0x00ff00)))
         XCTAssertTrue(published["k"] == .int(7) && comments["r"] == nil && title["r"] == .string("senderName"))
 
         var roles = ChatLoomDrawnRowChrome()
