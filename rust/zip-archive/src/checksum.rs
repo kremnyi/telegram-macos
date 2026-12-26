@@ -27,7 +27,7 @@ const fn tables() -> [[u32; 256]; 16] {
         };
         let mut bit = 0;
         while bit < 8 {
-            value = value >> 1 ^ 0xEDB8_8320 * (value & 1);
+            value = (value >> 1) ^ (0xEDB8_8320 * (value & 1));
             bit += 1;
         }
         tables[index / 256][index % 256] = value;

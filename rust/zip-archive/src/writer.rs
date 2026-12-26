@@ -54,7 +54,7 @@ impl<Output: Write + Seek> Writer<Output> {
         self.members.push(Member {
             name: name.as_bytes().to_vec(),
             modified,
-            stream: Stream::default(),
+            stream: Stream::new(self.entries + self.members.len() as u64),
             checksum: 0,
             size: 0,
             compressed: 0,
