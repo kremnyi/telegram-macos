@@ -81,6 +81,7 @@ public struct ChatHistoryMetrics: Equatable {
     public let emptyPeerCardRadius: CGFloat
     public let emptyPeerObstructionGap: CGFloat
     public let nameFontWeight: CGFloat?
+    public let channelPostName: Bool
     public let replyLayout: Value
     public let replyLeadingInset: CGFloat
     public let replyTrailingInset: CGFloat
@@ -211,6 +212,7 @@ public struct ChatHistoryMetrics: Equatable {
         emptyPeerCardPadding = try measure("emptyPeerCardPadding")
         emptyPeerCardRadius = try measure("emptyPeerCardRadius")
         emptyPeerObstructionGap = try measure("emptyPeerObstructionGap")
+        channelPostName = overrides["channelPostName"]?.asDouble == 1
         nameFontWeight = overrides["nameFontWeight"]?.asDouble.flatMap { $0.isFinite ? CGFloat($0) : nil }
         var reply = LoomRecord()
         for (key, _) in row where key.hasPrefix("reply") { reply[key] = .double(try measure(key)) }
