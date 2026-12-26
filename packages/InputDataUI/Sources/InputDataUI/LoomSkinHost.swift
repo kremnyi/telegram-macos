@@ -170,7 +170,7 @@ public enum LoomSkinHost {
     public static func routePush(_ controller: LoomScreenHost, in window: HandlerWindow) -> Bool {
         guard case let .record(pushes)? = presentations[pushPresentationKey], boxKinds.contains(pushes["kind"]?.asString ?? "") else { return false }
         guard let routed = pushPresentation(for: controller) else { dismissBoxes(in: window); return false }
-        if let box = LoomModals.controllers(in: window).last as? LoomNavigationHost, box.chromePlacement != nil { box.push(controller); return true }
+        if (controller as? LoomScreenController)?.meta["ownBox"]?.isTruthy != true, let box = LoomModals.controllers(in: window).last as? LoomNavigationHost, box.chromePlacement != nil { box.push(controller); return true }
         return present(routed.spec, stack: [controller], screen: routed.id, in: window)
     }
     @discardableResult
@@ -263,7 +263,7 @@ public enum LoomSkinHost {
         }
         if animated == false { navigation.controller.readyOnce() }
         if isBox, let screen = navigation.controller as? LoomScreenController { chrome.chromeFooter = LoomSkinBoxChrome.footer(screen, box: navigation) }
-        LoomScreens.present(navigation, for: window, style: LoomModalStyle(animation, animated: animate))
+        LoomScreens.present(navigation, for: window, style: LoomModalStyle(animation, animated: animate), replacesSameClass: (root as? LoomScreenController)?.meta["ownBox"]?.isTruthy == true ? false : nil)
         return true
     }
     public static func installChrome(_ resolver: LoomScreenResolver, _ watcher: LoomOverrideWatcher) -> [LoomOverrideWatcher.Subscription] {
@@ -356,7 +356,7 @@ public final class LoomSkinBoxChrome {
         return (left, ModalHeaderData(title: title, subtitle: subtitle), screen?.doneModalHeader ?? screen.flatMap(Self.menu) ?? ModalHeaderData(isCloseButton: true))
     }
     static func footer(_ screen: LoomScreenController, box: LoomNavigationHost) -> ModalInteractions? {
-        let accept = screen.meta["button"]?.asString.map { screen.localize($0) }
+        let accept = screen.meta["button"]?.asString.map { key -> String in if case let .record(bar)? = screen.meta["buttonState"]?.asString.flatMap(screen.slotValue), let title = bar["title"]?.asString { return screen.localize(title) }; return screen.localize(key) }
         let cancel = screen.meta["cancelButton"]?.asString.map { screen.localize($0) }
         guard let title = accept ?? cancel else { return nil }
         let height = screen.meta["buttonHeight"]?.asDouble.flatMap { $0.isFinite && $0 > 0 ? CGFloat($0) : nil } ?? LoomScreens.defaultButtonHeight(screen: screen.meta["sensitive"]?.isTruthy == true ? nil : screen.screenId)

@@ -1223,7 +1223,7 @@ open class LoomScreenController: LoomScreenHost, TrailingOverlayAdaptable {
     }
     public var doneTitleKey: String?
     public var doneModalHeader: ModalHeaderData? {
-        guard let key = doneTitleKey, !doneHidden else { return nil }
+        guard let key = doneTitleKey, !doneHidden, meta["button"] == nil else { return nil }
         return ModalHeaderData(title: localize(doneStateTitle ?? key), handler: { [weak self] in
             guard let self, self.doneEnabled, !self.doneLoading else { return }
             self.done()

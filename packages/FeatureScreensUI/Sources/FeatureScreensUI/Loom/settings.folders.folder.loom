@@ -7,6 +7,10 @@ meta backKeyPassThrough = true
 meta swipeBackUsesDistanceThreshold = true
 meta analytics = "settings.folders.folder"
 meta ready = "data"
+meta ownBox = true
+meta button = "Navigation.Done"
+meta buttonState = "doneBar"
+meta cancelButton = "Modal.Cancel"
 
 import "./feature.shared.loom"
 import actions from "./sidebar.folder.actions.loom"
@@ -135,6 +139,10 @@ on input(id, raw, list) {
 }
 
 on submit(id) {
+    emit("done")
+}
+
+on primary() {
     emit("done")
 }
 
