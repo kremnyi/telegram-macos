@@ -46,6 +46,15 @@ test "a docked update above Undo stays clear of the connection sign" {
     expect(state("updateRect").y == 428)
     expect(pillTop() == 428)
 }
+test "a skin that docks the bars keeps the connection sign 2 px from the corner of the chat list" {
+    set(width: 274, height: 600)
+    handle("overlays", args: [0, 0, true, nil, nil, true])
+    expect(pillLeft() == 2 && pillTop() == 558)
+    handle("overlays", args: [0, 0, true, nil, 554, true])
+    expect(pillLeft() == 2 && pillTop() == 512)
+    handle("overlays", args: [0, 0, true, nil, nil, false])
+    expect(pillLeft() == 20 && pillTop() == 548)
+}
 test "a skin may hide tabs in a full size split" {
     handle("split", args: [false, true, 0])
     expect(state("tabHidden"))
