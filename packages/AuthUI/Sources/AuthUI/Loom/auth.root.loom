@@ -186,15 +186,18 @@ on emailResetConfirmed() {
 }
 
 ZStack {
+    let showLanguage = languageVisible()
+    let updateHeight = updateVisible ? 40 : 0
+    let footer = min(75, updateHeight + (showLanguage ? 40 : 0))
     for step in slice(stepKeys(), 0, 1) key step {
         Media("authStep:\(step)").frame(width: 380).fillHeight()
-            .margin(v: step == "token" && (updateVisible || languageVisible()) ? 40 : 0).id("step-" + step)
+            .margin(v: step == "token" ? footer : 0).id("step-" + step)
             .transition("nativeSoftGrow@1.15/0.3|shrink@0.75/0.2/easeOut")
     }
-    if languageVisible() {
+    if showLanguage {
         VStack(spacing: 0) {
             Spacer()
-            TextButton(title: data.languageTitle, size: 13, color: "accent", loading: applyingLanguage).margin(bottom: 15).transition(.fade).aboveNatives().id("language")
+            TextButton(title: data.languageTitle, size: 13, color: "accent", loading: applyingLanguage).margin(bottom: updateHeight + 15).transition(.fade).aboveNatives().id("language")
                 .onTap { emit("applyLanguage", data.languageCode) }
         }.pixelCenter("round").fillWidth().fillHeight()
     }
