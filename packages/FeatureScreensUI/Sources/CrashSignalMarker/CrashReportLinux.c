@@ -310,10 +310,12 @@ static void addOtherThreads(void) {
 static void finishReport(void) { (void)!write(reportFinished, &(uint64_t){ 1 }, sizeof(uint64_t)); }
 
 static void bindFunctions(void) {
-    ucontext_t here;
+    ucontext_t here = { 0 };
     struct sigaction action;
     char name[16];
+#if !defined(__ANDROID__)
     getcontext(&here);
+#endif
     readCrashRegisters(&request.context, &here.uc_mcontext);
     collectImages();
     addCurrentTime();
