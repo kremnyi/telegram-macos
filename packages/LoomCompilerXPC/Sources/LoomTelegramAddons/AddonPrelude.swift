@@ -36,7 +36,7 @@ public enum LoomAddonPrelude {
 
     public static func build(_ prelude: String) -> String {
         let (constants, declared) = splitPrelude(prelude)
-        var out = constants
+        var out = constants.filter { !$0.hasPrefix("let growingLists ") }
         for name in components + dependencies {
             guard let text = declared[name] else { continue }
             out.append(strip(dropStatements(text, containing: strippedStatements), modifiers: strippedModifiers))
