@@ -37,7 +37,7 @@ extension ChatControllerView {
 
     public func inputChanged(height: CGFloat, animated: Bool) {
         if view.superview != nil {
-            movePanels(animated: animated)
+            moveComposer(animated: animated)
         }
         syncHistoryInset(height)
     }
