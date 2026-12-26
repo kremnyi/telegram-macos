@@ -392,12 +392,18 @@ public class MGalleryItem {
         return signal |> mapToThrottled { data -> Signal<LoomPixelImage?, NoError> in
             Signal<ImageDataTransformation, NoError> { subscriber in
                 let prepared = {
+                    NSLog("WV prepared")
                     subscriber.putNext(data)
                     subscriber.putCompletion()
                 }
+                NSLog("WV data thumb \(data.data.thumbnailData?.count ?? -1) full \(data.data.fullSizeData?.count ?? -1)")
                 if let prepare = data.prepare { prepare(arguments, data.data, prepared) } else { prepared() }
                 return EmptyDisposable
-            } |> deliverOn(graphicsThreadPool) |> map { $0.execute(arguments, $0.data)?.makeImage() }
+            } |> deliverOn(graphicsThreadPool) |> map { value in
+                NSLog("WV draw")
+                defer { NSLog("WV drawn") }
+                return value.execute(arguments, value.data)?.makeImage()
+            }
         }
     }
 
