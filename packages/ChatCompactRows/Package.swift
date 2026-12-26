@@ -60,6 +60,7 @@ let deps: [(String, String)] = [
     ("LoomWidgets", "../LoomWidgets"),
     ("NeuralActivityViews", "../NeuralActivityViews"),
     ("TelegramHelpers", "../TelegramHelpers"),
+    ("TelegramLinks", "../TelegramLinks"),
     ("SharedCore", "../SharedCore"),
     ("TelegramContext", "../TelegramContext"),
     ("TelegramTheme", "../TelegramTheme"),
