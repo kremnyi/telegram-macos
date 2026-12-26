@@ -149,10 +149,10 @@ VStack(spacing: 0, alignment: .leading) {
                 }.onTap { skin.night() }
                 Spacer().frame(height: menuSkip)
             }.fillWidth().animation(duration: 0.15, curve: "linear")
-        }.fillWidth()
+            VStack(spacing: 4, alignment: .leading) {
+                Text(l10n("Appearance.Skin.AppName")).font(size: 13, weight: .semibold).color(.secondary).lineLimit(1)
+                Text(l10n("SessionModal.Controller.Version") + " " + (data.version ?? "")).font(size: 13).color(.secondary).lineLimit(1).id("version")
+            }.padding(leading: 25, bottom: 17).frame(minHeight: 80).justify(.end).grow().fillWidth().id("foot")
+        }.fillWidth().fillHeight()
     }.grow()
-    VStack(spacing: 4, alignment: .leading) {
-        Text(l10n("Appearance.Skin.AppName")).font(size: 13, weight: .semibold).color(.secondary).lineLimit(1)
-        Text(l10n("SessionModal.Controller.Version") + " " + (data.version ?? "")).font(size: 13).color(.secondary).lineLimit(1).id("version")
-    }.padding(leading: 25, bottom: 17).frame(height: 80).justify(.end).fillWidth()
 }.fillHeight().fillWidth().background(.card)
