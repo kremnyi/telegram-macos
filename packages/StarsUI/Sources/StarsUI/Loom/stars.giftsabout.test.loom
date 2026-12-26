@@ -7,3 +7,8 @@ test "Understood and the close button close the sheet" {
     tap("dismiss")
     expectCall("ui.done", count: 2)
 }
+
+test "the explanation keeps a margin beside its icons and texts" {
+    expect(element("unique").frame.x >= 20)
+    expect(element("unique").frame.x + element("unique").frame.width <= 320)
+}

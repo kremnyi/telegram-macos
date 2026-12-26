@@ -2,6 +2,7 @@
   "tokens": {
     "rowInset": 22,
     "pageInset": 0,
+    "infoInset": 24,
     "profileCardWidth": 1600,
     "profileValueLeading": 25,
     "profileValueSize": 15,
