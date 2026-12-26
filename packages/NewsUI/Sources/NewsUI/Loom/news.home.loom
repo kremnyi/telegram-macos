@@ -18,6 +18,7 @@ meta structuralAnimation = 0
 meta widthState = "width"
 meta heightState = "height"
 meta hitTestDepthContainer = "newsRoot"
+meta containerCornerRadius = 0
 meta imageReleaseDelay = 5
 meta nativesFollowAncestorScale = true
 

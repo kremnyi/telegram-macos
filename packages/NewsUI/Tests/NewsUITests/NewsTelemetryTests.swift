@@ -12,6 +12,12 @@ final class NewsTelemetryTests: XCTestCase {
         return MessageId(peerId: PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(channel)), namespace: Namespaces.Message.Cloud, id: id)
     }
 
+    private func screen(_ name: String) throws -> String { try String(contentsOf: URL(fileURLWithPath: #filePath).appendingPathComponent("../../../Sources/NewsUI/Loom/\(name).loom").standardized, encoding: .utf8) }
+
+    func testPagesOfTheNewsTabReachItsCorners() throws {
+        for name in ["news.pane", "news.home"] { XCTAssertTrue(try screen(name).contains("\nmeta containerCornerRadius = 0\n"), name) }
+    }
+
     func testEmbeddedChannelOpenKeepsRecommendationAndReportsChannelOpen() {
         let origin = self.message(12)
         let recommendation = EngineFeedRecommendation(messageId: origin, id: 551, rank: 3)
@@ -20,21 +26,14 @@ final class NewsTelemetryTests: XCTestCase {
             .channel(origin.peerId, recommendation, reportOpen: true)
         )
         let neighbour = self.message(13)
-        XCTAssertEqual(
-            NewsEmbeddedPostDestination(peerId: neighbour.peerId, messageId: neighbour, origin: origin, recommendation: recommendation),
-            .post(neighbour, recommendation)
-        )
+        XCTAssertEqual(NewsEmbeddedPostDestination(peerId: neighbour.peerId, messageId: neighbour, origin: origin, recommendation: recommendation), .post(neighbour, recommendation))
         let unrelated = self.message(14, channel: 78)
-        XCTAssertEqual(
-            NewsEmbeddedPostDestination(peerId: unrelated.peerId, messageId: nil, origin: origin, recommendation: recommendation),
-            .channel(unrelated.peerId, nil, reportOpen: false)
-        )
+        XCTAssertEqual(NewsEmbeddedPostDestination(peerId: unrelated.peerId, messageId: nil, origin: origin, recommendation: recommendation), .channel(unrelated.peerId, nil, reportOpen: false))
     }
 
     func testMountedNativePostRebuildsActionHandlerWhenRecommendationChanges() throws {
         let id = self.message(12)
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let component = try String(contentsOf: root.appendingPathComponent("Sources/NewsUI/Loom/news.post.slot.loom"), encoding: .utf8)
+        let component = try screen("news.post.slot")
         let document = try LoomCompiler.compile(component + """
 
         state item = nil
