@@ -391,6 +391,7 @@ public extension LoomView {
             LoomView(document: document, context: context, initialState: state, images: options?.images, media: media, layers: options?.layers, trust: .app)
         }
         var trigger = presentation.event
+        if items.first?.icon == "menu_open_with", items.dropFirst().first?.separator == true, LoomSkinHost.token("menuAtPointer", screen: "ui.menu") == 1, let host = trigger.hostWindow, case let point = convert(trigger.locationInWindow, from: nil), let raised = Platform.current.input.pointerEvent(.mouseDown, at: convert(NSPoint(x: point.x, y: point.y - 49), to: nil), in: host) { trigger = raised }
         if case let .record(position) = placement, let id = position["trailingAnchor"]?.asString, let button = element(id: id), let window = window as? HandlerWindow {
             let width = measuredWidth(), frame = rect(of: button)
             let inset = width + LoomMenuSurface.inset - 18 - CGFloat(position["anchorX"]?.asDouble ?? 0)

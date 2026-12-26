@@ -128,7 +128,7 @@ The integer keys in `style.tokens` follow these ranges.
 | dataStorageLayout | 0–1 | Group automatic downloads by chat type and use compact storage controls. |
 | notificationSettingsLayout | 0–1 | Give notification categories separate sound and tone controls and full-sized exception rows. |
 | mediaSendDialog | 0–1 | Use the compact media preview with caption and dialog actions (1). Defaults to 0. |
-| menuAtPointer | 0–1 | Open an activated button’s menu at the pointer event. Keyboard activation retains the button anchor. Defaults to 0. |
+| menuAtPointer | 0–1 | Open an activated button’s menu at the pointer event. Keyboard activation retains the button anchor. The chat menu opens below the header, and a menu that starts with Open in New Window puts its separator at the pointer. Defaults to 0. |
 | buttonPointer | 0–1 | Use a pointing hand for enabled buttons and tap targets without an explicit cursor. Defaults to 0. |
 | buttonFeedback | 0–1 | Provide hover and ripple defaults for buttons without custom feedback. Defaults to 0. |
 | buttonHoverFallback | 0–1 | With buttonFeedback enabled, set to 0 to keep press ripples and use only explicitly declared hover colors. Defaults to 1. |
