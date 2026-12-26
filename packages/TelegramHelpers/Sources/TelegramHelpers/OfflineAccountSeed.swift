@@ -177,6 +177,7 @@ public enum OfflineAccountSeed {
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_STORIES"] == "1" {
             populateStoryChats(transaction: transaction, timestamp: now)
         }
+        populateGifts(transaction: transaction, timestamp: now)
         if let chats = ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_CHATS"].flatMap(Int.init) { populateLongList(chats, transaction: transaction, timestamp: now - 3600) }
     }
 
@@ -227,6 +228,81 @@ public enum OfflineAccountSeed {
         transaction.replaceOrderedItemListItems(collectionId: Namespaces.OrderedItemList.CloudSavedStickers, items: files.prefix(2).enumerated().compactMap { index, file in
             CodableEntry(SavedStickerItem(file: file, stringRepresentations: [faces[index]])).map { OrderedItemListEntry(id: RecentMediaItemId(file.fileId).rawValue, contents: $0) } })
         transaction.replaceOrderedItemListItems(collectionId: Namespaces.OrderedItemList.CloudRecentGifs, items: [8_830_001, 8_830_002].map(savedGif).compactMap(recent))
+    }
+
+    private struct SeedGifts: Codable {
+        var gifts: [ProfileGiftsContext.State.StarGift]
+        var count: Int32
+        var notificationsEnabled: Bool?
+    }
+
+    private struct SeedCollections: Codable { var collections: [StarGiftCollection] }
+
+    private struct SeedAttributes: Codable { var attributes: [StarGift.UniqueGift.Attribute] }
+
+    private static func storeSeed<T: Codable>(_ value: T, _ collection: Int8, _ numbers: [Int64], suffix: Int32? = nil, transaction: Transaction) {
+        let key = ValueBoxKey(length: suffix == nil ? 8 : 12)
+        key.setInt64(0, value: numbers[0])
+        if let suffix { key.setInt32(8, value: suffix) }
+        if let entry = CodableEntry(value) { transaction.putItemCacheEntry(id: ItemCacheEntryId(collectionId: collection, key: key), entry: entry) }
+    }
+
+    private static func populateGifts(transaction: Transaction, timestamp: Int32) {
+        let pack = StickerPackReference.id(id: stickerPackId, accessHash: 1)
+        let channelId = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(7_770_200))
+        func picture(_ id: Int64) -> TelegramMediaFile { stickerFile(8_840_000 + id, "🎁", pack: pack) }
+        func plain(_ id: Int64, _ title: String?, _ price: Int64, remains: Int32? = nil, total: Int32 = 1000, resale: Int64 = 0, minResale: Int64? = nil, flags: StarGift.Gift.Flags = [], upgrade: Int64? = nil, perUser: (Int32, Int32)? = nil, locked: Int32? = nil, auction: String? = nil, released: PeerId? = nil) -> StarGift.Gift {
+            StarGift.Gift(id: id, title: title, file: picture(id), price: price, convertStars: price * 85 / 100, availability: remains.map { .init(remains: $0, total: total, resale: resale, minResaleStars: minResale) },
+                          soldOut: remains == 0 ? .init(firstSale: timestamp - 864_000, lastSale: timestamp - 86_400) : nil, flags: flags, upgradeStars: upgrade, releasedBy: released, perUserLimit: perUser.map { .init(total: $0.0, remains: $0.1) },
+                          lockedUntilDate: locked, auctionSlug: auction, auctionGiftsPerRound: auction == nil ? nil : 50, auctionStartDate: auction == nil ? nil : timestamp - 600, upgradeVariantsCount: upgrade == nil ? nil : 40, background: nil)
+        }
+        let rarity: [StarGift.UniqueGift.Attribute.Rarity] = [.permille(15), .permille(8), .rare, .permille(23), .epic, .legendary]
+        let colors: [(String, Int32, Int32, Int32, Int32)] = [("Grape", 0x9B73CE, 0x6A3FA0, 0x4A2580, 0xE5D5FF), ("Emerald", 0x78C585, 0x42885F, 0x1E5A36, 0xD5FFE0), ("Ocean", 0x5AA9E6, 0x2D6FB0, 0x174B80, 0xD8EEFF), ("Black", 0x4A4A4C, 0x1D1D1F, 0x000000, 0xC8C8CC), ("Amber", 0xF0B24D, 0xB8751D, 0x7A4A08, 0xFFF0D0), ("Coral", 0xF27E72, 0xC04A42, 0x8A2A24, 0xFFE0DC)]
+        func attributes(_ index: Int, info: Bool = false) -> [StarGift.UniqueGift.Attribute] {
+            let color = colors[index % colors.count]
+            var result: [StarGift.UniqueGift.Attribute] = [.model(name: ["Hyacinth", "Golden Hour", "Frost", "Midnight Garden", "Ruby", "Classic"][index % 6], file: picture(100 + Int64(index % 6)), rarity: rarity[index % 6], crafted: false),
+                    .pattern(name: ["Cow", "Star", "Leaf"][index % 3], file: customEmojiFile(8_850_000 + Int64(index % 3), "⭐", pack: pack), rarity: .permille(5)),
+                    .backdrop(name: color.0, id: Int32(index % 6 + 1), innerColor: color.1, outerColor: color.2, patternColor: color.3, textColor: color.4, rarity: .permille(12))]
+            if info { result.append(.originalInfo(senderPeerId: friendId, recipientPeerId: selfId, date: timestamp - 500_000, text: "Happy birthday!", entities: nil)) }
+            return result
+        }
+        func unique(_ index: Int, owner: PeerId, stars: Int64? = nil, released: PeerId? = nil, info: Bool = false) -> StarGift {
+            .unique(StarGift.UniqueGift(id: 700 + Int64(index), giftId: 20, title: "Flower", number: [6, 1234, 48210, 77, 305, 9001][index % 6], slug: "Flower-\(index)", owner: .peerId(owner), attributes: attributes(index, info: info), availability: .init(issued: 52_310, total: 60_000), giftAddress: nil,
+                resellAmounts: stars.map { [CurrencyAmount(amount: StarsAmount(value: $0, nanos: 0), currency: .stars), CurrencyAmount(amount: StarsAmount(value: 4_500_000_000, nanos: 0), currency: .ton)] }, resellForTonOnly: false, releasedBy: released,
+                valueAmount: 4_250, valueCurrency: "USD", valueUsdAmount: 4_250, flags: [], themePeerId: nil, peerColor: nil, hostPeerId: nil, minOfferStars: 100, craftChancePermille: nil))
+        }
+        func saved(_ gift: StarGift, _ message: Int32, of owner: PeerId, from: EnginePeer?, text: String? = nil, hidden: Bool = false, shown: Bool = true, pinned: Bool = false, collections: [Int32]? = nil, upgradable: Bool = false) -> ProfileGiftsContext.State.StarGift {
+            ProfileGiftsContext.State.StarGift(gift: gift, reference: .message(messageId: MessageId(peerId: owner, namespace: Namespaces.Message.Cloud, id: message)), fromPeer: from, date: timestamp - 90_000 - message * 4_000, text: text, entities: nil, nameHidden: hidden, savedToProfile: shown, pinnedToTop: pinned,
+                convertStars: 85, canUpgrade: upgradable, canExportDate: timestamp - 60, upgradeStars: nil, transferStars: 25, canTransferDate: timestamp - 60, canResaleDate: timestamp - 60, collectionIds: collections, prepaidUpgradeHash: nil, upgradeSeparate: false, dropOriginalDetailsStars: nil, number: nil, isRefunded: false, canCraftAt: nil)
+        }
+        let catalog: [StarGift.Gift] = [
+            plain(1, nil, 15), plain(2, nil, 25, flags: [.isBirthdayGift]), plain(3, "Desk Calendar", 100, remains: 420, upgrade: 25), plain(4, "Plush Pepe", 2_500, remains: 0, total: 30_000, resale: 812, minResale: 3_200),
+            plain(5, "Top Hat", 1_000, remains: 0), plain(6, "Diamond Ring", 750, remains: 9_800, total: 20_000, flags: [.requiresPremium], perUser: (3, 2)), plain(7, "Snow Globe", 50, remains: 77, total: 5_000, locked: timestamp + 86_400),
+            plain(8, nil, 50), plain(20, "Flower", 500, remains: 0, total: 60_000, resale: 1_204, minResale: 410, upgrade: 25), plain(9, nil, 200), plain(10, "Cake", 350, upgrade: 25, released: channelId), plain(11, nil, 50), plain(12, nil, 100), plain(13, "Jester", 12_345, remains: 12, total: 100), plain(14, nil, 15)
+        ]
+        transaction.setPreferencesEntry(key: PreferencesKeys.starGifts(), value: PreferencesEntry(StarGiftsList(items: catalog.map { .generic($0) }, hashValue: 1)))
+        let alice = transaction.getPeer(friendId).map { EnginePeer($0) }, me = transaction.getPeer(selfId).map { EnginePeer($0) }
+        let friendGifts = [
+            saved(unique(0, owner: friendId, released: channelId, info: true), 501, of: friendId, from: me, pinned: true), saved(unique(1, owner: friendId), 502, of: friendId, from: me, pinned: true), saved(unique(2, owner: friendId, stars: 1_500), 503, of: friendId, from: me),
+            saved(.generic(catalog[2]), 504, of: friendId, from: me, text: "For you", upgradable: true), saved(.generic(catalog[0]), 505, of: friendId, from: nil, hidden: true), saved(unique(3, owner: friendId), 506, of: friendId, from: me),
+            saved(.generic(catalog[1]), 507, of: friendId, from: me), saved(unique(4, owner: friendId, stars: 125_000), 508, of: friendId, from: me), saved(.generic(catalog[8]), 509, of: friendId, from: me), saved(unique(5, owner: friendId), 510, of: friendId, from: me), saved(.generic(catalog[13]), 511, of: friendId, from: me)
+        ]
+        let ownGifts = [
+            saved(unique(0, owner: selfId, info: true), 601, of: selfId, from: alice, pinned: true, collections: [1]), saved(unique(1, owner: selfId, stars: 2_400), 602, of: selfId, from: alice, collections: [1]), saved(.generic(catalog[2]), 603, of: selfId, from: alice, text: "For you", upgradable: true),
+            saved(.generic(catalog[0]), 604, of: selfId, from: alice, shown: false), saved(unique(3, owner: selfId), 605, of: selfId, from: alice, shown: false), saved(.generic(catalog[7]), 606, of: selfId, from: nil, hidden: true), saved(unique(5, owner: selfId), 607, of: selfId, from: alice)
+        ]
+        let profileGifts = Namespaces.CachedItemCollection.cachedProfileGifts
+        storeSeed(SeedGifts(gifts: friendGifts, count: Int32(friendGifts.count), notificationsEnabled: false), profileGifts, [friendId.toInt64()], transaction: transaction)
+        storeSeed(SeedGifts(gifts: ownGifts, count: Int32(ownGifts.count), notificationsEnabled: true), profileGifts, [selfId.toInt64()], transaction: transaction)
+        storeSeed(SeedGifts(gifts: Array(ownGifts.prefix(2)), count: 2, notificationsEnabled: true), profileGifts, [selfId.toInt64()], suffix: 1, transaction: transaction)
+        storeSeed(SeedGifts(gifts: [], count: 0, notificationsEnabled: true), profileGifts, [selfId.toInt64()], suffix: 2, transaction: transaction)
+        storeSeed(SeedCollections(collections: [StarGiftCollection(id: 1, title: "Favourites", icon: nil, count: 2, hash: 1), StarGiftCollection(id: 2, title: "Rare", icon: nil, count: 0, hash: 2)]), Namespaces.CachedItemCollection.cachedProfileGiftsCollections, [selfId.toInt64()], transaction: transaction)
+        for id: Int64 in [3, 10, 20] {
+            storeSeed(SeedAttributes(attributes: (0 ..< 6).flatMap { attributes($0) }), Namespaces.CachedItemCollection.cachedGiftUpgradesAttributes, [id], transaction: transaction)
+        }
+        for (id, number) in [(friendId, friendGifts.count), (selfId, ownGifts.count)] {
+            transaction.updatePeerCachedData(peerIds: [id]) { _, current in ((current as? CachedUserData) ?? CachedUserData()).withUpdatedStarGiftsCount(Int32(number)) }
+        }
     }
 
     static func storeMembers(of id: PeerId, about: String, transaction: Transaction, timestamp: Int32) {
