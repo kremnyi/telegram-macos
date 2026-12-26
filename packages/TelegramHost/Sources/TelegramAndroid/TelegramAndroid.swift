@@ -22,7 +22,16 @@ public func telegramAndroidMain() {
     do {
         Platform.install(Platform.headless(input: WindowInput.start(), films: StartFilms.make()))
         let program = try LoomHostProgram(TelegramStart.windowArguments(arguments, keptIn: folder), size: TelegramStart.size)
-        let start = try TelegramStart(folder: isSample ? files.appendingPathComponent("sample") : folder, size: program.size, usesTestServers: usesTestServers, warn: report)
+        let start: TelegramStart
+        do {
+            start = try TelegramStart(folder: isSample ? files.appendingPathComponent("sample") : folder, size: program.size, usesTestServers: usesTestServers, warn: report)
+        } catch {
+            let failure = StartFailure(error), message = StartFailureWindow(failure, size: program.size)
+            report(failure.text)
+            _ = try program.run(message.window, title: "Telegram")
+            if message.triesAgain { loom_android_restart() }
+            return
+        }
         if isSample {
             start.start(sample: files.appendingPathComponent("sample-media").path)
         } else {
