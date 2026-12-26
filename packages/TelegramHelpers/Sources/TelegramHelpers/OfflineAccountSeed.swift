@@ -24,6 +24,7 @@ public enum OfflineAccountSeed {
         })
         let seed = Signal<Void, NoError> { subscriber in
             OfflineAccountSeed.storeMedia(account: account, fixtures: fixtures)
+            OfflineAccountSeed.storeFilms(account: account, fixtures: fixtures)
             subscriber.putNext(Void())
             subscriber.putCompletion()
             return EmptyDisposable
@@ -78,6 +79,61 @@ public enum OfflineAccountSeed {
             if let data = FileManager.default.contents(atPath: fixtures + "/" + item.fixture) {
                 account.postbox.mediaBox.storeResourceData(resource(item).id, data: data, synchronous: true)
             }
+        }
+    }
+
+    private struct Film: Decodable {
+        let chat: String
+        let file: String
+        let thumb: String?
+        let missing: Bool?
+        let round: Bool?
+        let animated: Bool?
+        let width: Int32
+        let height: Int32
+        let duration: Double
+        let text: String?
+    }
+
+    private static func films(_ fixtures: String) -> [Film] {
+        FileManager.default.contents(atPath: fixtures + "/films.json").flatMap { try? JSONDecoder().decode([Film].self, from: $0) } ?? []
+    }
+
+    private static func storeFilms(account: UnauthorizedAccount, fixtures: String) {
+        for (index, film) in films(fixtures).enumerated() {
+            for (name, id) in [(film.missing == true ? nil : film.file, 9_500 + index), (film.thumb, 9_700 + index)] {
+                if let name, let data = FileManager.default.contents(atPath: fixtures + "/" + name) {
+                    account.postbox.mediaBox.storeResourceData(LocalFileMediaResource(fileId: Int64(id)).id, data: data, synchronous: true)
+                }
+            }
+        }
+    }
+
+    private static func populateFilms(transaction: Transaction, fixtures: String, timestamp: Int32) {
+        let films = Array(films(fixtures).enumerated())
+        var names: [String] = []
+        for (_, film) in films where !names.contains(film.chat) { names.append(film.chat) }
+        for (order, name) in names.enumerated() {
+            let peer = user(PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(7_790_000 + Int64(order))), name, "")
+            transaction.updatePeersInternal([peer], update: { _, updated in updated })
+            transaction.updatePeerChatListInclusion(peer.id, inclusion: .ifHasMessagesOrOneOf(groupId: .root, pinningIndex: nil, minTimestamp: nil))
+            let own = films.filter { $0.element.chat == name }
+            let messages = own.enumerated().map { position, entry -> StoreMessage in
+                let film = entry.element
+                let longest = max(film.width, film.height)
+                let small = PixelDimensions(width: max(1, film.width * 320 / longest), height: max(1, film.height * 320 / longest))
+                let thumb: [TelegramMediaImageRepresentation] = film.thumb == nil ? [] : [TelegramMediaImageRepresentation(dimensions: small, resource: LocalFileMediaResource(fileId: Int64(9_700 + entry.offset)), progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false)]
+                let size = ((try? FileManager.default.attributesOfItem(atPath: fixtures + "/" + film.file))?[.size] as? NSNumber)?.int64Value ?? 0
+                let flags: TelegramMediaVideoFlags = film.round == true ? [.instantRoundVideo] : [.supportsStreaming]
+                var attributes: [TelegramMediaFileAttribute] = [.Video(duration: film.duration, size: PixelDimensions(width: film.width, height: film.height), flags: flags, preloadSize: nil, coverTime: nil, videoCodec: nil), .FileName(fileName: film.file)]
+                if film.animated == true { attributes.append(.Animated) }
+                let file = TelegramMediaFile(fileId: MediaId(namespace: Namespaces.Media.LocalFile, id: Int64(9_500 + entry.offset)), partialReference: nil, resource: LocalFileMediaResource(fileId: Int64(9_500 + entry.offset)), previewRepresentations: thumb, videoThumbnails: [], immediateThumbnailData: nil, mimeType: "video/mp4", size: size,
+                                             attributes: attributes, alternativeRepresentations: [])
+                let tags: MessageTags = film.round == true ? [.voiceOrInstantVideo] : film.animated == true ? [.gif] : [.photoOrVideo, .video]
+                return StoreMessage(id: MessageId(peerId: peer.id, namespace: Namespaces.Message.Cloud, id: Int32(position + 1)), customStableId: nil, globallyUniqueId: nil, groupingKey: own.count > 1 ? 77_000 + Int64(order) : nil, threadId: nil, timestamp: timestamp - Int32(order * 60), flags: [.Incoming], tags: tags, globalTags: [], localTags: [], forwardInfo: nil, authorId: peer.id, text: film.text ?? "", attributes: [], media: [file])
+            }
+            _ = transaction.addMessages(messages, location: .UpperHistoryBlock)
+            transaction.closeHistoryRange(peerId: peer.id, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
         }
     }
 
@@ -171,6 +227,7 @@ public enum OfflineAccountSeed {
         populateGroup(transaction: transaction, timestamp: now)
         populateChannel(transaction: transaction, timestamp: now)
         populateStickers(transaction: transaction)
+        populateFilms(transaction: transaction, fixtures: fixtures, timestamp: now + 60)
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_MESSAGES"] == "1" {
             populateMessageGroup(transaction: transaction, timestamp: now)
         }
