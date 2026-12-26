@@ -292,7 +292,13 @@ public enum OfflineAccountSeed {
                                       restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil,
                                       backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil,
                                       subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)
-        transaction.updatePeersInternal([channel], update: { _, updated in updated })
+        let sourceId = PeerId(namespace: Namespaces.Peer.CloudChannel, id: PeerId.Id._internalFromInt64Value(7_770_201))
+        let source = TelegramChannel(id: sourceId, accessHash: .personal(sourceId.toInt64()), title: "Field Notes", username: nil, photo: [], creationDate: timestamp - 7200, version: 0,
+                                     participationStatus: .member, info: .broadcast(TelegramChannelBroadcastInfo(flags: [])), flags: [],
+                                     restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil,
+                                     backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil,
+                                     subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)
+        transaction.updatePeersInternal([channel, source], update: { _, updated in updated })
         transaction.updatePeerCachedData(peerIds: [channelId]) { _, _ in
             CachedChannelData().withUpdatedAbout("Results from the lab").withUpdatedParticipantsSummary(.init(memberCount: 1_250, adminCount: nil, bannedCount: nil, kickedCount: nil))
         }
@@ -303,10 +309,23 @@ public enum OfflineAccountSeed {
             let thread = ReplyThreadMessageAttribute(count: post.1, latestUsers: post.1 > 0 ? [friendId, secondFriendId] : [], commentsPeerId: nil,
                                                      maxMessageId: post.1 > 0 ? 40 : nil, maxReadMessageId: post.1 > 0 ? 20 : nil)
             return StoreMessage(id: MessageId(peerId: channelId, namespace: Namespaces.Message.Cloud, id: id), customStableId: nil, globallyUniqueId: nil, groupingKey: nil,
-                                threadId: nil, timestamp: timestamp - 900 + id * 60, flags: [.Incoming], tags: [], globalTags: [], localTags: [], forwardInfo: nil,
+                                threadId: nil, timestamp: timestamp - 6_000 + id * 60, flags: [.Incoming], tags: [], globalTags: [], localTags: [], forwardInfo: nil,
                                 authorId: channelId, text: post.0, attributes: [thread], media: [])
         }
-        let _ = transaction.addMessages(messages, location: .UpperHistoryBlock)
+        let buttons = [ReplyMarkupButton(title: "Book in the app", titleWhenForwarded: nil, action: .url("https://t.me/lab_bot/booking?startapp=slot"), style: nil),
+                       ReplyMarkupButton(title: "Website", titleWhenForwarded: nil, action: .url("https://example.org"), style: nil),
+                       ReplyMarkupButton(title: "Form", titleWhenForwarded: nil, action: .openWebView(url: "https://example.org/form", simple: false), style: nil)]
+        let photo = TelegramMediaImage(imageId: MediaId(namespace: Namespaces.Media.LocalImage, id: items[0].id), representations: [TelegramMediaImageRepresentation(dimensions: PixelDimensions(width: 640, height: 360), resource: resource(items[0]), progressiveSizes: [], immediateThumbnailData: nil, hasVideo: false, isPersonal: false)], immediateThumbnailData: nil, reference: nil, partialReference: nil, flags: [])
+        let more: [(String, Bool, [Media], [MessageAttribute])] = [
+            ("A forwarded photo", true, [photo], []), ("Samples from the north slope are on their way", true, [], []), ("The second run starts at noon", false, [], []),
+            ("Book a slot for your own sample", false, [], [ReplyMarkupMessageAttribute(rows: [.init(buttons: [buttons[0], buttons[1]]), .init(buttons: [buttons[2]])], flags: [.inline], placeholder: nil)])]
+        let posted = more.enumerated().map { index, post -> StoreMessage in
+            StoreMessage(id: MessageId(peerId: channelId, namespace: Namespaces.Message.Cloud, id: Int32(index + 3)), customStableId: nil, globallyUniqueId: nil, groupingKey: nil,
+                         threadId: nil, timestamp: timestamp + Int32(index - 3) * 1_200, flags: [.Incoming], tags: [], globalTags: [], localTags: [],
+                         forwardInfo: post.1 ? StoreMessageForwardInfo(authorId: sourceId, sourceId: sourceId, sourceMessageId: nil, date: timestamp - 90_000, authorSignature: nil, psaType: nil, flags: []) : nil,
+                         authorId: channelId, text: post.0, attributes: [ViewCountMessageAttribute(count: 1_250)] + post.3, media: post.2)
+        }
+        let _ = transaction.addMessages(messages + posted, location: .UpperHistoryBlock)
         transaction.closeHistoryRange(peerId: channelId, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
     }
 
