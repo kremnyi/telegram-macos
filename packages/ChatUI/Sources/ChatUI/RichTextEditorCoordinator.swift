@@ -342,9 +342,7 @@ final class RichTextEditorCoordinator {
                 actions[id] = focused(apply)
             }
         }
-        let items = documentMenuItems("editorMenu", facts: facts, actions: actions)
-        applyEditorGlyphs(items)
-        LoomMenuHost.present(items, event: event, for: editor.view)
+        LoomMenuHost.present(toolbarItems("editorMenu", facts: facts, actions: actions), event: event, for: editor.view)
     }
 
     static func presentEditorMenu(_ editor: RichTextEditorView, request: RichTextEditorMenuRequest) {
