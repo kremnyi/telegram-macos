@@ -96,7 +96,7 @@ SUITES = [
     {"package": "EntertainmentUI", "suite": "PickerLifecycleTests", "submodules": ["packages/Loom"], "optimized": False},
     {"package": "SettingsUI", "suite": "SettingsUIAccountResetTests", "submodules": []},
     {"package": "SettingsUI", "suite": "SettingsStateTests", "submodules": []},
-    {"package": "UniqueGiftRenderer", "suite": "UniqueGiftRendererTests", "submodules": []},
+    {"package": "UniqueGiftRenderer", "suite": "UniqueGiftRendererTests", "submodules": [], "bridge": True},
     {"package": "TelegramCallsCore", "suite": "CallDeviceRoutingTests", "submodules": [], "optimized": False},
     {"package": "CallVideoLayer", "suite": "CallVideoCoreTests", "submodules": []},
     {"package": "TelegramCallsCore", "suite": "CallRulesTests", "submodules": [], "platform": "linux"},
@@ -391,6 +391,9 @@ def run(entry, scratch, prefix):
         os.environ["LOOM_PORTABLE_WEBP"] = "1"
     if entry.get("loom_media"):
         subprocess.run(["bash", str(ROOT / "core-xprojects" / "loom-media" / "build.sh")], check=True)
+    if entry.get("bridge"):
+        subprocess.run(["cargo", "build", "--release", "--locked", "--package", "telegram-bridge"], cwd=ROOT / "rust", check=True)
+        os.environ["PATH"] = os.pathsep.join([str(ROOT / "rust" / "target" / "release"), os.environ["PATH"]])
     package = ROOT / "packages" / entry["package"]
     targets, products, packages = closure(described(package, scratch, prefix), entry["suite"], PLATFORM)
     print(f"{entry['suite']} covers {', '.join(name for name in targets if name != entry['suite'])}", flush=True)

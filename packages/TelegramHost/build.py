@@ -21,6 +21,7 @@ import mac
 ROOT = PACKAGE.parents[1]
 WINDOW = ROOT / "packages/Loom/Devkit/gpui"
 LIBRARY = WINDOW / "target/release"
+BRIDGE = ROOT / "rust/target"
 CALLS = ROOT / "core-xprojects/calls/calls.py"
 CALL_ENGINE = ROOT / "core-xprojects/calls/build"
 FFMPEG = ROOT / "core-xprojects/ffmpeg/build"
@@ -388,7 +389,7 @@ def build_webkit(output, jobs):
 
 
 def files(engine):
-    return resources() + ([LIBRARY / "loom_gpui.dll", *(call_engine() / f"{name}.dll" for name in ("call_engine", "call_media")), *(engine / "native/target/release").glob("*.dll")] if SYSTEM == "Windows" else [])
+    return resources() + ([LIBRARY / "loom_gpui.dll", *(call_engine() / f"{name}.dll" for name in ("call_engine", "call_media")), *(engine / "native/target/release").glob("*.dll"), BRIDGE / "release/telegram_bridge.dll"] if SYSTEM == "Windows" else [])
 
 
 def place(file, output):
@@ -410,7 +411,7 @@ def copy_plane(output):
 
 
 def native_builds(engine):
-    return [LIBRARY.parent, WINDOW.with_name("webkit") / "target", engine / "native/target", *ROOT.glob("core-xprojects/*/build")]
+    return [LIBRARY.parent, WINDOW.with_name("webkit") / "target", engine / "native/target", BRIDGE, *ROOT.glob("core-xprojects/*/build")]
 
 
 def inputs(options, engine, scratch):
@@ -458,6 +459,7 @@ def main():
     run("cargo", "build", "--release", "--jobs", options.jobs, "--target-dir", engine / "native/target", cwd=engine / "native")
     run("cargo", "rustc", "--locked", "--release", "--lib", "--crate-type", "cdylib", "--features", "capture", "--jobs", options.jobs, "--target-dir", LIBRARY.parent, *(mac.WINDOW_FLAGS if SYSTEM == "Darwin" else []), cwd=WINDOW)
     if SYSTEM != "Darwin":
+        run("cargo", "build", "--release", "--locked", "--package", "telegram-bridge", "--jobs", options.jobs, "--target-dir", BRIDGE, cwd=BRIDGE.parent)
         call_engine(options.jobs)
         rust_library("speech-native/speech-native/build.sh", "telegram_speech", "third-party/speech-native", ROOT / "third-party/speech-native", ROOT / "core-xprojects/speech-native/build")
     folders, information = variables(engine), app_information(PACKAGE, options.configuration.capitalize())

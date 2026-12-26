@@ -97,6 +97,7 @@ let package = Package(
                 "PlatformGiftMac",
                 .product(name: "GiftBackgroundTestSupport", package: "UniqueGiftRenderer"),
                 .product(name: "UniqueGiftRenderer", package: "UniqueGiftRenderer"),
+                .product(name: "UniqueGiftRust", package: "UniqueGiftRenderer"),
             ]),
         .target(
             name: "PlatformMac",

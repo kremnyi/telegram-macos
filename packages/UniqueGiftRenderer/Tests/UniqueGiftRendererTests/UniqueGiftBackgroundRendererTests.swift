@@ -1,6 +1,7 @@
 import GiftBackgroundTestSupport
 import XCTest
 @testable import UniqueGiftRenderer
+import UniqueGiftRust
 
 func makeCircleGlyph(asymmetric: Bool = false) -> UniqueGiftGlyphMask {
     let size = UniqueGiftBackgroundRenderer.glyphPixelSize, middle = Double(size) / 2

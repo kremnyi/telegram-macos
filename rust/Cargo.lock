@@ -18,6 +18,13 @@ name = "path-raster"
 version = "0.1.0"
 
 [[package]]
+name = "telegram-bridge"
+version = "0.1.0"
+dependencies = [
+ "telegram-gift-background",
+]
+
+[[package]]
 name = "telegram-call-pixels"
 version = "0.1.0"
 

@@ -4,6 +4,7 @@ import QuartzCore
 import Metal
 import PlatformGiftMac
 @testable import UniqueGiftRenderer
+import UniqueGiftRust
 
 final class GiftCoreAnimationReferenceTests: XCTestCase {
     let colors = UniqueGiftColors(centerRGB: 0x7cc06e, edgeRGB: 0x3f8a52, patternRGB: 0x1d4a26)

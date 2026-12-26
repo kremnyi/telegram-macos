@@ -18,6 +18,8 @@ extension UniqueGiftBackgroundRequest where Space == LoomColorSpace {
     }
 }
 #else
+import UniqueGiftRust
+
 public final class UniqueGiftGlyph {
     let mask: UniqueGiftGlyphMask
     public let template: LoomPixelImage

@@ -3,6 +3,7 @@ import CoreGraphics
 import GiftBackgroundTestSupport
 import PlatformGiftMac
 @testable import UniqueGiftRenderer
+import UniqueGiftRust
 
 extension Bitmap {
     init(image: CGImage) {

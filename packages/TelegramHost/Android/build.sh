@@ -27,6 +27,7 @@ runtime="${SWIFT_RUNTIME:-$HOME/Library/org.swift.swiftpm/swift-sdks/swift-${swi
 export LOOM_PORTABLE=1
 export PYTHON="${PYTHON:-$(python3 -c 'import sys; print(sys.executable)')}"
 export LOOM_ANDROID_HOST="${LOOM_ANDROID_HOST:-$loom/target/aarch64-linux-android/release}"
+export TELEGRAM_BRIDGE_LIBRARY="${TELEGRAM_BRIDGE_LIBRARY:-$root/rust/target/aarch64-linux-android/release}"
 products="${PRODUCTS:-}"
 
 if [[ "${SKIP_SWIFT:-0}" != 1 ]]; then
@@ -41,6 +42,7 @@ build=(swift build --package-path "$host" --scratch-path "$scratch/swift" --swif
 if [[ "${SKIP_SWIFT:-0}" != 1 ]]; then
     (cd "$TELEGRAM_ENGINE/native" && cargo ndk -t arm64-v8a --platform 28 build --release --lib -j "$jobs")
     (cd "$loom" && cargo ndk -t arm64-v8a --platform 28 build --release --locked -p loomhost -j "$jobs")
+    (cd "$root/rust" && cargo ndk -t arm64-v8a --platform 28 build --release --locked -p telegram-bridge -j "$jobs")
     "${build[@]}" --jobs "$jobs"
 fi
 if [[ -z "$products" ]]; then products="$("${build[@]}" --show-bin-path)"; fi
@@ -52,7 +54,7 @@ mkdir -p "$apk/lib" "$apk/assets" "$apk/classes" "$apk/icons"
 
 python3 -B -I "$root/skins/pack.py" --official
 python3 -B "$here/pack.py" files --products "$products" --configuration "$configuration" --folder "$apk/app" --archive "$apk/assets/app.tar"
-python3 -B "$here/pack.py" libraries --readelf "$ndk/bin/llvm-readelf" --system "$sysroot/28" --search "$products" --search "$LOOM_ANDROID_HOST" --search "$runtime" --search "$sysroot" --output "$apk/lib/arm64-v8a" "$LOOM_ANDROID_HOST/libloomhost.so" "$products/libTelegram.so"
+python3 -B "$here/pack.py" libraries --readelf "$ndk/bin/llvm-readelf" --system "$sysroot/28" --search "$products" --search "$LOOM_ANDROID_HOST" --search "$TELEGRAM_BRIDGE_LIBRARY" --search "$runtime" --search "$sysroot" --output "$apk/lib/arm64-v8a" "$LOOM_ANDROID_HOST/libloomhost.so" "$products/libTelegram.so"
 
 icon="$root/Telegram-Mac/Assets.xcassets/AppIcon.appiconset/Logo_512.png"
 for density in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
