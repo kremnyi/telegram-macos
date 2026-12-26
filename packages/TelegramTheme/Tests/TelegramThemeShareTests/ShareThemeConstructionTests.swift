@@ -425,6 +425,9 @@ final class ShareThemeConstructionTests: XCTestCase {
             XCTAssertEqual(fixture.chatServiceItemColor, fill)
             XCTAssertEqual(fixture.chatServiceItemTextColor, text)
         }
+        defer { MessageBubbleStyle.apply(.standard) }
+        MessageBubbleStyle.apply(MessageBubbleStyle(tokens: ["servicePill": 1], tail: nil))
+        XCTAssertEqual(template.withUpdatedWallpaper(ThemeWallpaper()).chatServiceItemTextColor, PlatformColor(rgb: 0xffffff))
     }
 
     func testPreparingColorsAndWallpaperBuildsOneInputTheme() {
