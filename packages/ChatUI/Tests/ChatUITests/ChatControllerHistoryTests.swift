@@ -958,6 +958,27 @@ extension ChatHistoryMediaModeTests {
         XCTAssertEqual(chat.savedText(in: secret), "def")
     }
 
+    func testMeasureLayoutsPerLetter() throws {
+        for count in [30, 400] as [Int32] {
+            let chat = try openAnna(count), view = chat.chat.genericView
+            chat.settle()
+            var layouts = 0, taps = view.screenHost.onEvent
+            view.screenHost.onEvent = { name, args in if name == "anchor" { layouts += 1 }; taps?(name, args) }
+            let field = view.inputView.textView.inputView
+            var line = "SUM layouts of a chat with \(count) messages per letter:"
+            for (number, letter) in ("abcdef" + String(repeating: "word ", count: 60)).enumerated() {
+                layouts = 0
+                let start = ProcessInfo.processInfo.systemUptime, height = view.inputView.frame.height
+                field.insertText(String(letter), replacementRange: NSRange(location: NSNotFound, length: 0))
+                let typed = ProcessInfo.processInfo.systemUptime - start
+                chat.reach(within: 0.05) { false }
+                if number < 8 || height != view.inputView.frame.height || number % 60 == 0 { line += " \(number):\(layouts)x/\(Int(typed * 1000))ms/\(height == view.inputView.frame.height ? "same" : "taller")" }
+            }
+            print(line)
+            taps = nil
+        }
+    }
+
     func testTheNewestMessageStaysAboveAFieldThatANarrowWindowMakesTaller() throws {
         let chat = try openAnna(30), view = chat.chat.genericView
         func inset(width: CGFloat) -> CGFloat {
