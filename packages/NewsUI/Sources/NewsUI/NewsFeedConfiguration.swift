@@ -12,7 +12,7 @@ public enum NewsFeedAccess: String {
 
 func newsFeedAccess(appConfiguration: AppConfiguration) -> NewsFeedAccess? {
     guard let data = appConfiguration.data, let value = data[newsFeedAppConfigurationKey] as? String else {
-        return nil
+        return .enabled
     }
     return NewsFeedAccess(rawValue: value)
 }

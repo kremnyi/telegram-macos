@@ -24,6 +24,7 @@ public func telegramAndroidMain() {
         let program = try LoomHostProgram(TelegramStart.windowArguments(arguments, keptIn: folder), size: TelegramStart.size)
         let start = try TelegramStart(folder: isSample ? files.appendingPathComponent("sample") : folder, size: program.size, usesTestServers: usesTestServers, warn: report)
         if isSample {
+            for (name, value) in ["CHATS": "200", "STORIES": "1", "MESSAGES": "1"] { setenv("TG_OFFLINE_SEED_" + name, value, 1) }
             start.start(sample: files.appendingPathComponent("sample-media").path)
         } else {
             start.start()
