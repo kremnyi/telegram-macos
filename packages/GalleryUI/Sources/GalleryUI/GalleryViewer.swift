@@ -1037,6 +1037,7 @@ public class GalleryViewer {
     }
 
     fileprivate func show(ignoreStableId: AnyHashable? = nil) {
+        NSLog("WV show")
         pager.prepareForShow(direct: direct)
         presentationGeneration += 1
         viewer = self
@@ -1050,10 +1051,12 @@ public class GalleryViewer {
             if let startTime = self.contentInteractions?.timeCodeInitializer { (self.pager.selectedItem as? MGalleryVideoItem)?.startTime = startTime }
             self.updateCaptureExclusion()
             self.observeKeyWindow()
+            NSLog("WV ready")
             self.controls.animateIn()
             self.chrome.backdrop?.handle("show", [.bool(true)])
             self.window.ignoresMouseEvents = false
             self.window.makeKeyAndOrderFront(nil)
+            NSLog("WV ordered front")
             self.pager.animateIn(direct: self.direct) { [weak self] in self?.interactionSourceAnchor(for: $0, ignore: ignoreStableId, animateIn: false) }
         }))
     }

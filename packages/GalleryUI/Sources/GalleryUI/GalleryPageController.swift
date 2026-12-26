@@ -758,6 +758,7 @@ public final class GalleryPageController: PageStripSource {
     public var recognition: GalleryRecognition? { selectedMagnifyView?.recognition }
 
     private func revealPage(_ selectedView: GMagnifyView?) {
+        NSLog("WV reveal")
         selectedView?.view.isHidden = false
         hasInited = true
         appearSelectedItem(for: selectedView?.contentView)
@@ -769,11 +770,15 @@ public final class GalleryPageController: PageStripSource {
         navigationInstalled = true
         if let navigation = ensureNavigation(context: selectedItem?.context), navigation.view.superview == nil { window.contentHost?.attachSlot(navigation.view, below: nil) }
         guard let selectedView = selectedMagnifyView, let item = selectedItem else { return }
+        NSLog("WV request")
         item.request()
+        NSLog("WV requested")
+        DispatchQueue.main.async { NSLog("WV main turn after request") }
         lockedTransition = true
         if !direct, let anchor = from(item.stableId), anchor.isAttached {
             selectedView.view.isHidden = true
             ioDisposabe.set((item.image.get() |> take(1) |> timeout(0.7, queue: Queue.mainQueue(), alternate: .single(.image(nil, nil)))).start(next: { [weak self, weak selectedView] value in
+                NSLog("WV picture \(value.hasValue)")
                 guard let self else { return }
                 let layout = self.pagerLayout(for: item.sizeValue)
                 let newRect = layout.presentation
@@ -843,6 +848,7 @@ public final class GalleryPageController: PageStripSource {
             finish()
             return
         }
+        NSLog("WV flight")
         morph.view.mirrorKeyframes(of: "galleryMorphPage", onto: newView, holdsLastFrame: true)
         if !morph.view.mirrorKeyframes(of: "galleryMorphCopy", onto: copyView, holdsLastFrame: true, completesWhenCut: true, completion: finish) { finish() }
         morph.view.forgetKeyframeMirrors()
