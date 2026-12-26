@@ -6,6 +6,7 @@ import LoomCore
 import LoomUI
 import LoomTelegram
 import TelegramUtils
+import Localization
 
 public enum LoomAppMenuHooks {
     public static var customPresenter: ((LoomMenuHost, LoomMenuOptions) -> Bool)?
@@ -94,10 +95,7 @@ public final class LoomAppMenu {
     }
 
     public func show(event: PlatformInputEvent, view: PlatformHost) {
-        if !menu.items.isEmpty {
-            present(event: event, view: view)
-            return
-        }
+        if !menu.items.isEmpty { return present(event: event, view: view) }
         LoomAppMenu.shown.append(self)
         menu.changed = { [weak self, weak view] menu in
             guard let self, let view, !menu.isShown, !menu.items.isEmpty else { return }
@@ -155,13 +153,16 @@ public final class LoomAppMenu {
             return item.rowEvent(event, value: args.count > 2 ? LoomAppMenu.any(args[2]) : nil)
         }
         presenter.onLoadMore = { ($0 as? LoomMenuHost)?.loadMore?() }
+        let startsWithWindow = menu.items.first?.title == translate(key: "Account.OpenInWindow", []) && menu.items.dropFirst().first?.isSeparatorItem == true
+        let lift = startsWithWindow && LoomSkinHost.token("menuAtPointer", screen: "ui.menu") == 1
+        let lifted = lift ? Platform.current.input.pointerEvent(.mouseDown, at: NSPoint(x: event.locationInWindow.x, y: event.locationInWindow.y + 49), in: window) : nil
         presenter.announceAccessibility = { $0.announceLayoutChange() }
         let menu = self.menu
         self.presenter = presenter
         LoomAppMenu.shown.removeAll { $0 === self }
         LoomAppMenu.shown.append(self)
         guard presenter.bindAndShow(
-            event: event,
+            event: lifted ?? event,
             window: window,
             onShow: {
                 menu.isShown = true

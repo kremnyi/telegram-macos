@@ -941,6 +941,11 @@ test "cluster activation selects current actions and refreshes only the primary 
     expectEvent("headerResult", args: [["clusterPolicy": ["effect": "search"]]], count: 1)
 }
 
+test "a pointer menu drops below the header" {
+    handle("headerPlan", args: [["clusterCommand": "activate", "action": "clusterMenu", "atPointer": true]])
+    expectEvent("headerResult", args: [["clusterPolicy": ["effect": "menu", "top": 45]]], count: 1)
+}
+
 test "menu selection changes once in each direction and the live mode routes activation" {
     handle("headerPlan", args: [["clusterCommand": "activate", "action": "clusterMenu"]])
     expectEvent("headerResult", args: [["clusterPolicy": ["effect": "menu"]]], count: 1)

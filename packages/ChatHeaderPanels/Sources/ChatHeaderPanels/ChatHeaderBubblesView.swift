@@ -137,7 +137,7 @@ public final class ChatHeaderBubblesView: InteractionContentViewProtocol {
     private func performClusterAction(_ action: LoomChatHeaderAction) {
         let actions = customActions
         guard let route = headerDocument.clusterRequest("activate", [
-            "action": .string(action.rawValue), "customActions": customActionFacts(actions),
+            "action": .string(action.rawValue), "customActions": customActionFacts(actions), "atPointer": .bool(LoomSkinHost.token("menuAtPointer", screen: "ui.menu") == 1),
         ]) else { return }
         switch route["effect"]?.asString {
         case "custom":
@@ -154,7 +154,7 @@ public final class ChatHeaderBubblesView: InteractionContentViewProtocol {
         case "done":
             doneHandler?()
         case "menu":
-            showClusterMenu()
+            showClusterMenu(route["top"]?.asInt)
         case "infoPanel": infoHandler?()
         case "sidePanel":
             ChatPluginHooks.toggleSidePanel?(chatInteraction.interactionContext, chatInteraction.peerId, view, "cluster|panel")
@@ -388,17 +388,16 @@ public final class ChatHeaderBubblesView: InteractionContentViewProtocol {
         updateHeaderLayout?(true)
     }
 
-    private func showClusterMenu() {
-        let event = Platform.current.input.currentEvent
+    private func showClusterMenu(_ top: Int?) {
+        var event = Platform.current.input.currentEvent
         guard let menu = menuContextMenu?() else { return }
-        if let event, event.kind == .mouseUp || event.kind == .mouseDown {
-            LoomMenuHost.present(menu, event: event, for: menuAnchor)
-        } else if let window = view.hostWindow, let button = view.element(id: "cluster|menu") {
-            let rect = view.rect(of: button), point = view.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
-            if let event = Platform.current.input.pointerEvent(.mouseDown, at: point, in: window) {
-                LoomMenuHost.present(menu, event: event, for: menuAnchor)
-            }
+        if top != nil || !(event?.kind == .mouseUp || event?.kind == .mouseDown) {
+            guard let window = view.hostWindow, let button = view.element(id: "cluster|menu") else { return }
+            let rect = view.rect(of: button), corner = top.map { NSPoint(x: view.bounds.maxX - 8, y: view.bounds.minY + CGFloat($0)) }
+            event = Platform.current.input.pointerEvent(.mouseDown, at: view.convert(corner ?? NSPoint(x: rect.midX, y: rect.midY), to: nil), in: window)
         }
+        if top != nil { menu.options.betterInside = true }
+        if let event { LoomMenuHost.present(menu, event: event, for: menuAnchor) }
     }
 
     public func setAvatarBadge(_ count: Int) {
