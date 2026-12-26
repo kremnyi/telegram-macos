@@ -56,5 +56,5 @@ func transferTable(gift, width, sizesRows) {
     let hasRows = count(rows) > 0
     let labelSizes = hasRows ? measureTransferRows(map(rows, row => ["text": row.label, "width": width / 1.5 - 40])) : []
     let leftWidth = hasRows ? 20 + reduce(labelSizes ?? [], 0, (widest, size) => max(widest, ceil(size.width))) : 0
-    return ["leftWidth": leftWidth, "rows": hasRows && sizesRows ? sizeTransferRows(rows, labelSizes, width - 40 - leftWidth - 20) : rows]
+    return ["leftWidth": leftWidth, "rows": hasRows && sizesRows ? sizeTransferRows(rows, labelSizes, width - infoInset * 2 - leftWidth - 20) : rows]
 }
