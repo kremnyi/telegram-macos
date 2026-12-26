@@ -29,6 +29,12 @@ class ContractCoverageTests(unittest.TestCase):
         for skin, issues in covered.items():
             self.assertLessEqual(issues.keys(), pack["contract_versions"]().keys(), skin)
 
+    def test_desktop_folder_editor_has_its_own_box(self):
+        style = json.loads((root / "skins/tdesktop/style.json").read_text(encoding="utf-8"))
+        self.assertEqual(style["presentations"].get("settings.folders.folder", {}).get("width"), 364)
+        source = root / "packages/FeatureScreensUI/Sources/FeatureScreensUI/Loom/settings.folders.folder.loom"
+        self.assertIn("meta ownBox = true\n", source.read_text(encoding="utf-8"))
+
     def test_no_rectangular_hover_on_rounded_or_icon_elements(self):
         style = json.loads((root / "skins/tdesktop/style.json").read_text(encoding="utf-8"))
         tokens = style.get("tokens", {})

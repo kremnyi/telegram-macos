@@ -170,7 +170,7 @@ public enum LoomSkinHost {
     public static func routePush(_ controller: LoomScreenHost, in window: HandlerWindow) -> Bool {
         guard case let .record(pushes)? = presentations[pushPresentationKey], boxKinds.contains(pushes["kind"]?.asString ?? "") else { return false }
         guard let routed = pushPresentation(for: controller) else { dismissBoxes(in: window); return false }
-        if let box = LoomModals.controllers(in: window).last as? LoomNavigationHost, box.chromePlacement != nil { box.push(controller); return true }
+        if (controller as? LoomScreenController)?.meta["ownBox"]?.isTruthy != true, let box = LoomModals.controllers(in: window).last as? LoomNavigationHost, box.chromePlacement != nil { box.push(controller); return true }
         return present(routed.spec, stack: [controller], screen: routed.id, in: window)
     }
     @discardableResult
