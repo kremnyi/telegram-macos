@@ -575,6 +575,26 @@ public final class ContextAddReactionsListView: LoomMenuSizingAccessory {
         }
     }
 
+    public static func messageEffectsPanel(context: any AccountContextProtocol, effects: [AvailableMessageEffects.MessageEffect], selected: Int64?,
+                                           title: String, presentation: TelegramPresentationTheme = theme, openPremium: @escaping () -> Void,
+                                           reveal: @escaping (StickerFrameSource) -> Void, update: @escaping (Int64, CGRect?) -> Void) -> PlatformWindow {
+        let limit = 7
+        let hint = premiumHint(title, width: width(for: limit, maxCount: limit), presentation: presentation, openPremium: openPremium)
+        let barWidth = max(width(for: effects.count, maxCount: limit), hint.frame.width + 24)
+        let frame = CGRect(x: 0, y: 0, width: barWidth + 20, height: 64 + hint.frame.height)
+        let panel = Hosts.current.popupPanel(frame, holding: nil)
+        let items: [ContextReaction] = effects.prefix(limit).map { effect in
+            let id = effect.effectSticker.fileId.id
+            return .custom(value: .custom(id), fileId: id, effect.effectSticker._parse(), isSelected: selected == id)
+        }
+        let view = make(frame: frame, context: context, list: items, add: { value, _, rect in
+            if case let .custom(id) = value { update(id, rect) }
+        }, revealReactions: reveal, aboveText: hint)
+        panel.contentHost?.attachSlot(view, below: nil)
+        view.autoresizingMask = [.width, .height]
+        return panel
+    }
+
     public static func premiumHint(_ markdown: String, width: CGFloat, compact: Bool = false, presentation: TelegramPresentationTheme = theme, openPremium: @escaping () -> Void) -> LoomAttributedText {
         let color = compact ? presentation.colors.grayText : presentation.colors.darkGrayText.withAlphaComponent(0.8)
         let link = presentation.colors.link.withAlphaComponent(0.8)
