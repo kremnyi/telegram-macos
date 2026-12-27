@@ -148,6 +148,20 @@ public enum OfflineAccountSeed {
         }
         add("the album is on example.org/trip with code 4815", media: [], tags: [], incoming: false,
             entities: [MessageTextEntity(range: 0 ..< 9, type: .TextUrl(url: "https://example.org/album")), MessageTextEntity(range: 16 ..< 32, type: .Url), MessageTextEntity(range: 43 ..< 47, type: .Code)])
+        let pages: [[InstantPageBlock]] = [
+            [.paragraph(.concat([.plain("Energy "), .formula(latex: "E=mc^2"), .plain(", a root "), .formula(latex: "\\sqrt[3]{x^3+y^3}"), .plain(" and a sum "), .formula(latex: "\\sum_{i=1}^{n}i=\\frac{n(n+1)}{2}")])),
+             .formula(latex: "x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}"),
+             .formula(latex: "\\int_0^\\infty e^{-x^2}dx=\\frac{\\sqrt{\\pi}}{2}"),
+             .formula(latex: "|x|=\\begin{cases}x&\\text{if }x\\geq 0\\\\-x&\\text{otherwise}\\end{cases}")],
+            [.formula(latex: "\\left(\\begin{matrix}1&0&\\cdots\\\\0&1&\\cdots\\\\\\vdots&\\vdots&\\ddots\\\\a&b&c\\end{matrix}\\right)\\left\\{\\begin{matrix}1\\\\2\\\\3\\\\4\\end{matrix}\\right."),
+             .formula(latex: "\\nabla\\times\\vec{E}=-\\frac{\\partial\\vec{B}}{\\partial t},\\ \\hat{x}+\\tilde{y}+\\overrightarrow{AB}+\\overline{z}"),
+             .formula(latex: "\\boxed{\\text{площадь}=\\pi r^2}+\\mathbb{R}\\mathcal{L}\\mathfrak{g}+\\binom{n}{k}"),
+             .paragraph(.concat([.plain("Wrong: "), .formula(latex: "\\frac{1}{"), .plain(" and right: "), .formula(latex: "\\frac{a}{b}")]))],
+        ]
+        for (index, blocks) in pages.enumerated() {
+            let id = Int32(messages.count + 1), incoming = index == 0
+            messages.append(StoreMessage(id: MessageId(peerId: friendId, namespace: Namespaces.Message.Cloud, id: id), customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: nil, timestamp: now - 3600 + id * 60, flags: incoming ? [.Incoming] : [], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: incoming ? friendId : selfId, text: "", attributes: [RichTextMessageAttribute(instantPage: InstantPage(blocks: blocks, media: [:], isComplete: true, rtl: false, url: "", views: nil), fullInstantPage: nil)], media: []))
+        }
         let _ = transaction.addMessages(messages, location: .UpperHistoryBlock)
         transaction.closeHistoryRange(peerId: friendId, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_SEARCH"] == "1", let entry = CodableEntry(RecentPeerItem(rating: 0.0)) {
