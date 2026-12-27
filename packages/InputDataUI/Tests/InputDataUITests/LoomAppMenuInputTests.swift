@@ -2,6 +2,7 @@ import Foundation
 import LoomCore
 import LoomTelegram
 import LoomUI
+import TelegramTheme
 import XCTest
 @testable import InputDataUI
 
@@ -114,8 +115,7 @@ final class LoomAppMenuInputTests: XCTestCase {
         let (window, _) = menuWindow()
         let document = try XCTUnwrap(LoomMenuDocument.document)
         let context = LoomUIContext(theme: .light, localize: { $0 })
-        let parentView = LoomView(document: document, context: context, trust: .app)
-        let top = LoomView(document: document, context: context, trust: .app)
+        let parentView = LoomView(document: document, context: context, trust: .app), top = LoomView(document: document, context: context, trust: .app)
         let anchor = top.popoverAnchor(frame: CGRect(x: 45, y: 10, width: 35, height: 35), slot: "nested")
         parentView.frame = CGRect(x: 0, y: 0, width: 420, height: 300)
         window.contentView?.addSubview(parentView)
@@ -154,6 +154,19 @@ final class LoomAppMenuInputTests: XCTestCase {
         XCTAssertEqual(child?.isClosed, true)
         XCTAssertEqual(parent?.isClosed, true)
     }
+    func testTheMenuOfADarkPageIsDarkInALightApp() throws {
+        let window = menuWindow().0, context = LoomUIContext(theme: .light, localize: { $0 })
+        for look in [nil, darkAppearance] {
+            let page = try LoomScreenController(.screen(id: "menu.page", bundled: "Text(\"Page\")"), environment: LoomUIEnvironment { context })
+            page.presentationOverride = look
+            page.loadViewIfNeeded(CGRect(x: 0, y: 0, width: 420, height: 300))
+            let view = try XCTUnwrap(page.loomView), event = UITestBootstrap.event(.rightMouseDown, in: window, at: CGPoint(x: 100, y: 180))
+            window.contentView?.addSubview(view)
+            let menu = try XCTUnwrap(view.showMenu([LoomMenuItem(title: "Remove", reply: .int(1))], context: context, media: nil, hasIcon: { _ in false }, event: event) { _ in })
+            XCTAssertEqual(menu.style.dark, look != nil)
+            menu.close()
+        }
+    }
     func testAnimatedAccessoryMountsDirectlyInTheLoomMenu() throws {
         let (window, anchor) = menuWindow()
         final class Artwork: LoomHostedLayer {
@@ -173,12 +186,9 @@ final class LoomAppMenuInputTests: XCTestCase {
             lazy var accessory = LoomMenuLayerAccessory(size: CGSize(width: 16, height: 16)) { [artwork] in artwork }
             override var rowFields: [String: Any] { ["accessory": ["layer": accessory, "gap": 6]] }
         }
-        let item = Item("Reaction", handler: {})
-        let menu = LoomMenuHost()
+        let item = Item("Reaction", handler: {}), menu = LoomMenuHost()
         menu.items.append(item)
-        let host = LoomAppMenu(menu: menu)
-        let event = UITestBootstrap.event(.rightMouseDown, in: window, at: CGPoint(x: 100, y: 180))
-        host.show(event: event, view: anchor)
+        LoomAppMenu(menu: menu).show(event: UITestBootstrap.event(.rightMouseDown, in: window, at: CGPoint(x: 100, y: 180)), view: anchor)
         XCTAssertTrue(menu.isShown)
         XCTAssertTrue(item.artwork.host is LoomView)
         #if os(macOS)
@@ -187,16 +197,12 @@ final class LoomAppMenuInputTests: XCTestCase {
         XCTAssertEqual(item.artwork.layer.frame.size, CGSize(width: 16, height: 16))
     }
     func testMenuImagesDeduplicatesSameImage() {
-        let image = UITestBootstrap.pixels(8, 8)
-        let store = LoomAppMenuImages(fallback: nil)
-        let first = store.register(image)
-        let second = store.register(image)
-        XCTAssertEqual(first, second)
+        let image = UITestBootstrap.pixels(8, 8), store = LoomAppMenuImages(fallback: nil)
+        XCTAssertEqual(store.register(image), store.register(image))
     }
     func testWaitingMenuEarlyReturnDoesNotLeakInShown() throws {
         let detachedAnchor = LoomPlatformView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
-        let event = UITestBootstrap.event(.rightMouseDown, in: nil)
-        let menu = LoomMenuHost()
+        let event = UITestBootstrap.event(.rightMouseDown, in: nil), menu = LoomMenuHost()
         weak var weakHost: LoomAppMenu?
         autoreleasepool {
             let host = LoomAppMenu(menu: menu)
@@ -209,8 +215,7 @@ final class LoomAppMenuInputTests: XCTestCase {
     func testMenuImageCacheFollowsTheItemImages() throws {
         let firstIcon = LoomImage(UITestBootstrap.pixels(18, 18)), secondIcon = LoomImage(UITestBootstrap.pixels(18, 18))
         let firstCheck = LoomImage(UITestBootstrap.pixels(16, 16)), secondCheck = LoomImage(UITestBootstrap.pixels(16, 16))
-        let menu = LoomMenuHost()
-        let item = ContextMenuItem("Item", handler: {}, image: firstIcon, state: .on)
+        let menu = LoomMenuHost(), item = ContextMenuItem("Item", handler: {}, image: firstIcon, state: .on)
         item.stateOnImage = firstCheck
         menu.items.append(item)
         let appMenu = LoomAppMenu(menu: menu)
@@ -226,9 +231,7 @@ final class LoomAppMenuInputTests: XCTestCase {
         XCTAssertEqual(zip(first, images()).filter { $0 != $1 }.count, 2)
     }
     func testOnlyAttachedItemsRefreshTheirMenu() {
-        let first = ContextMenuItem("First")
-        let second = ContextMenuItem("Second")
-        let menu = LoomMenuHost.menu([first])
+        let first = ContextMenuItem("First"), second = ContextMenuItem("Second"), menu = LoomMenuHost.menu([first])
         menu.items = [second]
         var refreshes = 0
         menu.changed = { _ in refreshes += 1 }
