@@ -509,6 +509,10 @@ name = "telegram-gift-background"
 version = "0.1.0"
 
 [[package]]
+name = "telegram-group-call"
+version = "0.1.0"
+
+[[package]]
 name = "telegram-headless-pictures"
 version = "0.1.0"
 dependencies = [
