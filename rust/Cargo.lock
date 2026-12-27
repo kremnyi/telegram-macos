@@ -1048,6 +1048,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "telegram-text-selection"
+version = "0.1.0"
+
+[[package]]
 name = "telegram-theme-design"
 version = "0.1.0"
 dependencies = [
