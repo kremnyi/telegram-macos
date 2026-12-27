@@ -1543,7 +1543,7 @@ extension LoomCompilerXPCTests {
         let copyProtected = try XCTUnwrap(copy.protectedPrelude)
         XCTAssertNotEqual(copyProtected, copy.prelude)
         let libraries = LoomTelegramLibraries.registry()
-        let paths = ["settings.appupdate": "SettingsUI/Sources/SettingsUI/Loom/settings.appupdate.loom",
+        let paths = ["settings.aitools.pair": "SettingsUI/Sources/SettingsUI/Loom/settings.aitools.pair.loom",
                      "alerts.modal": "InputDataUI/Sources/InputDataUI/Loom/alerts.modal.loom"]
         let tdesktopAction: (Document) -> Bool = { $0.nodes.contains { $0.prop(.id) == .constant(.string("cancel")) } }
         var sources = [String: String]()
@@ -1560,7 +1560,7 @@ extension LoomCompilerXPCTests {
             XCTAssertTrue(LoomScreenContract(try XCTUnwrap(bundled[id])).accepts(LoomScreenContract(try XCTUnwrap(skinned[id]))), id)
             let imported = try compile(copyProtected)
             XCTAssertNotEqual(imported, skinned[id])
-            if id == "settings.appupdate" { XCTAssertEqual(imported, bundled[id]) }
+            if id == "settings.aitools.pair" { XCTAssertEqual(imported, bundled[id]) }
             if id == "alerts.modal" { XCTAssertTrue(tdesktopAction(imported)) }
         }
 
@@ -1575,7 +1575,7 @@ extension LoomCompilerXPCTests {
                     XCTAssertEqual(document, skinned[id], "\(id) resolves with the official skin's look")
                 } else {
                     XCTAssertNotEqual(document, skinned[id], id)
-                    if id == "settings.appupdate" { XCTAssertEqual(document, bundled[id], id) }
+                    if id == "settings.aitools.pair" { XCTAssertEqual(document, bundled[id], id) }
                 }
             }
         }
