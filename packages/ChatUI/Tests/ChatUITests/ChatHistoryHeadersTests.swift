@@ -1,4 +1,5 @@
 import ChatHistoryModel
+import ColorPalette
 import Foundation
 import FoundationUtils
 import HostedRows
@@ -88,6 +89,22 @@ extension ChatHistoryMediaModeTests {
 
         try headers.scroll(to: 0)
         XCTAssertFalse(list.floatingSeparators.contains(list.key(for: headers.dates[1])))
+    }
+
+    func testLetterPhotosBesideMessagesTakeTheColorsOfANewTheme() throws {
+        let previous = theme, group = try resizeConversation(id: 774, title: "Photos"), message = group.message(1, incoming: true, text: "Hi"), images = ChatLoomDrawnChromeAvatars()
+        addTeardownBlock { telegramUpdateTheme(previous, animated: false) }
+        let name = ChatLoomDrawnChromeAvatars.name(group.friend, message: message)
+        images.register([(peer: group.friend, message: message, name: name, frame: .zero)], account: group.interaction.context.account)
+        var pictures: [[UInt8]] = [], request: LoomImageRequest?
+        for (index, palette) in [dayClassicPalette, nightAccentPalette].enumerated() {
+            telegramUpdateTheme(generateTheme(palette: palette, cloudTheme: nil, bubbled: true, fontSize: 13, wallpaper: previous.wallpaper, liquidGlass: false), animated: false)
+            request = request ?? images.loadImage(name, size: CGSize(width: 36, height: 36), scale: 1) { image, _ in image.map { pictures.append(ChatDecorationProbe.pixels($0)) } }
+            let end = Date(timeIntervalSinceNow: 3)
+            while pictures.count <= index, Date() < end { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01)) }
+        }
+        request?.cancel()
+        XCTAssertEqual(Set(pictures).count, 2)
     }
 
     func testHeadersFollowTheViewportSizeAndTheBannerInset() throws {
