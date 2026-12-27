@@ -195,8 +195,8 @@ public enum LoomSkinHost {
                 if let target, present(target.spec, stack: pages, screen: target.id, in: window, animated: false) { continue }
                 if let rootId, !hideTabs, host.hasTab(rootId) {
                     pages.first?.didRemovedFromStack()
-                    install(Array(pages.dropFirst()), onto: navigation, clearStack: true)
                     host.selectTab(rootId)
+                    install(Array(pages.dropFirst()), onto: navigation, clearStack: true)
                 } else {
                     install(pages, onto: navigation, clearStack: false)
                 }

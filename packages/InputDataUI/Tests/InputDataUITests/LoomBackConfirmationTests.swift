@@ -263,7 +263,7 @@ final class LoomBackConfirmationTests: XCTestCase {
             LoomAppearance.change {
                 apply(useDesktop)
                 LoomSkinHost.rebuildPresentation(in: window, navigation: navigation, host: (
-                    activeTab: tab, hasTab: { $0 == settings }, selectTab: { tab = $0 }, selectDefaultTab: { tab = nil },
+                    activeTab: tab, hasTab: { $0 == settings }, selectTab: { tab = $0; navigation.push(LoomScreenHost(), false) }, selectDefaultTab: { tab = nil },
                     makeTabRoot: { id in id == settings ? try? self.compiledPage(id, root) : nil }))
             }
             XCTAssertEqual(tab, useDesktop ? nil : settings); XCTAssertEqual(navigation.stack.count, useDesktop ? 1 : 2)
