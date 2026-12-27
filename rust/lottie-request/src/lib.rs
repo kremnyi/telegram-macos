@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod client;
+pub mod policy;
 mod wire;
 
 use wire::{Reader, put_bytes};
@@ -244,7 +246,7 @@ impl<'a> Request<'a> {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct OpenReply {
     pub id: i64,
     pub start: i32,

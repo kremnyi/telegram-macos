@@ -1,6 +1,7 @@
 import argparse
 import random
 import struct
+import tempfile
 import subprocess
 from pathlib import Path
 
@@ -125,13 +126,129 @@ def generated(seed, count):
         yield f"{operation} {body.hex() or '-'} {reply.hex() or '-'} {bits(duration)}"
 
 
+policy_harness = r"""
+package enum IsolatedServiceError: Error {
+    case crashed, timeLimitExceeded, invalidReply, connectionLost, protocolViolation, unavailable, overloaded
+}
+typealias IsolatedLease = Int
+typealias IsolatedService = Int
+
+extension LottieIsolatedClient {
+    func run(_ seed: Int) -> String {
+        var state=UInt64(seed+1), now=0.0, out="", active=[Int]()
+        policy.clock={now}
+        func next(_ count:Int)->Int {
+            state=state &* 6364136223846793005 &+ 1442695040888963407
+            return Int(state>>33)%count
+        }
+        let durations:[Double]=[.nan,.infinity,-.infinity,-0.0,0.5,0.50001,2,4,.greatestFiniteMagnitude]
+        let steps=[0.0,0.25,1,14.999,15,30,300,600,3600,3601]
+        let errors:[IsolatedServiceError]=[.crashed,.timeLimitExceeded,.invalidReply,.connectionLost,.protocolViolation,.unavailable,.overloaded]
+        for j in 0..<20 {
+            let key=next(3), op=next(22), n=next(1000)
+            let a=LottieIsolatedAnimation(id:Int64(key+1),start:0,end:10,fps:30,key:key)
+            switch op {
+            case 0...6: failed(errors[op],key,"test")
+            case 7: now+=steps[n%steps.count]
+            case 8: _=lost(0)
+            case 9: policy.recordCleanLoop(key,since:now-Double(n%3)+1)
+            case 10: _=policy.recordSlowRender(key,duration:durations[n%9],frames:Int32(n%5))
+            case 11,12: policy.recordFailure(key)
+            case 13: policy.recordSuspicion(key,"test",crash:n%4)
+            case 14,15: if !policy.isPoisoned(key) {live.insert(a)}
+            case 16: live.remove(a)
+            case 17...19:
+                let bytes=(1+n%4)<<24
+                startFrames(freeing:0,adding:WaitingFrames(animation:a,bytes:bytes){ok in
+                    out+=(ok ? "+":"-")+String(j)
+                    if ok {active.append(bytes)}
+                })
+            default: if !active.isEmpty {startFrames(freeing:active.removeFirst())}
+            }
+            out+=":\(policy.failureCount(key))\(policy.suspicionCount(key))"
+            out+=policy.hasTerminalFailure(key) ? "t":(policy.isPoisoned(key) ? "b":".")
+            out+="\(live.count)\(frameBytes>>24)\(waiting.count)"
+        }
+        waiting=[]
+        return out
+    }
+}
+if CommandLine.arguments.count>1 {
+    let count=Int(CommandLine.arguments[1])!, runs=65536/count
+    let start=DispatchTime.now().uptimeNanoseconds
+    var sum=0
+    for _ in 0..<runs {
+        let p=LottieRenderPolicy()
+        var now=0.0
+        p.clock={now}
+        for key in 0..<count {
+            now+=0.25
+            p.charge(.connectionLost,to:key,crash:key,while:"test")
+            if !p.isPoisoned(key){sum+=p.suspicionCount(key)}
+        }
+    }
+    print(sum,Double(DispatchTime.now().uptimeNanoseconds-start)/Double(runs))
+} else {
+    for i in 0..<200000 {print(LottieIsolatedClient().run(i))}
+}
+"""
+
+
+def compare_policy(out, record):
+    core = packages / "TelegramXPC/Sources/LottieRenderCore"
+    source = (core / "LottieIsolatedClient.swift").read_text()
+    def section(start, end):
+        return source[source.index(start):source.index(end, source.index(start))]
+    client = "".join([
+        section("public struct LottieIsolatedAnimation", "public struct LottieRenderedFrames"),
+        "final class LottieIsolatedClient {\n",
+        section("    private struct WaitingFrames", "    package var frameSurface"),
+        section("    private let lock", "    public init"),
+        section("    private func startFrames", "    package func draw"),
+        section("    private func failed", "    private func makeLease"),
+        "    private func makeLease(_ service: Int) -> Int { service }\n",
+        source[source.index("    private func lost"):],
+    ])
+    sources = [*SOURCES, "TelegramXPC/Sources/LottieRenderCore/LottieRenderPolicy.swift"]
+    code = [stubs] + [(packages / name).read_text().replace("import PlatformServices", "") for name in sources]
+    main = out / "main.swift"
+    main.write_text("\n".join([*code, client, policy_harness]))
+    swift = out / "policy"
+    subprocess.run(["swiftc", "-O", "-package-name", "lottie", main, "-o", swift], check=True)
+    subprocess.run(["cargo", "build", "--release", "--example", "policy", "--target-dir", out / "target"],
+                   check=True, cwd=crate)
+    rust = out / "target/release/examples/policy"
+    expected = subprocess.check_output([swift]).splitlines()
+    actual = subprocess.check_output([rust]).splitlines()
+    assert len(expected) == len(actual) == 200000
+    different = [i for i in range(len(expected)) if expected[i] != actual[i]]
+    print(len(expected), "sequences,", len(different), "differences")
+    if different:
+        i = different[0]
+        raise SystemExit((i, expected[i], actual[i]))
+    if record:
+        (out / "policy.txt").write_bytes(b"\n".join(expected[:400]) + b"\n")
+    for count in (8, 2048):
+        times = {swift: [], rust: []}
+        for i in range(5):
+            for program in ([swift, rust] if i % 2 == 0 else [rust, swift]):
+                total, elapsed = subprocess.check_output([program, str(count)]).split()
+                assert int(total) == 65536
+                times[program].append(float(elapsed))
+        print(count, "stickers, median ns (Swift, Rust)", *(sorted(v)[2] for v in times.values()))
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("out", type=Path)
+    parser.add_argument("out", type=Path, nargs="?")
     parser.add_argument("--count", type=int, default=200000)
     parser.add_argument("--seed", type=int, default=4493)
     parser.add_argument("--record", action="store_true")
     args = parser.parse_args()
+    if args.out is None:
+        with tempfile.TemporaryDirectory() as tmp:
+            compare_policy(Path(tmp), False)
+        return
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     parts = [(packages / name).read_text(encoding="utf-8").replace("import Foundation\n", "").replace("import PlatformServices\n", "")
@@ -155,6 +272,8 @@ def main():
     if args.record and not differences:
         short = [(case, answer) for case, answer in zip(cases, expected) if len(case) < 600][:300]
         (out / "recorded.txt").write_text("".join(f"{case}\t{answer}\n" for case, answer in short), encoding="utf-8")
+    if not differences:
+        compare_policy(out, args.record)
     raise SystemExit(int(bool(differences)))
 
 
