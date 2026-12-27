@@ -92,11 +92,7 @@ final class SelectManager {
         _ = ranges.modify { ranges in
             var ranges = ranges
             let value = RangeEntry(stableId: stableId, selection: selection, container: SelectContainer(value: value, range: range, index: index, header: header, copyHeader: copyHeader))
-            if !isNewRow, let index = ranges.firstIndex(where: { $0.stableId == stableId }) {
-                ranges.insert(value, at: index)
-            } else {
-                ranges.append(value)
-            }
+            ranges.insert(value, at: (isNewRow ? nil : ranges.firstIndex { $0.stableId == stableId }) ?? ranges.endIndex)
             return ranges
         }
     }
@@ -115,16 +111,8 @@ final class SelectManager {
     }
 
     func removeAll() {
-        _ = selectionOrder.modify { order in
-            order.positions.removeAll()
-            return order
-        }
-        _ = ranges.modify { ranges in
-            for entry in ranges {
-                entry.clearHighlight()
-            }
-            return []
-        }
+        _ = selectionOrder.modify { $0.positions.removeAll(); return $0 }
+        _ = ranges.modify { $0.forEach { $0.clearHighlight() }; return [] }
         NotificationCenter.default.post(name: ChatLoomDrawnRowNative.selectionDidChange, object: self)
     }
 
@@ -132,11 +120,14 @@ final class SelectManager {
         return ranges.with { $0.isEmpty }
     }
 
+    var marksShownText: Bool {
+        ranges.with { $0.contains { $0.container.range.length > 0 && $0.selection != nil } }
+    }
+
     var coversSeveralTexts: Bool {
         ranges.with { $0.filter { $0.container.range.length > 0 }.count > 1 }
     }
-    
-    
+
     var selectedText: String {
         renderSelectedText()?.text ?? ""
     }
@@ -232,9 +223,8 @@ final class SelectManager {
     func extendCharacterSelection(forward: Bool) -> Bool {
         var moved = false
         _ = ranges.modify { ranges in
-            guard let entry = forward ? ranges.last : ranges.first else { return ranges }
+            guard let entry = forward ? ranges.last : ranges.first, let selection = entry.selection else { return ranges }
             let container = entry.container
-            guard let selection = entry.selection else { return ranges }
             guard let range = ChatPlainLabel.characterRange(container.range, textLength: container.value.length, cursor: selection.selectedRange.anchor, forward: forward, stopsAtEnd: true) else { return ranges }
             selection.selectedRange.range = range
             entry.container = SelectContainer(value: container.value, range: range, index: container.index, header: container.header, copyHeader: container.copyHeader)
