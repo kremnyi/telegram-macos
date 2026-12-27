@@ -736,8 +736,12 @@ extension DocumentEditor {
         editing { applyReplace(globalFrom: head, globalTo: next.textStart, text: "") }
     }
 
-    func deleteWordBackward(_: Any?) {
-        performDeleteBackward()
+    func delete(to target: Int, forward: Bool) {
+        guard selFrom == selTo, tableSelection == nil, target != head, let region = leafRegion(containingGlobal: head)?.region,
+              region.globalStart...region.globalStart + region.length ~= target else {
+            return forward ? deleteForward(nil) : deleteBackward(nil)
+        }
+        deleteBackwardText(inLeaf: true, range: NSRange(location: min(head, target), length: abs(target - head)))
     }
 
     func insertTab(_: Any?) { moveToCell(forward: true) }

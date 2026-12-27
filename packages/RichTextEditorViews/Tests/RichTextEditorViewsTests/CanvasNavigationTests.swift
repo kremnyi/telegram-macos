@@ -60,6 +60,38 @@ final class CanvasNavigationTests: AppKitTestCase {
         }
     }
 
+    func testDeleteCommandsStopAtTheWordAndTheLineAndJoinParagraphsAtTheirEdges() {
+        let text = "one two three"
+        for (command, offset, left, caret) in [("WordBackward", 7, "one  three", 4), ("WordForward", 4, "one  three", 4), ("ToBeginningOfLine", 8, "three", 0),
+                                               ("ToEndOfLine", 7, "one two", 7), ("WordForward", 13, "one two threeBeta", 13)] {
+            let view = makeCanvas([para("a", text), para("b", "Beta")])
+            view.setCaret(global: view.boxes[0].textStart + offset)
+            XCTAssertTrue(view.performCommand("delete\(command):"), command)
+            XCTAssertEqual(view.boxes[0].textLayout.attributedString.string, left, command)
+            XCTAssertEqual(view.head, view.boxes[0].textStart + caret, command)
+        }
+    }
+
+    func testParagraphPageAndColumnMovement() {
+        let view = makeCanvas([para("a", "a long first line"), para("b", "b"), para("c", "a long third line")] + (0..<60).map { para("\($0)", "row") }, height: 200)
+        let starts = view.boxes.map(\.textStart)
+        view.setCaret(global: starts[1] + 1)
+        for (command, target) in [("moveParagraphBackward:", starts[1]), ("moveParagraphBackward:", starts[0]), ("moveToNextParagraph:", starts[1])] {
+            XCTAssertTrue(view.performCommand(command))
+            XCTAssertEqual(view.head, target, command)
+        }
+        view.setCaret(global: starts[0] + 10)
+        for _ in 0..<2 { XCTAssertTrue(view.performCommand("moveDown:")) }
+        XCTAssertEqual(view.head, starts[2] + 10, accuracy: 1)
+        XCTAssertTrue(view.performCommand("pageDownAndModifySelection:"))
+        XCTAssertGreaterThan(view.head, starts[5])
+        XCTAssertLessThan(view.head, view.lastRenderableGlobal())
+        for (command, target) in [("pageUp:", view.firstRenderableGlobal()), ("pageDown:", view.lastRenderableGlobal())] {
+            for _ in 0..<30 { XCTAssertTrue(view.performCommand(command)) }
+            XCTAssertEqual(view.head, target, command)
+        }
+    }
+
     func test_rightAtBlockEnd_jumpsToNextBlockStart() {
         let v = twoParagraphCanvas()
         let endOfA = v.boxes[0].textStart + v.boxes[0].textLength
@@ -144,88 +176,35 @@ final class CanvasNavigationTests: AppKitTestCase {
         XCTAssertTrue((v.boxes[0] as! BlockBox).currentParagraph().runs.allSatisfy { $0.attributes.bold })
     }
 
-    private func leadingQuoteDoc() -> DocumentCanvasSession {
-        makeCanvas([para("q", "quote line", style: .heading2), para("b", "body")], width: 300, height: 200)
+    func testVerticalMovementAtTheEdgeInsertsOneBodyParagraphNextToAStyledBlock() {
+        let quote = para("q", "quote line", style: .heading2), body = para("b", "body"), title = para("h", "Title", style: .heading1)
+        for (blocks, down) in [([quote, body], false), ([title], false), ([body, quote], true)] {
+            let view = makeCanvas(blocks, width: 300, height: 200)
+            let styled = down ? view.boxes[view.boxes.count - 1] : view.boxes[0]
+            view.setCaret(global: down ? styled.textStart + styled.textLength : styled.textStart)
+            for _ in 0..<2 {
+                XCTAssertTrue(view.performCommand(down ? "moveDown:" : "moveUp:"))
+                XCTAssertEqual(view.boxes.count, blocks.count + 1)
+                let inserted = down ? view.boxes[view.boxes.count - 1] : view.boxes[0]
+                XCTAssertEqual((inserted as? BlockBox)?.style, .body)
+                XCTAssertEqual(inserted.textLength, 0)
+                XCTAssertEqual(view.boxes[down ? view.boxes.count - 2 : 1].id, styled.id)
+                XCTAssertEqual(view.head, inserted.textStart)
+            }
+        }
     }
 
-    func test_upAtTopOfLeadingQuote_insertsBodyParagraphAbove() {
-        let v = leadingQuoteDoc()
-        v.setCaret(global: v.boxes[0].textStart)
-        XCTAssertTrue(v.performCommand("moveUp:"))
-        XCTAssertEqual(v.boxes.count, 3, "a new paragraph was inserted above the quote")
-        let top = v.boxes[0] as? BlockBox
-        XCTAssertEqual(top?.style, .body, "the new top block is a plain body paragraph")
-        XCTAssertEqual(top?.textLength, 0, "it's empty, ready to type")
-        XCTAssertEqual(v.boxes[1].id, BlockID("q"), "the quote moved down to second")
-        XCTAssertEqual(v.head, v.boxes[0].textStart, "caret landed in the new top paragraph")
-    }
-
-    func test_upAgainAfterEscape_doesNotStackMoreEmptyLines() {
-        let v = leadingQuoteDoc()
-        v.setCaret(global: v.boxes[0].textStart)
-        XCTAssertTrue(v.performCommand("moveUp:"))
-        XCTAssertEqual(v.boxes.count, 3)
-        XCTAssertTrue(v.performCommand("moveUp:"))
-        XCTAssertEqual(v.boxes.count, 3, "a second Up does not insert another empty line")
-    }
-
-    func test_upAtTopOfLeadingHeading_insertsBodyParagraphAbove() {
-        let v = makeCanvas([para("h", "Title", style: .heading1)], width: 300, height: 200)
-        v.setCaret(global: v.boxes[0].textStart)
-        XCTAssertTrue(v.performCommand("moveUp:"))
-        XCTAssertEqual(v.boxes.count, 2)
-        XCTAssertEqual((v.boxes[0] as? BlockBox)?.style, .body)
-        XCTAssertEqual(v.head, v.boxes[0].textStart, "caret in the new top paragraph")
-    }
-
-    func test_upAtTopOfBodyParagraph_doesNotInsert() {
-        let v = twoParagraphCanvas()
-        v.setCaret(global: v.boxes[0].textStart)
-        let count = v.boxes.count
-        XCTAssertTrue(v.performCommand("moveUp:"))
-        XCTAssertEqual(v.boxes.count, count, "no paragraph is inserted above a plain body first block")
-    }
-
-    func test_upFromSecondBlock_navigatesIntoQuote_doesNotInsert() {
-        let v = leadingQuoteDoc()
-        v.setCaret(global: v.boxes[1].textStart + 1)
-        let count = v.boxes.count
-        XCTAssertTrue(v.performCommand("moveUp:"))
-        XCTAssertEqual(v.boxes.count, count, "Up from a lower block navigates up, it doesn't insert")
-        XCTAssertNotNil(v.box(containingGlobal: v.head))
-        XCTAssertEqual(v.box(containingGlobal: v.head)!.box.id, BlockID("q"), "caret moved into the quote")
-    }
-
-    private func trailingQuoteDoc() -> DocumentCanvasSession {
-        makeCanvas([para("b", "body"), para("q", "quote line", style: .heading2)], width: 300, height: 200)
-    }
-
-    func test_downAtBottomOfTrailingQuote_appendsBodyParagraphBelow() {
-        let v = trailingQuoteDoc()
-        v.setCaret(global: v.boxes[1].textStart + v.boxes[1].textLength)
-        XCTAssertTrue(v.performCommand("moveDown:"))
-        XCTAssertEqual(v.boxes.count, 3, "a new paragraph was appended below the quote")
-        let bottom = v.boxes[2] as? BlockBox
-        XCTAssertEqual(bottom?.style, .body, "the new bottom block is a plain body paragraph")
-        XCTAssertEqual(bottom?.textLength, 0, "it's empty, ready to type")
-        XCTAssertEqual(v.boxes[1].id, BlockID("q"), "the quote stays second")
-        XCTAssertEqual(v.head, v.boxes[2].textStart, "caret landed in the new bottom paragraph")
-    }
-
-    func test_downAgainAfterEscapeBelow_doesNotStackMoreEmptyLines() {
-        let v = trailingQuoteDoc()
-        v.setCaret(global: v.boxes[1].textStart + v.boxes[1].textLength)
-        XCTAssertTrue(v.performCommand("moveDown:"))
-        XCTAssertEqual(v.boxes.count, 3)
-        XCTAssertTrue(v.performCommand("moveDown:"))
-        XCTAssertEqual(v.boxes.count, 3, "a second Down does not append another empty line")
-    }
-
-    func test_downAtBottomOfBodyParagraph_doesNotInsert() {
-        let v = twoParagraphCanvas()
-        v.setCaret(global: v.boxes[1].textStart + v.boxes[1].textLength)
-        let count = v.boxes.count
-        XCTAssertTrue(v.performCommand("moveDown:"))
-        XCTAssertEqual(v.boxes.count, count, "no paragraph is appended below a plain body last block")
+    func testVerticalMovementInsertsNothingAtAPlainEdgeOrBetweenBlocks() {
+        for down in [false, true] {
+            let view = twoParagraphCanvas()
+            view.setCaret(global: down ? view.boxes[1].textStart + view.boxes[1].textLength : view.boxes[0].textStart)
+            XCTAssertTrue(view.performCommand(down ? "moveDown:" : "moveUp:"))
+            XCTAssertEqual(view.boxes.count, 2)
+        }
+        let view = makeCanvas([para("q", "quote line", style: .heading2), para("b", "body")], width: 300, height: 200)
+        view.setCaret(global: view.boxes[1].textStart + 1)
+        XCTAssertTrue(view.performCommand("moveUp:"))
+        XCTAssertEqual(view.boxes.count, 2)
+        XCTAssertEqual(view.box(containingGlobal: view.head)?.box.id, BlockID("q"))
     }
 }
