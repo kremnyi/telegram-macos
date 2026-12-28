@@ -3,12 +3,12 @@ use std::array::from_fn;
 const LANES: usize = 8;
 const NEAR_WHOLE: f64 = 1e-6;
 
-pub fn place(values: &[f32], share: usize) -> f32 {
+pub fn place(values: &mut [f32], share: usize) -> f32 {
     let index = values.len() * share / 100;
-    *values.to_vec().select_nth_unstable_by(index, f32::total_cmp).1
+    *values.select_nth_unstable_by(index, f32::total_cmp).1
 }
 
-pub fn onsets(flux: &[f32], rate: f64) -> Vec<f32> {
+pub fn onsets(flux: &[f32], rate: f64, scratch: &mut Vec<f32>) -> Vec<f32> {
     let span = (rate * 0.5) as usize;
     let mut sums = vec![0.0; flux.len() + 1];
     for (index, value) in flux.iter().enumerate() {
@@ -19,7 +19,8 @@ pub fn onsets(flux: &[f32], rate: f64) -> Vec<f32> {
         (value - ((sums[to] - sums[from]) / (to - from) as f64) as f32).max(0.0)
     };
     let onsets: Vec<f32> = flux.iter().enumerate().map(rise).collect();
-    let peak = place(&onsets, 99).max(1e-6);
+    scratch.clone_from(&onsets);
+    let peak = place(scratch, 99).max(1e-6);
     onsets.into_iter().map(|onset| (onset / peak).min(1.5)).collect()
 }
 
