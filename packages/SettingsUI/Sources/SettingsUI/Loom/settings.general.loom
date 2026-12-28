@@ -9,6 +9,7 @@ import app
 import navigate
 import settings
 import ui
+import keyNames from "telegram:names"
 
 state heading = accountInfoLayout == 1 ? "AccountSettings.Advanced" : ""
 state features = nil from app.features()
@@ -33,6 +34,7 @@ state sending = nil from settings.get("input.send_with")
 state profileId = nil from settings.get("app.show_ids")
 state tabsHidden = false
 state groupedData = nil
+state touchOnly = keyNames.touchOnly()
 state focus = ""
 state ready = nil
 
@@ -54,6 +56,7 @@ on change(name) {
 }
 
 on toggle(id) {
+    if id == "sendEnter" { settings.set("input.send_with", sending == "enter" ? "cmd_enter" : "enter") }
     if settingKeys[id] != nil { settings.set(settingKeys[id], !switches()[id]) }
 }
 
@@ -98,7 +101,7 @@ SettingsPage(ready: ready == true, sections: [
         ["kind": "switch", "id": "autostart", "title": l10n("GeneralSettings.Autostart"), "on": autostart],
         ["kind": "selector", "id": "closeAction", "title": l10n("GeneralSettings.CloseAction"), "value": closeTitle(closeAction)]]],
     ["header": l10n("GeneralSettings.ShortcutsHeader"), "rows": [
-        ["kind": "value", "id": "shortcuts", "title": l10n("GeneralSettings.Shortcuts"), "value": keyLabel("⌘ + ?")]]],
+        ["kind": "value", "id": "shortcuts", "title": l10n("GeneralSettings.Shortcuts"), "value": touchOnly ? "" : keyLabel("⌘ + ?")]]],
     ["header": l10n("GeneralSettings.AdvancedHeader"), "rows": [
         ["kind": "switch", "id": "rtf", "title": l10n("GeneralSettings.CopyRTF"), "on": rtf],
         ["kind": "switch", "id": "largePhotos", "title": l10n("GeneralSettings.SendLargePhotos"), "on": largePhotos]]],
@@ -108,8 +111,8 @@ SettingsPage(ready: ready == true, sections: [
         ["kind": "check", "id": "forceTouchForward", "title": l10n("GeneralSettings.ForceTouch.Forward"), "on": forceTouch == "forward"],
         ["kind": "check", "id": "forceTouchReact", "title": l10n("GeneralSettings.ForceTouch.React"), "on": forceTouch == "react"]]],
     ["header": l10n("GeneralSettings.InputSettings"), "rows": [
-        ["kind": "check", "id": "sendEnter", "title": l10n("GeneralSettings.SendByEnter"), "on": sending == "enter"],
-        ["kind": "check", "id": "sendCmdEnter", "title": keyLabel(l10n("GeneralSettings.SendByCmdEnter")), "on": sending == "cmd_enter"]]],
+        ["kind": touchOnly ? "switch" : "check", "id": "sendEnter", "title": l10n("GeneralSettings.SendByEnter"), "on": sending == "enter"],
+        ["kind": "check", "id": "sendCmdEnter", "title": keyLabel(l10n("GeneralSettings.SendByCmdEnter")), "on": sending == "cmd_enter", "hidden": touchOnly]]],
     ["header": l10n("GeneralSettings.CallSettings.Header"), "rows": [
         ["kind": "link", "id": "calls", "title": l10n("GeneralSettings.CallSettings.Text")]]],
     ["rows": [
