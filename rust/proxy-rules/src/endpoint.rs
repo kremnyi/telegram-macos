@@ -27,17 +27,17 @@ pub(crate) fn port(text: &str) -> Option<u16> {
 
 pub fn strip_user_info(value: &str) -> Result<String, Refused> {
     plain(value, MAX_TEXT_BYTES)?;
-    Ok(without_user_info(value))
+    Ok(match user_info(value) {
+        Some(range) => format!("{}{}", &value[..range.start], &value[range.end..]),
+        None => value.to_owned(),
+    })
 }
 
-fn without_user_info(value: &str) -> String {
+fn user_info(value: &str) -> Option<std::ops::Range<usize>> {
     let start = value.find("://").map_or(0, |mark| mark + 3);
     let authority = &value[start..];
     let authority = &authority[..authority.find(['/', '?', '#']).unwrap_or(authority.len())];
-    match authority.rfind('@') {
-        Some(at) => format!("{}{}", &value[..start], &value[start + at + 1..]),
-        None => value.to_owned(),
-    }
+    authority.rfind('@').map(|at| start..start + at + 1)
 }
 
 pub fn socks_endpoint(text: &str, needs_scheme: bool) -> Result<Option<Endpoint>, Refused> {
@@ -55,7 +55,7 @@ fn socks(text: &str, needs_scheme: bool) -> Option<Endpoint> {
 }
 
 fn http_proxy(text: &str, needs_scheme: bool) -> Option<Endpoint> {
-    (without_user_info(text) == text).then(|| endpoint(text, &["http"], 80, needs_scheme))?
+    user_info(text).is_none().then(|| endpoint(text, &["http"], 80, needs_scheme))?
 }
 
 fn endpoint(text: &str, schemes: &[&str], usual: u16, needs_scheme: bool) -> Option<Endpoint> {

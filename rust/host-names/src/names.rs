@@ -76,8 +76,14 @@ pub fn to_ascii(name: &str) -> Option<String> {
     if name.len() > NAME_UNITS && name.encode_utf16().count() > NAME_UNITS {
         return None;
     }
-    let name = mapped(name)?;
-    let (start, last) = name.rsplit_once('.').map_or((None, &*name), |(start, last)| (Some(start), last));
+    let mapped_name;
+    let name = if name.is_ascii() && !name.bytes().any(|b| b.is_ascii_uppercase()) {
+        name
+    } else {
+        mapped_name = mapped(name)?;
+        &mapped_name
+    };
+    let (start, last) = name.rsplit_once('.').map_or((None, name), |(start, last)| (Some(start), last));
     let last_label = Some(last).filter(|last| start.is_none() || !last.is_empty());
     let labels = start.into_iter().flat_map(|start| start.split('.')).chain(last_label);
     let mut host = String::with_capacity(name.len());

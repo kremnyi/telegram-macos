@@ -1,6 +1,7 @@
 use crate::address::{cidr, ip_bytes, matches_network};
 use crate::endpoint::{is_space, port};
 use crate::{MAX_HOST_BYTES, MAX_TEXT_BYTES, Refused, plain};
+use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
@@ -17,9 +18,17 @@ pub struct Target<'a> {
 
 struct Named<'a> {
     scheme: &'a str,
-    name: String,
+    name: &'a str,
     address: Option<Vec<u8>>,
     port: Option<u16>,
+}
+
+fn lowercase(text: &str) -> Cow<'_, str> {
+    if text.bytes().any(|b| b.is_ascii_uppercase()) {
+        Cow::Owned(text.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(text)
+    }
 }
 
 pub fn bypasses(target: Target, list: &str, style: Style) -> Result<bool, Refused> {
@@ -29,11 +38,9 @@ pub fn bypasses(target: Target, list: &str, style: Style) -> Result<bool, Refuse
     if target.host.contains("\r\n") {
         return Err(Refused);
     }
-    let mut name = target.host.to_ascii_lowercase();
-    if name.ends_with('.') {
-        name.pop();
-    }
-    let address = ip_bytes(&name);
+    let host = lowercase(target.host);
+    let name = host.strip_suffix('.').unwrap_or(&host);
+    let address = ip_bytes(name);
     let target = Named { scheme: target.scheme, name, address, port: target.port };
     let delimiter = if style == Style::Environment { b',' } else { b';' };
     let mut rules =
@@ -44,7 +51,7 @@ pub fn bypasses(target: Target, list: &str, style: Style) -> Result<bool, Refuse
 fn matches_rule(token: &str, target: &Named, style: Style) -> bool {
     let lowered;
     let mut rule = token;
-    let host = target.name.as_str();
+    let host = target.name;
     match style {
         Style::Environment => {
             if rule == "*" {
@@ -52,7 +59,7 @@ fn matches_rule(token: &str, target: &Named, style: Style) -> bool {
             }
         }
         Style::Windows => {
-            lowered = token.to_ascii_lowercase();
+            lowered = lowercase(token);
             rule = &lowered;
             if rule == "<local>" {
                 if host.contains(':') {
