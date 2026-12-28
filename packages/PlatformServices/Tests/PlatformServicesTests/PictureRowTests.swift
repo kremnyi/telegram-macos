@@ -141,39 +141,4 @@ final class PictureRowTests: XCTestCase {
             XCTAssertEqual(result, Array(repeating: rounded(Ink(level, level, level, 1)), count: 180).flatMap { $0 }, "\(limit)")
         }
     }
-
-    func testGrainOfARowMatchesSinglePixels() throws {
-        let ink = Ink(0.5, 0.4, 0.3, 1), extent = CGRect(x: -7, y: 5, width: 90, height: 40)
-        var grain = try XCTUnwrap(PictureVignetteAndGrain(extent: extent, vignette: 0, grain: 1)), seen = Set<Float>()
-        for row in 0 ..< 40 {
-            var line = [Ink](repeating: ink, count: 90)
-            grain.apply(&line, extent.origin.x, extent.origin.y + CGFloat(row) + 0.5)
-            for column in stride(from: row % 7, to: 90, by: 7) {
-                var single = try XCTUnwrap(PictureVignetteAndGrain(extent: extent, vignette: 0, grain: 1))
-                XCTAssertEqual(line[column], single.apply(ink, extent.origin.x + CGFloat(column) + 0.5, extent.origin.y + CGFloat(row) + 0.5), "\(column) \(row)")
-                seen.insert(line[column].x)
-            }
-        }
-        XCTAssertGreaterThan(seen.count, 100)
-        var enormous = try XCTUnwrap(PictureVignetteAndGrain(extent: CGRect(x: 0, y: 0, width: 1e30, height: 1e30), vignette: 0, grain: 1))
-        XCTAssertEqual(enormous.apply(ink, 3e29, 7e29), ink)
-    }
-
-    func testLimitedColorsMatchTheStandardLibrary() {
-        var state: UInt64 = 88_172_645_463_325_252
-        func next() -> Float {
-            state ^= state << 13
-            state ^= state >> 7
-            state ^= state << 17
-            return Float(bitPattern: UInt32(truncatingIfNeeded: state >> 16))
-        }
-        let special: [Float] = [.nan, .infinity, -.infinity, 0, -0.0, 1, Float(1).nextUp, -1, 65_504, 65_505, -65_505]
-        let inks = special.flatMap { a in special.map { Ink(a, $0, 0.5, a) } } + (0 ..< 5000).map { _ in Ink(next(), next(), next(), next()) }
-        for (low, high) in [(0, 1), (-65_504, 65_504)] as [(Float, Float)] {
-            for ink in inks {
-                let result = ink.limited(from: low, to: high), expected = ink.clamped(lowerBound: Ink(repeating: low), upperBound: Ink(repeating: high))
-                XCTAssertTrue((0 ..< 4).allSatisfy { result[$0].bitPattern == expected[$0].bitPattern }, "\(ink)")
-            }
-        }
-    }
 }

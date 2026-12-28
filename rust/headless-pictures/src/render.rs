@@ -84,14 +84,7 @@ impl Renderer {
         if pixels.len() != width * height * 4 {
             return false;
         }
-        if !self.linear
-            && area == picture.extent()
-            && let Some(original) = picture.original_pixels(self.output)
-            && original.len() == pixels.len()
-        {
-            for (dst, &[r, g, b, a]) in pixels.as_chunks_mut::<4>().0.iter_mut().zip(original.as_chunks::<4>().0) {
-                *dst = [r.min(a), g.min(a), b.min(a), a];
-            }
+        if !self.linear && picture.draw_whole(area, self.output, pixels) {
             return true;
         }
         let target = Target { area, width, height };
