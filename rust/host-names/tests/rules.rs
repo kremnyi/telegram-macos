@@ -50,3 +50,15 @@ fn a_name_and_its_labels_have_a_length() {
     assert!(to_ascii(&"é".repeat(2049)).is_none() && to_ascii(&"é.".repeat(1 << 20)).is_none());
     assert!(to_ascii(&"a.".repeat(1 << 20)).is_none() && to_ascii(&"\u{AD}".repeat(1 << 20)).is_none());
 }
+
+#[test]
+fn ascii_labels_keep_direction_rules_next_to_hebrew() {
+    assert_eq!(to_ascii("api-2.א").as_deref(), Some("api-2.xn--4db"));
+    for label in ["2api", "a b", "a_", "a\tb"] {
+        assert_eq!(to_ascii(label).as_deref(), Some(label));
+        assert_eq!(to_ascii(&format!("{label}.א")), None);
+    }
+    for name in ["ab--cd.org", "a..b", "-a.b", "a-.b"] {
+        assert_eq!(to_ascii(name), None);
+    }
+}

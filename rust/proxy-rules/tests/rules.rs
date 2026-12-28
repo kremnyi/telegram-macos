@@ -49,3 +49,22 @@ fn the_slowest_pattern_ends() {
     let target = Target { scheme: "http", host: &host, port: None };
     assert_eq!(bypasses(target, &list, Style::Windows), Ok(false));
 }
+
+#[test]
+fn bypass_rules_fold_case_and_remove_only_one_final_dot() {
+    for host in ["api.example.org.", "API.Example.org."] {
+        let target = Target { scheme: "https", host, port: Some(443) };
+        assert_eq!(bypasses(target, "localhost;HTTPS://*.EXAMPLE.org:443", Style::Windows), Ok(true));
+        assert_eq!(bypasses(target, "api.example.org..", Style::Windows), Ok(false));
+    }
+}
+
+#[test]
+fn only_an_at_sign_in_the_authority_prevents_http_proxy_use() {
+    let url = "http://proxy:80/path@host";
+    assert_eq!(http_endpoint(url, true), Ok(Some(endpoint("proxy", 80))));
+    assert_eq!(strip_user_info(url).as_deref(), Ok(url));
+    let credentials = "http://a@b@proxy:80/path@host";
+    assert_eq!(http_endpoint(credentials, true), Ok(None));
+    assert_eq!(strip_user_info(credentials).as_deref(), Ok(url));
+}
