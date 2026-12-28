@@ -457,9 +457,6 @@ public final class GalleryPageController: PageStripSource {
         set(index: controller.arrangedObjects.count - 1, animated: true)
     }
 
-    public func decreaseSpeed() {}
-    public func increaseSpeed() {}
-
     public func rotateLeft() {
         guard let item = selectedItem else { return }
         item.disableAnimations = true
