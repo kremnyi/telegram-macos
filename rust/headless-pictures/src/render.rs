@@ -84,14 +84,7 @@ impl Renderer {
         if pixels.len() != width * height * 4 {
             return false;
         }
-        if !self.linear
-            && area == picture.extent()
-            && let Some(original) = picture.original_pixels(self.output)
-            && original.len() == pixels.len()
-        {
-            for (dst, &[r, g, b, a]) in pixels.as_chunks_mut::<4>().0.iter_mut().zip(original.as_chunks::<4>().0) {
-                *dst = [r.min(a), g.min(a), b.min(a), a];
-            }
+        if !self.linear && picture.draw_whole(area, self.output, pixels) {
             return true;
         }
         let target = Target { area, width, height };
@@ -129,13 +122,7 @@ struct Target {
 }
 
 impl Target {
-    fn fill(
-        &self,
-        source: &Source<'_>,
-        pixels: &mut [u8],
-        work: &Work,
-        bytes: impl Fn(Ink) -> [u8; 4] + Sync,
-    ) {
+    fn fill(&self, source: &Source<'_>, pixels: &mut [u8], work: &Work, bytes: impl Fn(Ink) -> [u8; 4] + Sync) {
         let row_bytes = self.width * 4;
         let lead = (self.area.max_y().rem_euclid(ROWS as f64) as usize).min(self.height);
         let (first, rest) = pixels.split_at_mut(lead * row_bytes);
