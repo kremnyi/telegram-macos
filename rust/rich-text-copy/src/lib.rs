@@ -92,7 +92,7 @@ impl Link<'_> {
 }
 
 pub fn copy(text: &str, marks: &[Mark<'_>]) -> RichTextCopy {
-    let mut entries = Vec::new();
+    let mut entries = Vec::with_capacity(marks.len());
     for (index, (range, style)) in marks.iter().enumerate() {
         if range.is_empty() || range.end <= 0 || range.start >= text.len() as isize {
             continue;

@@ -13,10 +13,10 @@ pub(super) struct Rtf {
 
 impl Rtf {
     pub fn new(size: usize) -> Self {
-        let mut out = String::with_capacity(size);
-        out.push_str(
-            "{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1{\\fonttbl{\\f0\\fswiss Arial;}{\\f1\\fmodern Courier New;}}\n",
-        );
+        const HEADER: &str =
+            "{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1{\\fonttbl{\\f0\\fswiss Arial;}{\\f1\\fmodern Courier New;}}\n";
+        let mut out = String::with_capacity(HEADER.len() + size + 3);
+        out.push_str(HEADER);
         Self { out, left: LIMIT, link: None, indented: false, starts_line: true, group: false }
     }
 
