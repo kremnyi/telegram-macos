@@ -64,7 +64,7 @@ extension LoomAppDataAccountBackend {
     clear: (PeerId) -> Signal<Never, BotStorageError>, canSend: (PeerId) -> Signal<Bool, NoError>,
     allow: (PeerId) -> Signal<Never, NoError>, blocked: (PeerId) -> Signal<Bool, NoError>,
     share: (PeerId, Bool) -> Signal<Bool, NoError>, invoke: (PeerId, String, String) -> Signal<String, InvokeBotCustomMethodError>,
-    send: (PeerId, String, String) -> Void, enableSensitive: () -> Void) {
+    send: (PeerId, String, String) -> Signal<Never, SendWebViewDataError>, enableSensitive: () -> Void) {
         let page = LiveSession(state: state, dispatch: dispatch)
         let (key, close) = register(\.webPages, page), engine = self.engine, blocked = { [weak context = hooks.context] in context?.blockedPeersContext }
         return (key, close, { page.run(.webBiometry, engine.data.subscribe(EngineItem.Peer.BotBiometricsState(id: $0))) },
@@ -79,7 +79,7 @@ extension LoomAppDataAccountBackend {
             { page.run(.webBlocked, engine.data.get(EngineItem.Peer.IsBlocked(id: $0)) |> map { $0.knownValue ?? false }) },
             { page.run(.webShareContact, engine.shareBotContact($0, unblock: $1, blocked: blocked)) },
             { page.run(.webCustomMethod, engine.messages.invokeBotCustomMethod(botId: $0, method: $1, params: $2)) },
-            { id, title, data in page.send(.webSendData) { _ = engine.messages.sendWebViewData(botId: id, buttonText: title, data: data).start() } },
+            { page.run(.webSendData, engine.messages.sendWebViewData(botId: $0, buttonText: $1, data: $2)) },
             { page.send(.webEnableSensitive) { engine.enableSensitiveMedia() } })
     }
 }
