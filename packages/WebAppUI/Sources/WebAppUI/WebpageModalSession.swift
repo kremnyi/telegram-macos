@@ -1269,7 +1269,7 @@ private final class WebpageModalSession: BrowserPage, MiniAppAgentPage {
                 return
             }
             self.isSendingAnswer = false
-            self.notice("unknownError")
+            if let window = self.window { LoomAppUI.info(L.unscoped.unknownError, title: request.bot.displayTitle, plain: true, for: window) }
         }, completed: { [weak self] in
             guard let self else { return }
             self.isSendingAnswer = false
