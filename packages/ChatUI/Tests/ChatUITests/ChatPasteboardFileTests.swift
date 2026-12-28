@@ -53,20 +53,23 @@ extension ChatHistoryMediaModeTests {
         XCTAssertTrue(write())
         XCTAssertFalse(InputPasteboardParser.canProccessPasteboard(pasteboard, context: context))
         var received: [URL]?
-        _ = InputPasteboardParser.getPasteboardUrls(pasteboard, context: context).start(next: { received = $0 })
+        let interaction = ChatInteraction(chatLocation: .peer(PeerId(4)), context: context)
+        interaction.presentPreviewSender = { urls, _, _, _ in received = urls }
+        XCTAssertFalse(InputPasteboardParser.proccess(pasteboard: pasteboard, chatInteraction: interaction, window: window))
+        runMain { received != nil }
         XCTAssertEqual(received, [first, second, first, link])
     }
 
     #if !canImport(AppKit)
     func testAPastedPictureIsRefusedOnlyWhereItCannotGoInAnyWay() throws {
-        let context = try sharedCardAccount(), window = UITestBootstrap.window(), provider = LoomAsk.presentProvider
+        let context = try sharedCardAccount(), window = UITestBootstrap.window(), provider = LoomAsk.presentProvider; context.playbackWindow = window
         setMimeTypesFileURL((0 ..< 5).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }.appendingPathComponent("Resources/data/mime-types.txt")); applyMacEnglishStrings()
         var refusals = 0, shown = ""
         LoomAsk.presentProvider = { _, spec, _, _, _, _, _, _ in refusals += 1; shown = LoomAsk.data(spec, appName: "", images: nil).richInfo?.text ?? "" }
         let picture = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
         try Data([1]).write(to: picture)
         defer {
-            LoomAsk.presentProvider = provider
+            (LoomAsk.presentProvider, context.playbackWindow) = (provider, nil)
             setMimeTypesFileURL(nil); applyMacEnglishStrings([:])
             try? FileManager.default.removeItem(at: picture)
         }
@@ -80,6 +83,7 @@ extension ChatHistoryMediaModeTests {
             XCTAssertTrue(pasteboard.writeFileURLs([picture]))
             refusals = 0
             XCTAssertFalse(InputPasteboardParser.proccess(pasteboard: pasteboard, chatInteraction: interaction, window: window))
+            runMain { isRefused || !opened.isEmpty }
             XCTAssertEqual(opened, isRefused ? [] : [[picture]])
             XCTAssertEqual(refusals, isRefused ? 1 : 0)
         }
@@ -87,7 +91,7 @@ extension ChatHistoryMediaModeTests {
         interaction.presentPreviewSender = { _, _, _, _ in XCTFail("a missing file opened the send window") }
         XCTAssertTrue(pasteboard.writeFileURLs(["[a](tg:b)\u{202E}", "b", "c", "fourth"].map { URL(fileURLWithPath: picture.path + $0) }))
         XCTAssertFalse(InputPasteboardParser.proccess(pasteboard: pasteboard, chatInteraction: interaction, window: window))
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+        runMain { refusals == 2 }
         XCTAssertEqual(refusals, 2)
         XCTAssertTrue(shown.contains("[a](tg:b)") && shown.contains("c, …") && !shown.contains("fourth") && !shown.contains("\u{202E}"))
     }

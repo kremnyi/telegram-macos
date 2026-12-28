@@ -1,6 +1,7 @@
 import AppWiring
 import ChatCore
 import ChatHistoryModel
+import ChatModeTypes
 import EntertainmentUI
 import FeatureNavigation
 import Foundation
@@ -57,8 +58,9 @@ final class SendWindowWiringTests: WiringTestCase {
         _ = chat.appendText("caption")
         let composer = try XCTUnwrap(AttachmentComposer(LoomScreenArguments(account: context, native: ["interaction": chat])))
         XCTAssertEqual(chat.presentation.effectiveInput.inputText, "")
+        _ = chat.appendText(" typed")
         composer.close()
-        XCTAssertEqual(chat.presentation.effectiveInput.inputText, "caption")
+        XCTAssertEqual(chat.presentation.effectiveInput.inputText, "caption typed")
     }
 
     func testAGifFromThePanelKeepsItsBytesBesideAnotherFile() throws {
@@ -123,6 +125,8 @@ final class SendWindowWiringTests: WiringTestCase {
         waitUntil("the dropped files arrive") { count() != .int(1) }
         XCTAssertEqual(count(), .int(2))
         XCTAssertEqual(refused, 11)
+        XCTAssertTrue(AttachmentComposer.add([large], toWindowOf: chat))
+        waitUntil("files of an earlier paste join the window") { count() == .int(3) }
     }
 
     func testTheSendWindowKeepsTheFilesTheChatNoLongerTakes() throws {
@@ -146,7 +150,22 @@ final class SendWindowWiringTests: WiringTestCase {
         try FileManager.default.removeItem(at: note)
         modal.screen.loomView?.handle("send", [false, "", .null, "enter"])
         waitUntil("the window names the file") { shown.contains("note.txt") }
+        try Data([1, 2]).write(to: note)
+        shown = ""
+        modal.screen.loomView?.handle("send", [false, "", .null, "enter"])
+        waitUntil("the window names a file that changed") { shown.contains("note.txt") }
+        let look = FileChecks.look, answer = DispatchSemaphore(value: 0)
+        defer { FileChecks.look = look }
+        FileChecks.look = { url in
+            answer.wait()
+            return look(url)
+        }
+        try Data([1]).write(to: note)
+        modal.screen.loomView?.handle("send", [false, "", .null, "enter"])
+        waitUntil("the window waits for the file") { if case let .record(session) = modal.screen.loomView?.runtime.value(of: "session") { session["pendingRenderSend"] == .bool(true) } else { false } }
         XCTAssertEqual(sentMedia, 0)
+        answer.signal()
+        waitUntil("the file is sent") { sentMedia == 1 }
     }
 
     func testTheSendWindowSendsAVideoThatIsStillRendering() throws {
