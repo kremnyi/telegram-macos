@@ -12,7 +12,7 @@ public enum FileChecks {
     public static var look: (URL) -> PickedFile? = { url in
         let path = Array(url.path.utf8)
         var answer = [UInt8](repeating: 0, count: 9)
-        guard telegram_file_check(0, path, path.count, &answer, answer.count) else { return nil }
+        guard telegram_file_check(0, path, path.count, &answer, answer.count) == TELEGRAM_RUST_DONE else { return nil }
         return PickedFile(url: url, size: Int64(clamping: answer[1...].reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }), isFolder: answer[0] == 1)
     }
 
