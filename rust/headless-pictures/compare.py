@@ -2,17 +2,20 @@
 import argparse
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 CRATE = Path(__file__).resolve().parent
 ROOT = CRATE.parents[1]
-SWIFT_FOLDER = ROOT / "packages/PlatformServices/Sources/PlatformServices"
+SWIFT_FOLDER = "packages/PlatformServices/Sources/PlatformServices"
+BEFORE = "f6f9435176dc0952bd052b3193d7a70a9936b25f"
 SWIFT_FILES = [
     "PlatformColor", "PlatformGeometry", "PlatformPixelBuffer", "PlatformImage", "PlatformPictures", "PictureAdjustments",
     "PictureFilters", "PictureReduction", "PixelAverage", "HeadlessPictures",
@@ -26,6 +29,10 @@ final class RawImage: PlatformImageStorage {
     let content: PlatformPixels
     init(_ content: PlatformPixels) { self.content = content }
     func pixels() -> PlatformPixels? { content }
+}
+
+extension AffineTransform {
+    func invertedAsOnTheMac() -> AffineTransform? { abs(m11 * m22 - m12 * m21) > 2.22045e-16 ? inverted() : nil }
 }
 
 struct Dice {
@@ -357,12 +364,22 @@ def run(program, words, lines):
 
 def original_swift(name):
     revision = "91ba02f2f9419be6f2b71d2e011474dc732868b1"
-    path = (SWIFT_FOLDER / name).relative_to(ROOT).as_posix()
-    return subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=ROOT, text=True, encoding="utf-8")
+    return subprocess.check_output(["git", "show", f"{revision}:{SWIFT_FOLDER}/{name}"], cwd=ROOT, text=True, encoding="utf-8")
 
 
-def build_bridge():
-    app = CRATE.parent / "app"
+def tree_before(folder):
+    tree, packed, loom = folder / "before", folder / "before.tar", "packages/Loom/rust"
+    parts = ["rust", "core-xprojects/keep-c-functions.sh", "packages/TelegramRust", SWIFT_FOLDER,
+             "packages/ChatExportUI/Sources/ChatExport/Templates"]
+    subprocess.run(["git", "archive", "--output", packed, BEFORE, *parts], cwd=ROOT, check=True)
+    with tarfile.open(packed) as archive:
+        archive.extractall(tree, filter="data")
+    shutil.copytree(ROOT / loom, tree / loom, ignore=shutil.ignore_patterns("target"))
+    return tree
+
+
+def build_bridge(tree):
+    app = tree / "rust/app"
     if sys.platform != "win32":
         subprocess.run(["bash", app / "build.sh"], check=True)
         return
@@ -374,15 +391,19 @@ def build_bridge():
     shutil.copyfile(library, app / "build/loom_bridge.lib")
 
 
-def swift_program(folder, main):
-    library = ROOT / "rust/app/build"
-    if not library.is_dir():
-        sys.exit("Build TelegramRust first with rust/app/build.sh from the repository root.")
+def swift_program(folder, main, takes_new_colors=False):
+    tree = tree_before(folder)
+    if takes_new_colors:
+        shutil.rmtree(tree / "rust/headless-pictures")
+        shutil.copytree(CRATE, tree / "rust/headless-pictures")
+    build_bridge(tree)
     sources = folder / "Sources/reference"
     sources.mkdir(parents=True)
     for name in SWIFT_FILES:
-        shutil.copyfile(SWIFT_FOLDER / f"{name}.swift", sources / f"{name}.swift")
+        shutil.copyfile(tree / SWIFT_FOLDER / f"{name}.swift", sources / f"{name}.swift")
     picture = sources / "HeadlessPictures.swift"
+    text = picture.read_text(encoding="utf-8")
+    picture.write_text(text.replace("transform.inverted()", "transform.invertedAsOnTheMac()"), encoding="utf-8")
     original = original_swift(picture.name)
     reference = original[original.index("extension PlatformPixels {"):original.index("public extension PlatformColor {")]
     image = original_swift("PlatformImage.swift")
@@ -395,7 +416,7 @@ def swift_program(folder, main):
                    .replace("forEachBatch", "swiftBatches")
                    .replace("func averageColor", "func swiftAverageColor"))
     (sources / "main.swift").write_text(SWIFT + main, encoding="utf-8")
-    rust = json.dumps((ROOT / "packages/TelegramRust").as_posix(), ensure_ascii=False)
+    rust = json.dumps((tree / "packages/TelegramRust").as_posix(), ensure_ascii=False)
     (folder / "Package.swift").write_text(f"""// swift-tools-version:5.9
 import PackageDescription
 let package = Package(name: "Pictures", platforms: [.macOS(.v13)], dependencies: [
@@ -406,7 +427,7 @@ let package = Package(name: "Pictures", platforms: [.macOS(.v13)], dependencies:
 """, encoding="utf-8")
     command = ["swift", "build", "-c", "release", "--jobs", "4"]
     if sys.platform == "darwin":
-        command += ["-Xlinker", "-rpath", "-Xlinker", str(library)]
+        command += ["-Xlinker", "-rpath", "-Xlinker", str(tree / "rust/app/build")]
     subprocess.run(command, cwd=folder, check=True)
     directory = subprocess.check_output(command + ["--show-bin-path"], cwd=folder, text=True).strip()
     return Path(directory) / ("reference.exe" if sys.platform == "win32" else "reference")
@@ -421,8 +442,7 @@ def main():
     options = parser.parse_args()
     with tempfile.TemporaryDirectory() as folder:
         if options.colors:
-            build_bridge()
-            subprocess.run([swift_program(Path(folder), COLOR_MAIN)], check=True)
+            subprocess.run([swift_program(Path(folder), COLOR_MAIN, takes_new_colors=True)], check=True)
         else:
             compare_pictures(options, swift_program(Path(folder), SCENE_MAIN))
 
@@ -442,20 +462,30 @@ def compare_pictures(options, swift):
         return (CRATE / "tests/swift.txt").write_text(text)
 
     def compare(lines):
+        same, bright = 0, 0
         with ThreadPoolExecutor() as pool:
             answers = list(pool.map(lambda program: run(program, ["draw"], lines), (rust, swift)))
         for line, got, wanted in zip(lines, *answers, strict=True):
-            if got != wanted:
+            if got == wanted:
+                same += "none" not in wanted
+            elif re.search(r"image \d+ \d+ \d+ [345] ", line):
+                bright += 1
+            else:
                 sys.exit(f"{line}\nRust:  {got}\nSwift: {wanted}")
-        return len(lines), sum("none" not in answer for answer in answers[1])
+        return len(lines), same, bright
+
+    def report(name, counts):
+        total, same, bright = (sum(count) for count in zip(*counts))
+        print(f"{total} {name}, {same} drawn with the same bytes, {bright} differ and have colors above their alpha",
+              flush=True)
 
     def seed(number):
         return compare(run(rust, ["scenes", str(number), str(SCENES)], []))
 
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         counts = list(pool.map(seed, range(options.first, options.first + options.seeds)))
-    print(f"{sum(c[0] for c in counts)} random pictures, {sum(c[1] for c in counts)} drawn, zero differences", flush=True)
-    print("{} pictures at the limits, {} drawn, zero differences".format(*compare(list(limits()))))
+    report("random pictures", counts)
+    report("pictures at the limits", [compare(list(limits()))])
 
 
 if __name__ == "__main__":

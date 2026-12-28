@@ -1,4 +1,5 @@
 use telegram_headless_pictures::{ColorSpace, color_sums, convert};
+use telegram_picture_filters::averaged_into;
 
 const BATCH_BYTES: usize = 1 << 20;
 
@@ -41,6 +42,31 @@ fn sums(direction: u64, input: &[u8], output: &mut [u8]) -> bool {
         bytes.copy_from_slice(&(value as u64).to_ne_bytes());
     }
     true
+}
+
+pub fn averaged(key: u64, input: &[u8], output: &mut [u8]) -> bool {
+    if (key >> 63) != 0 {
+        return false;
+    }
+    let src_w = (key & 0x7FFF_FFFF) as usize;
+    let dst_w = ((key >> 31) & 0x7FFF_FFFF) as usize;
+    let rounded = ((key >> 62) & 1) != 0;
+    let (Some(src_row), Some(dst_row)) = (src_w.checked_mul(4), dst_w.checked_mul(4)) else {
+        return false;
+    };
+    if src_row == 0 || dst_row == 0 || input.len() % src_row != 0 || output.len() % dst_row != 0 {
+        return false;
+    }
+    let (src_h, dst_h) = (input.len() / src_row, output.len() / dst_row);
+    averaged_into(
+        input,
+        (src_w, src_h),
+        src_row,
+        output,
+        (dst_w, dst_h),
+        dst_row,
+        rounded,
+    )
 }
 
 loom_bridge::border! {
