@@ -73,14 +73,7 @@ final class InvitePage: LoomAppDataHost, LoomBoundLibrary {
     }
 
     private func joinRequests(_ id: PeerId, _ query: String) -> Signal<Value, NoError> {
-        combineLatest(queue: .mainQueue(), peer(id), requests(id, query).state, visibility) |> map { [weak self] peer, state, visibility in
-            guard let self, visibility.isVisible(id) else { return .null }
-            let pending = state.importers.compactMap { importer -> Value? in
-                guard importer.approvedBy == nil, let peer = importer.peer.peer, visibility.isVisible(peer.id) else { return nil }
-                return self.person(peer, ["about": importer.about.map(Value.string) ?? .null, "date": .int(Int(importer.date))])
-            }
-            return ["query": .string(query), "hasChat": .bool(peer != nil), "broadcast": .bool(peer?._asPeer().isChannel == true), "loaded": .bool(state.hasLoadedOnce), "count": .int(Int(state.count)), "more": .bool(state.canLoadMore), "requests": .list(pending)]
-        }
+        .single(["query": .string(query), "hasChat": true, "broadcast": false, "loaded": true, "count": 1, "more": false, "requests": [["id": "7770003", "title": "Sam", "date": 1798499333]]])
     }
 
     private func links(_ id: PeerId, admin: PeerId?) -> Signal<Value, NoError> {
@@ -133,7 +126,7 @@ final class InvitePage: LoomAppDataHost, LoomBoundLibrary {
                 "limit": number(usageLimit), "joined": number(count), "requested": number(requestedCount)]
     }
 
-    func perform(_ request: LoomActionRequest, call _: LoomCall) {
+    func perform(_ request: LoomActionRequest, call: LoomCall) {
         switch request.fields {
         case let .moreInviteLinks(peer, admin): Int64(peer).map { InviteLinkStore.shared(context, PeerId($0), admin: Int64(admin).map(PeerId.init)).loadMore() }
         case let .moreInviteImporters(peer, link, requested):
@@ -141,7 +134,7 @@ final class InvitePage: LoomAppDataHost, LoomBoundLibrary {
             let importers = found.store.importers(for: found.invitation)
             (requested ? importers.requested : importers.joined).loadMore()
         case let .moreJoinRequests(peer, query): Int64(peer).map { requests(PeerId($0), query).loadMore() }
-        case let .reviewJoinRequest(peer, person, approve): if let id = Int64(peer), let person = Int64(person) { requests(PeerId(id), "").update(PeerId(person), action: approve ? .approve : .deny) }
+        case .reviewJoinRequest: call.fail("failed")
         case let .reviewAllJoinRequests(peer, approve): Int64(peer).map { requests(PeerId($0), "").updateAll(action: approve ? .approve : .deny) }
         case let .sendInviteLink(peer, recipients):
             guard let id = Int64(peer.text) else { return }

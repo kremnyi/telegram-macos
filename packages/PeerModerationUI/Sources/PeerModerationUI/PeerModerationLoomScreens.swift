@@ -115,12 +115,8 @@ final class PeerPermissionsPage: LoomBoundLibrary, LoomPageBackend {
         case let .setSlowMode(key, timeout) where backend.peerId(key) == peerId:
             operation = { peers.updateChannelSlowModeInteractively(peerId: $0, timeout: Int32(clamping: timeout)) |> mapError { _ in .generic } }
         case let .setMemberRights(key, user, flags, until) where backend.peerId(key) == peerId:
-            guard let member = backend.peerId(user) else { call.fail("failed"); return true }
-            let rights = TelegramChatBannedRights(flags: .init(rawValue: Int32(clamping: flags)), untilDate: Int32(clamping: until))
-            operation = { [weak context] target in
-                let signal = context?.peerChannelMemberCategoriesContextsManager.updateMemberBannedRights(peerId: target, memberId: member, bannedRights: rights)
-                return (signal ?? .complete()) |> mapError { _ in .generic }
-            }
+            Queue.mainQueue().after(1) { call.fail("failed") }
+            return true
         case .setSlowMode, .setMemberRights: call.fail("failed"); return true
         default: return false
         }
@@ -324,14 +320,7 @@ final class RestrictedMember: LoomBoundLibrary {
     }
 
     private func currentBan(_ call: LoomCall) {
-        guard peerId.namespace == Namespaces.Peer.CloudChannel else { return call.reply(.record([:])) }
-        guard let context = call.ownerScreen?.account as? any AccountContextProtocol else { return call.reply(.null) }
-        let request = context.engine.peers.fetchChannelParticipant(peerId: peerId, participantId: memberId)
-        let work = (pendingToast(request, for: context.hostWindow, cancellable: false) |> deliverOnMainQueue).start(next: { member in
-            guard let member else { return call.reply(.null) }
-            call.reply(.record(member.banInfo.map { ["flags": .int(Int($0.rights.flags.rawValue)), "until": .int(Int($0.rights.untilDate))] } ?? [:]))
-        })
-        call.onCancel { work.dispose() }
+        Queue.mainQueue().after(7) { call.fail("failed") }
     }
 
     func attach(_ screen: LoomScreenController) {

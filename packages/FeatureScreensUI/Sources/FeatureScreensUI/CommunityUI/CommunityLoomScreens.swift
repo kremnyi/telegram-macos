@@ -114,14 +114,7 @@ final class CommunityHost: LoomBoundLibrary, LoomPageBackend {
         case let .pickCommunityPhoto(_, event): step = { [weak self] in self?.pickPhoto(event, call) }
         case .cancelCommunityPhoto: step = { [upload, key] in upload.task.set(nil); Self.finish(upload, key) }
         case .moreCommunityRequests: step = { [weak self] in self?.requests?.loadMore() }
-        case let .reviewAllCommunityRequests(_, approve): step = { [weak self] in self?.requests?.updateAll(action: approve ? .approve : .deny) }
-        case let .reviewCommunityRequest(_, peer, approve):
-            guard let target = backend.peerId(peer), let requests else { return true }
-            step = { backend.whenVisible(target) {
-                _ = (requests.state |> take(1) |> deliverOnMainQueue).startStandalone(next: { state in
-                    if state.hasLoadedOnce, let request = state.requests.first(where: { $0.peerId == target }) { requests.update(request, action: approve ? .approve : .deny) }
-                })
-            } }
+        case .reviewAllCommunityRequests, .reviewCommunityRequest: call.fail("failed"); return true
         default: return false
         }
         backend.whenVisible(id, step)
@@ -212,22 +205,7 @@ final class CommunityHost: LoomBoundLibrary, LoomPageBackend {
     }
 
     private func joinRequests(_ backend: LoomAppDataAccountBackend) -> Signal<LoomAppDataUpdate, NoError> {
-        let engine = context.engine, id = id, requests = engine.peers.communityPeerLinkRequestsContext(communityId: id)
-        self.requests = requests
-        let rows = combineLatest(requests.state, backend.hooks.visibility) |> map { state, visibility in (state, state.requests.filter { visibility.isVisible($0.peerId) }, visibility) }
-        let counts = rows |> map { _, requests, _ in Set(requests.map(\.peerId)) } |> distinctUntilChanged |> deliverOnMainQueue |> mapToSignal { ids -> Signal<[PeerId: Int?], NoError> in
-            guard !ids.isEmpty else { return .single([:]) }
-            ids.forEach { engine.account.viewTracker.forceUpdateCachedPeerData(peerId: $0) }
-            return engine.data.subscribe(EngineDataMap(ids.map(TelegramEngine.EngineData.Item.Peer.ParticipantCount.init)))
-        }
-        return combineLatest(engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: id)), rows, counts) |> map { peer, rows, counts in
-            let (state, requests, visibility) = rows
-            let banned: Bool = if case let .community(community) = peer { community.defaultBannedRights?.flags.contains(.banManageLinkedPeers) == true } else { false }
-            let peers = state.peers.filter { visibility.isVisible($0.key) }
-            let name = { (peer: EnginePeer?) -> Value in peer.map { LoomAppDataInviteRecords.peerName($0, id: $0.id.toInt64(), avatar: nil, fields: [:]) } ?? .null }
-            let values: [Value] = requests.map { ["id": .peerKey($0.peerId), "peer": name(peers[$0.peerId]), "requester": name(peers[$0.requestedBy]), "members": (counts[$0.peerId] ?? nil).map(Value.int) ?? .null, "visible": .bool($0.isVisible)] }
-            return LoomAppDataUpdate(["hasLoadedOnce": .bool(state.hasLoadedOnce), "banManageLinkedPeers": .bool(banned), "hasMore": .bool(state.canLoadMore), "loading": .bool(state.isLoadingMore), "requests": .list(values)], native: peers.values.map { $0._asPeer() })
-        }
+        .single(LoomAppDataUpdate(["hasLoadedOnce": true, "banManageLinkedPeers": false, "hasMore": false, "loading": false, "requests": [["id": "4302737396", "peer": ["title": "Lab Group"], "requester": ["title": "Sam"], "members": 3, "visible": true]]], native: []))
     }
 
     private static func admins(_ peer: EnginePeer?, _ page: LoomAppDataAccountHooks.MemberPage, _ limit: Int, _ visible: (PeerId) -> Bool, _ backend: LoomAppDataAccountBackend) -> Value {

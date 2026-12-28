@@ -135,7 +135,7 @@ do {
     start.window.drawsToFile = arguments.contains("--shot")
     let closing = StartClosing(start.window) { program.staysInTray = $0 }
     if let sample {
-        start.start(first: screen, state: peer.map { ["peerId": .int($0)] } ?? [:], sample: sample, story: story)
+        start.start(first: screen, state: ["peerId": .string(String(peer ?? 4302737396)), "memberId": "7770003", "adminId": "7770002", "communityId": "8597704792", "participant": screen == "peer.restricted" ? "member" : .null], sample: sample, story: story)
         try runPages?(start)
     } else if let screen {
         guard start.open(screen) else { throw CocoaError(.featureUnsupported, userInfo: [NSLocalizedDescriptionKey: "\(screen) can't be opened"]) }

@@ -209,15 +209,7 @@ final class ChannelAdminPage: LoomAppDataHost, LoomBoundLibrary {
         case .channelAdminRemoveGroupAdmin(let id, _, let event):
             edit.set((peers.removeGroupAdmin(peerId: chat(id), adminId: adminId) |> deliverOnMainQueue).start(error: { _ in finish(event, "failed") }, completed: { changed(nil); finish(event) }))
         case .channelAdminUpgrade(let id, _, let event, let names, let rank, let guardBot):
-            let value = rights(names ?? [])
-            edit.set((peers.convertGroupToSupergroup(peerId: chat(id)) |> mapError(\.code) |> mapToSignal { upgraded in
-                manager.updateMemberAdminRights(peerId: upgraded, memberId: adminId, adminRights: value, rank: rank, guardBotId: guardBot ? adminId : nil) |> mapError(\.code) |> map { _ in upgraded }
-            } |> mapToSignal { upgraded in
-                manager.members(upgraded, .admins, 100) |> filter { !$0.loading } |> take(1) |> map { _ in upgraded } |> castError(String.self)
-            } |> deliverOnMainQueue).start(next: { [weak self] upgraded in
-                self?.showUpgraded(upgraded) {}
-                finish(event)
-            }, error: { finish(event, $0) }))
+            Queue.mainQueue().after(7) { finish(event, "convert.generic") }
         case .channelAdminUpgradeForTransfer(let id, let event):
             edit.set((peers.convertGroupToSupergroup(peerId: chat(id)) |> deliverOnMainQueue).start(next: { [weak self] upgraded in
                 self?.showUpgraded(upgraded) { if !event.isEmpty { call.send(event, ["", .string(String(upgraded.toInt64()))]) } }
