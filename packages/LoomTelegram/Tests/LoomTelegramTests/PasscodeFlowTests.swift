@@ -51,10 +51,8 @@ final class PasscodeFlowTests: XCTestCase {
             for name in ["passcodeSettings.verifyCurrent", "passcodeSettings.apply", "ui.focus", "ui.shake", "ui.confirmOption", "ui.info", "ui.done"] {
                 libraries.implementAction(name) { args, _ in log.calls.append(Call(name, args: args)) }
             }
-            var root = URL(fileURLWithPath: #filePath)
-            for _ in 0..<4 { root.deleteLastPathComponent() }
-            let source = try String(contentsOf: root.appendingPathComponent("FeatureScreensUI/Sources/FeatureScreensUI/Loom/settings.passcode.loom"), encoding: .utf8)
-            let document = try Document(data: LoomCompiler.compile(source, prelude: LoomPrelude.telegram, libraries: libraries, trust: .app).encoded())
+            let file = featureLoomFile("FeatureScreensUI/Sources/FeatureScreensUI/Loom/settings.passcode.loom")
+            let document = try Document(data: compileFeatureLoom(file, libraries: libraries).encoded())
             XCTAssertEqual(document.meta["done"], .string("Navigation.Done"))
             runtime = LoomRuntime(document: document, environment: DefaultEnvironment(strings: ["PasscodeController.Cooldown_other": "Try in %1$d seconds"]), initialState: ["mode": .string(mode), "interactive": .bool(interactive)], libraries: libraries, trust: .app)
             runtime.activateSources()
