@@ -79,6 +79,7 @@ class WebPageTestCase: XCTestCase {
             return environment
         })
         libraries.implementAction("ui.done") { values, call in (call.origin as? PlatformHost).flatMap(LoomScreenController.owner(of:))?.finish(values.first ?? .null) }
+        libraries.implementAction("ui.toast") { [unowned self] values, _ in toasts.append(values.first?.text ?? "") }
         InputDataUIHooks.install(mainWindow: { [unowned self] in window })
         AppActions.register(.browserClassifyLink) { [unowned self] _, url in linkKinds[url] ?? .other }
         AppActions.register(.browserOpenLink) { [unowned self] _, input in opened.append(input.0); leavesApp.append(input.2) }

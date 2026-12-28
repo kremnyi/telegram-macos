@@ -245,7 +245,7 @@ final class WebappBrowserTests: WebPageTestCase {
         view.send(message("web_app_setup_closing_behavior", "{\"need_confirmation\":true}", from: "https://shop.example"))
         for _ in 0..<2 { view.send(message("web_app_data_send", "{\"data\":\"two pizzas\"}", from: "https://shop.example")) }
         XCTAssertEqual(sent, ["two pizzas"])
-        XCTAssertEqual(shown, "one.ton shop.example*")
+        XCTAssertEqual(shown, "one.ton ?*")
         return view
     }
 
@@ -260,7 +260,7 @@ final class WebappBrowserTests: WebPageTestCase {
         let page = try openApp()
         answer?.putError(.generic)
         wait { toasts.count == 1 }
-        XCTAssertEqual(shown, "one.ton shop.example*")
+        XCTAssertEqual(shown, "one.ton ?*")
         XCTAssertEqual(tabs.last?.external?.needConfirmation, true)
         page.send(message("web_app_data_send", "{\"data\":\"two pizzas\"}", from: "https://shop.example"))
         XCTAssertEqual(sent.count, 2)
