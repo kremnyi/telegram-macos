@@ -6,6 +6,7 @@ import InAppSettings
 import InputDataUI
 import IsolatedProcess
 import LockdownMode
+import LoomCore
 import LoomNavigation
 import LoomUI
 import PlatformServices
@@ -170,11 +171,14 @@ final class GalleryWiringTests: XCTestCase {
         try check(screens, openContext())
     }
 
+    private func message(_ media: Media, _ context: StartContext, _ text: String) -> Message {
+        Message(stableId: 1, stableVersion: 0, id: MessageId(peerId: context.peerId, namespace: Namespaces.Message.Cloud, id: 1), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 1, flags: [], tags: [], globalTags: [], localTags: [], customTags: [],
+                forwardInfo: nil, author: nil, text: text, attributes: [], media: [media], peers: SimpleDictionary(), associatedMessages: SimpleDictionary(), associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
+    }
+
     private func open(_ media: Media, _ context: StartContext, _ text: String = "", on screens: ShownWindows) throws -> PortableWindow {
-        let message = Message(stableId: 1, stableVersion: 0, id: MessageId(peerId: context.peerId, namespace: Namespaces.Message.Cloud, id: 1), globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 1, flags: [], tags: [], globalTags: [], localTags: [], customTags: [],
-                              forwardInfo: nil, author: nil, text: text, attributes: [], media: [media], peers: SimpleDictionary(), associatedMessages: SimpleDictionary(), associatedMessageIds: [], associatedMedia: [:], associatedThreadInfo: nil, associatedStories: [:])
         let before = screens.shown.last
-        context.openGallery(.media([media], parent: message))
+        context.openGallery(.media([media], parent: message(media, context, text)))
         XCTAssertTrue(Self.wait(10) { screens.shown.last.map { $0 !== before } ?? false }, "the viewer opens")
         return try XCTUnwrap(screens.shown.last as? PortableWindow)
     }
@@ -192,6 +196,36 @@ final class GalleryWiringTests: XCTestCase {
             for id in 1 ... 2 as ClosedRange<Int64> {
                 XCTAssertTrue(try closes(open(Self.photo(id), context, on: screens)), "photo \(id) closes")
             }
+        }
+    }
+
+    func testAPhotoThatTakesThePlaceOfADeletedOneShowsItsOwnCaption() throws {
+        try withScreens { screens, context in
+            _ = try open(Self.photo(1), context, "First", on: screens)
+            let pager = try XCTUnwrap(viewer).pager
+            XCTAssertTrue(Self.wait(10) { !pager.lockedTransition })
+            func item(_ id: Int, _ text: String) -> MGalleryItem { MGalleryPhotoItem(context, .media(Self.photo(Int64(id)), id, message(Self.photo(Int64(id)), context, text)), pager.contentFrame.size) }
+            func shows(_ text: String, line: UInt = #line) {
+                guard case let .record(caption)? = pager.captionPanel?.view.value(of: "caption"), let sections = caption["sections"]?.asList else { return XCTFail("no caption", line: line) }
+                XCTAssertEqual(pager.selectedItem?.entry.message?.text, text, line: line)
+                let spoken: [String?] = sections.map { if case let .record(section) = $0 { return section["spoken"]?.asString } else { return nil } }
+                XCTAssertEqual(spoken, text.isEmpty ? [] : [text], line: line)
+            }
+            func change(_ deleted: [Int], _ inserted: [(Int, MGalleryItem)] = [], shows text: String, line: UInt = #line) {
+                XCTAssertFalse(pager.merge(with: (deleted: deleted, inserted: inserted, updated: [])), line: line)
+                shows(text, line: line)
+            }
+            change([], [(1, item(2, "Second")), (2, item(3, "Third"))], shows: "First")
+            change([], [(0, item(4, "Before"))], shows: "First")
+            change([0], shows: "First")
+            change([0], shows: "Second")
+            pager.next()
+            shows("Third")
+            pager.prev()
+            shows("Second")
+            change([1], [(1, item(5, ""))], shows: "Second")
+            change([0], shows: "")
+            XCTAssertTrue(pager.merge(with: (deleted: [0], inserted: [], updated: [])))
         }
     }
 
