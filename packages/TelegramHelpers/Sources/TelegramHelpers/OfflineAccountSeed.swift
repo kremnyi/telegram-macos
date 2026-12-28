@@ -113,7 +113,7 @@ public enum OfflineAccountSeed {
         transaction.updatePeersInternal([user(selfId, "Media", "Lab"), user(friendId, "Alice", "Cooper")], update: { _, updated in updated })
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_TABS"] == "1" {
             var config = AppConfiguration.defaultValue
-            config.data = .dictionary(["wallet_available": .bool(true), "news_feed": .string("enabled")])
+            config.data = .dictionary(["dev": .number(1), "wallet_available": .bool(true), "news_feed": .string("enabled")])
             transaction.updatePreferencesEntry(key: PreferencesKeys.appConfiguration) { _ in PreferencesEntry(config) }
             let folders = [(2, "People", [ChatListFilterPeerCategories.contacts, .nonContacts]), (3, "Groups", .groups)].map { id, title, kind in
                 ChatListFilter.filter(id: Int32(id), title: ChatFolderTitle(text: title, entities: [], enableAnimations: false), emoticon: nil, data: ChatListFilterData(
