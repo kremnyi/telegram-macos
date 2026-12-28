@@ -1,18 +1,15 @@
 import Foundation
 import PlatformServices
+import SwiftSignalKit
 
 final class StartShare {
-    struct Files: Equatable {
-        var urls: [URL] = []
-        var problems: [String] = []
-    }
-
     static let pathLimit = 500
 
-    private let warn: (String) -> Void, activate: () -> Void, open: ([URL]) -> Void
+    private let warn: (String) -> Void, activate: () -> Void, inspect: (String) -> String?, seconds: TimeInterval, open: ([URL]) -> Void
 
-    init(warn: @escaping (String) -> Void, activate: @escaping () -> Void = { Platform.current.application.activate(ignoringOtherApps: true) }, open: @escaping ([URL]) -> Void) {
-        (self.warn, self.activate, self.open) = (warn, activate, open)
+    init(warn: @escaping (String) -> Void, activate: @escaping () -> Void = { Platform.current.application.activate(ignoringOtherApps: true) },
+         inspect: @escaping (String) -> String? = { StartShare.problem($0) }, within seconds: TimeInterval = 3, open: @escaping ([URL]) -> Void) {
+        (self.warn, self.activate, self.inspect, self.seconds, self.open) = (warn, activate, inspect, seconds, open)
     }
 
     static func problem(_ path: String, files: FileManager = .default) -> String? {
@@ -24,8 +21,8 @@ final class StartShare {
         return nil
     }
 
-    static func readable(_ paths: [String], files: FileManager = .default) -> Files {
-        var result = Files()
+    static func readable(_ paths: [String], files: FileManager = .default) -> (urls: [URL], problems: [String]) {
+        var result = (urls: [URL](), problems: [String]())
         for path in paths {
             if let problem = Self.problem(path, files: files) { result.problems.append(problem) } else { result.urls.append(URL(fileURLWithPath: path)) }
         }
@@ -34,10 +31,22 @@ final class StartShare {
 
     func receive(_ paths: [String]) {
         if paths.count > Self.pathLimit { warn("Not shared: only the first \(Self.pathLimit) of \(paths.count) files are taken") }
-        let urls = paths.prefix(Self.pathLimit).filter { PlatformShareMessage.isAbsolutePath($0) }.map { URL(fileURLWithPath: $0, isDirectory: false) }
-        guard !urls.isEmpty else { return }
-        activate()
-        open(urls)
+        let paths = Array(paths.prefix(Self.pathLimit))
+        let checks = paths.map { path in
+            deferred { [inspect] in Signal<String?, NoError>.single(inspect(path)) }
+            |> runOn(.concurrentDefaultQueue())
+            |> timeout(seconds, queue: .mainQueue(), alternate: .single("\(path) did not answer in time"))
+        }
+        _ = (combineLatest(checks) |> deliverOnMainQueue).start(next: { [weak self] answers in
+            guard let self else { return }
+            var urls: [URL] = []
+            for (path, problem) in zip(paths, answers) {
+                if let problem { warn("Not shared: \(problem)") } else { urls.append(URL(fileURLWithPath: path, isDirectory: false)) }
+            }
+            guard !urls.isEmpty else { return }
+            activate()
+            open(urls)
+        })
     }
 }
 
