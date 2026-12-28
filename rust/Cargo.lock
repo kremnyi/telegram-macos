@@ -132,6 +132,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "loom-mockups"
+version = "0.1.0"
+dependencies = [
+ "loom-compiler",
+ "loom-strings",
+]
+
+[[package]]
 name = "loom-model-payload"
 version = "0.1.0"
 dependencies = [
@@ -307,6 +315,7 @@ dependencies = [
  "loom-code-editor",
  "loom-compiler",
  "loom-gltf",
+ "loom-mockups",
  "loom-model-payload",
  "loom-numbers",
  "loom-regex",
