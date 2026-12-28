@@ -695,12 +695,13 @@ public final class ChatInteraction {
             }
         }
     }
-    public func showPreviewSender(of picture: Signal<String, NoError>, _ asMedia: Bool, analyticsContext: AnalyticsContext?, journey: AnalyticsMediaJourney?) {
+    public func showPreviewSender(of made: Signal<[URL], NoError>, _ asMedia: Bool, _ caption: Updated_ChatTextInputState? = nil, analyticsContext: AnalyticsContext?, journey: AnalyticsMediaJourney?) {
         journey?.preparing()
         let action = captureDeferredSendAction()
-        _ = (analyticsContext ?? Analytics.shared.unresolvedContext()).preservingPresentation(picture |> deliverOnMainQueue).start(next: { [weak self] path in
+        _ = (analyticsContext ?? Analytics.shared.unresolvedContext()).preservingPresentation(made |> deliverOnMainQueue).start(next: { [weak self] urls in
+            guard !urls.isEmpty else { journey?.fail(.preparation); return }
             guard action.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
-            self?.showPreviewSender([URL(fileURLWithPath: path)], asMedia, nil, analyticsContext: analyticsContext, journey: journey)
+            self?.showPreviewSender(urls, asMedia, caption, analyticsContext: analyticsContext, journey: journey)
         })
     }
     public var setChatMessageAutoremoveTimeout:(Int32?)->Void = {_ in}

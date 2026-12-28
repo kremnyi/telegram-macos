@@ -2018,13 +2018,9 @@ private final class PreviewSenderSession {
         let result = InputPasteboardParser.canProccessPasteboard(pasteboard, context: context)
         let pasteRtf: () -> Bool = { [weak self] in
             guard let self, !self.pendingActions.isClosed, !self.sent else { return false }
-            if let data = pasteboard.data(forType: PlatformPasteboardType("TelegramTextPboardType")) {
-                let decoder = AdaptedPostboxDecoder()
-                if let decoded = try? decoder.decode(ChatTextInputState.self, from: data) {
-                    let state = decoded.unique(isPremium: self.context.isPremium)
-                    _ = self.draft.appendText(state.textInputState())
-                    return true
-                }
+            if let data = pasteboard.data(forType: PlatformPasteboardType("TelegramTextPboardType")), let decoded = try? AdaptedPostboxDecoder().decode(ChatTextInputState.self, from: data) {
+                _ = self.draft.appendText(decoded.unique(isPremium: self.context.isPremium).textInputState())
+                return true
             }
             if let imported = InputPasteboardParser.richText(pasteboard) {
                 self.richTextImportDisposable.paste(imported, interaction: self.draft) { [weak self] paste, insert in

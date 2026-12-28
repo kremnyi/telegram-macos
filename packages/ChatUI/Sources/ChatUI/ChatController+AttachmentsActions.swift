@@ -38,7 +38,7 @@ extension ChatController {
                         case let .image(image): putToTemp(image: image)
                         case let .photo(data): putToTemp(imageData: data)
                         }
-                        self.chatInteraction.showPreviewSender(of: file, true, analyticsContext: analyticsContext, journey: journey)
+                        self.chatInteraction.showPreviewSender(of: file |> map { [URL(fileURLWithPath: $0)] }, true, analyticsContext: analyticsContext, journey: journey)
                     } else {
                         journey?.discard()
                     }

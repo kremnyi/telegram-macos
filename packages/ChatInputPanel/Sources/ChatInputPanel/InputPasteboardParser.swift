@@ -16,6 +16,16 @@ import ChatHistoryModel
 import ChatModeTypes
 import InputDataUI
 
+public extension ChatDocumentPasteCoordinator {
+    func paste(_ text: Signal<RichTextPaste, NoError>, into chat: ChatInteraction, analyticsContext: AnalyticsContext? = nil) {
+        paste(text, interaction: chat) { [weak chat] paste, insert in
+            guard let chat, !paste.attachments.isEmpty else { return insert(paste.state) }
+            let journey = analyticsContext.flatMap { chat.makeMediaAnalyticsJourney(context: $0, entry: .clipboard, mode: .media) }
+            chat.showPreviewSender(of: prepareTextAttachments(paste.attachments.map { ($0.data, $0.filename) }), true, paste.state, analyticsContext: analyticsContext, journey: journey)
+        }
+    }
+}
+
 public enum InputPasteboardParser {
     public static func richText(_ pasteboard: PlatformPasteboard) -> Signal<RichTextPaste, NoError>? {
         let formats: [(PlatformPasteboardType, DocumentTextFormat)] = [(.rtfd, .rtfd), (.rtf, .rtf), (.html, .html)]

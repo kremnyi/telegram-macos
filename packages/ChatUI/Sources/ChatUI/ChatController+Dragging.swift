@@ -43,7 +43,7 @@ extension ChatController {
                         return true
                     })
                 }
-                self.chatInteraction.showPreviewSender(of: putToTemp(imageData: data), asMedia, analyticsContext: analyticsContext, journey: journey)
+                self.chatInteraction.showPreviewSender(of: putToTemp(imageData: data) |> map { [URL(fileURLWithPath: $0)] }, asMedia, analyticsContext: analyticsContext, journey: journey)
             }
         }
 
