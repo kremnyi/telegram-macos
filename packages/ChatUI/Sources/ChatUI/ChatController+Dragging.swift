@@ -20,7 +20,7 @@ extension ChatController {
         let dropAction = self.chatInteraction.captureDeferredSendAction()
 
         let editsMedia = chatInteraction.presentation.interfaceState.editState?.canEditMedia == true
-        let urls = files.map { URL(fileURLWithPath: $0) }, rights = files.isEmpty ? [[.banSendPhotos, .banSendFiles]] : files.map(possibleSendingRights)
+        let urls = files.map { URL(fileURLWithPath: $0, isDirectory: false) }, rights = files.isEmpty ? [[.banSendPhotos, .banSendFiles]] : files.map(possibleSendingRights)
 
         func drop(asMedia: Bool) -> (PlatformPasteboard) -> Void {
             { [weak self] board in

@@ -2261,7 +2261,7 @@ public enum StoryViewerLoomLibrary {
                 journey?.restrict(to: origin)
                 let presentation = origin.beginPresentation()
                 defer { presentation.end() }
-                chatSession.showPreviewSender(result.map { URL(fileURLWithPath: $0) }, asMedia, nil, analyticsContext: origin, journey: journey)
+                chatSession.showPreviewSender(result.map { URL(fileURLWithPath: $0, isDirectory: false) }, asMedia, nil, analyticsContext: origin, journey: journey)
             })
         }
     }

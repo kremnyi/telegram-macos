@@ -93,7 +93,7 @@ extension ChatController {
             guard let self else { journey?.discard(); return }
             guard selectionAction.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
             guard let result else { journey?.discard(); return }
-            self.chatInteraction.showPreviewSender(result.map { URL(fileURLWithPath: $0) }, asMedia, nil, analyticsContext: analyticsContext, journey: journey)
+            self.chatInteraction.showPreviewSender(result.map { URL(fileURLWithPath: $0, isDirectory: false) }, asMedia, nil, analyticsContext: analyticsContext, journey: journey)
         })
     }
 }

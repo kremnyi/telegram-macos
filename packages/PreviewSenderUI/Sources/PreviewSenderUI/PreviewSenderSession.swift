@@ -414,7 +414,7 @@ private final class PreviewSenderSession {
     private let editorDisposable = MetaDisposable()
     private let renderCancelDisposable = MetaDisposable()
     private let sendCheckDisposable = MetaDisposable()
-    private let senderOptionsDisposable = MetaDisposable()
+    private let senderOptionsDisposable = MetaDisposable(), filesQueue = Queue(name: "PreviewSender.files", qos: .userInitiated)
     private let appFilePromoteDisposable = MetaDisposable()
     private var promotedAppFileUrls: [URL] = []
 
@@ -425,7 +425,7 @@ private final class PreviewSenderSession {
     private var attachments: PreviewSenderAttachments
     private var _urls: [URL] { attachments.urls }
     private var sendingState: PreviewSenderSendingState { get { attachments.state } set { attachments.state = newValue } }
-    private var senderOptionsCache: (key: [String], value: [PreviewOptions])?
+    private var senderOptionsCache: (urls: [URL], value: [PreviewOptions], canCollage: Bool)?
     private var senderOptionsPending = false
     private var editedVideos: [URL: Any] = [:]
     private let archiveReadiness = PreviewSenderArchiveReadiness()
@@ -862,7 +862,7 @@ private final class PreviewSenderSession {
 
         prepareSenderOptions(_urls) { [weak self] options in
             guard let self else { return }
-            guard let state = self.policy.initial(asMedia: self.asMedia, onlyMedia: options == [.media], canCollage: canCollagesFromUrl(self._urls),
+            guard let state = self.policy.initial(asMedia: self.asMedia, onlyMedia: options == [.media], canCollage: self.canCollage,
                 wantsCollage: FastSettings.isNeedCollage, slowMode: self.chat.presentation.slowMode != nil, count: self._urls.count) else { return }
             self.sendingState = state
             self.submitMediaRequest()
@@ -975,42 +975,23 @@ private final class PreviewSenderSession {
         }
     }
 
-    private func senderOptionsKey(_ urls: [URL]) -> [String] {
-        urls.map { url -> String in
-            guard let version = Platform.current.regularFiles.version(ofFile: url.path) else {
-                return "\(url.path)|missing"
-            }
-            return "\(url.path)|\(version.size)|\(version.stamp)"
-        }
+    private func cachedSenderOptions(_ urls: [URL]) -> [PreviewOptions] {
+        senderOptionsCache.flatMap { $0.urls == urls ? $0.value : nil } ?? [.file]
     }
 
-    private func cachedSenderOptions(_ urls: [URL]) -> [PreviewOptions] {
-        guard let cached = senderOptionsCache, cached.key == senderOptionsKey(urls) else { return [.file] }
-        return cached.value
-    }
+    private var canCollage: Bool { senderOptionsCache?.canCollage ?? true }
 
     private func prepareSenderOptions(_ urls: [URL], completion: @escaping ([PreviewOptions]) -> Void) {
-        let key = senderOptionsKey(urls)
-        if let cached = senderOptionsCache, cached.key == key {
-            senderOptionsDisposable.set(nil)
-            senderOptionsPending = false
-            completion(cached.value)
-            return
-        }
         senderOptionsPending = true
         publishStateIfReady()
-        let options: Signal<[PreviewOptions], NoError> = Signal { subscriber in
-            subscriber.putNext(takeSenderOptions(for: urls))
+        let options = Signal<([PreviewOptions], Bool), NoError> { subscriber in
+            subscriber.putNext((takeSenderOptions(for: urls), canCollagesFromUrl(urls)))
             subscriber.putCompletion()
             return EmptyDisposable
-        } |> runOn(prepareQueue) |> deliverOnMainQueue
-        senderOptionsDisposable.set(options.start(next: { [weak self] value in
+        } |> runOn(filesQueue) |> deliverOnMainQueue
+        senderOptionsDisposable.set(options.start(next: { [weak self] value, canCollage in
             guard let self, !self.pendingActions.isClosed, !self.sent, self._urls == urls else { return }
-            guard self.senderOptionsKey(urls) == key else {
-                self.prepareSenderOptions(urls, completion: completion)
-                return
-            }
-            self.senderOptionsCache = (key: key, value: value)
+            self.senderOptionsCache = (urls, value, canCollage)
             self.senderOptionsPending = false
             self.publishStateIfReady()
             completion(value)
@@ -1026,7 +1007,7 @@ private final class PreviewSenderSession {
     }
 
     private func reconciledCollage(_ state: PreviewSenderSendingState, options: [PreviewOptions]) -> PreviewSenderSendingState {
-        policy.reconciled(state, canCollage: canCollagesFromUrl(_urls), onlyMedia: options == [.media])
+        policy.reconciled(state, canCollage: canCollage, onlyMedia: options == [.media])
     }
 
     @discardableResult
@@ -1137,7 +1118,7 @@ private final class PreviewSenderSession {
         let current = capturePendingAction()
         FeatureFilePanelsHooks.filePanel(allowMultiple: key == nil, for: context.window, analyticsContext: analyticsContext) { [weak self] paths in
             guard let self, let paths, !paths.isEmpty, current(), self.canAcceptAdditionalMedia() else { return }
-            self.pick(paths.map { URL(fileURLWithPath: $0) }) { [weak self] urls in
+            self.pick(paths.map { URL(fileURLWithPath: $0, isDirectory: false) }) { [weak self] urls in
                 guard let self, let url = urls.first else { return }
                 guard let key else { return self.insertAdditionUrls(urls, route: .addPicker) }
                 guard !self.renderWait.isRendering, let old = self._urls.first(where: { self.attachmentEdits.key($0) == key }), !self._urls.contains(url) else { return }
@@ -1151,7 +1132,7 @@ private final class PreviewSenderSession {
         let dropAction = heldDrop
         heldDrop = nil
         guard !pendingActions.isClosed, !sent, canAcceptAdditionalMedia(), !paths.isEmpty, dropAction?.takeIfCurrent() == true else { return }
-        pick(paths.map { URL(fileURLWithPath: $0) }) { [weak self] urls in
+        pick(paths.map { URL(fileURLWithPath: $0, isDirectory: false) }) { [weak self] urls in
             if !urls.isEmpty { self?.insertAdditionUrls(urls, route: .addDrop) }
         }
     }
@@ -1654,7 +1635,7 @@ private final class PreviewSenderSession {
             let resource = (media as? TelegramMediaFile)?.resource
             let path = (resource as? LocalFileReferenceMediaResource)?.localFilePath ?? (resource as? LocalPathMediaResource)?.path
             // An edited video that is still rendering has no file yet.
-            return path.flatMap { PendingVideoRenders.shared.info(for: $0) == nil ? (URL(fileURLWithPath: $0), (resource as? LocalFileReferenceMediaResource)?.size) : nil }
+            return path.flatMap { PendingVideoRenders.shared.info(for: $0) == nil ? (URL(fileURLWithPath: $0, isDirectory: false), (resource as? LocalFileReferenceMediaResource)?.size) : nil }
         }
         if !checked.isSuperset(of: sources.map(\.0)) {
             return checkBeforeSend(sources) { [weak self] sent in
@@ -2246,7 +2227,7 @@ private final class PreviewSenderSession {
         var snapshot = PreviewSenderSnapshot(sendingState)
         (snapshot.ready, snapshot.isAppFile, snapshot.acceptsMoreMedia) = (isReady, isAppFile, !sent && canAcceptAdditionalMedia())
         (snapshot.canMedia, snapshot.mediaOnlyOptions) = (options.contains(.media), options == [.media])
-        snapshot.urlsCanCollage = !isAppFile && canCollagesFromUrl(_urls)
+        snapshot.urlsCanCollage = !isAppFile && canCollage
         snapshot.spoilerAttachments = canHideAttachments && mediaState.urls.count == medias.count ? zip(mediaState.urls, medias).compactMap { url, media -> PreviewSenderSnapshot.Spoiler? in
             sendingState.canHaveSpoiler(media) ? PreviewSenderSnapshot.Spoiler(id: attachmentEdits.key(url), isHidden: sendingState.isSpoiler(url)) : nil
         } : []

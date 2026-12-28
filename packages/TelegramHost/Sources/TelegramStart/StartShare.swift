@@ -34,7 +34,7 @@ final class StartShare {
 
     func receive(_ paths: [String]) {
         if paths.count > Self.pathLimit { warn("Not shared: only the first \(Self.pathLimit) of \(paths.count) files are taken") }
-        let urls = paths.prefix(Self.pathLimit).filter { PlatformShareMessage.isAbsolutePath($0) }.map { URL(fileURLWithPath: $0) }
+        let urls = paths.prefix(Self.pathLimit).filter { PlatformShareMessage.isAbsolutePath($0) }.map { URL(fileURLWithPath: $0, isDirectory: false) }
         guard !urls.isEmpty else { return }
         activate()
         open(urls)
