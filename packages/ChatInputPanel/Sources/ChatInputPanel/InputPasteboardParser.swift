@@ -13,7 +13,7 @@ import TelegramContext
 import TelegramUtils
 import TelegramMedia
 import ChatHistoryModel
-import ChatModeTypes
+import AppAnalytics; import ChatModeTypes
 import InputDataUI
 
 public extension ChatDocumentPasteCoordinator {
