@@ -413,6 +413,7 @@ private final class PreviewSenderSession {
     private let chatComposer: Bool
     private let editorDisposable = MetaDisposable()
     private let renderCancelDisposable = MetaDisposable()
+    private let sendCheckDisposable = MetaDisposable()
     private let senderOptionsDisposable = MetaDisposable()
     private let appFilePromoteDisposable = MetaDisposable()
     private var promotedAppFileUrls: [URL] = []
@@ -519,7 +520,7 @@ private final class PreviewSenderSession {
         self.appFile = appFile
         self.asMedia = appFile != nil ? true : asMedia
         self.caption = appFile != nil ? nil : caption
-        self.attachments = PreviewSenderAttachments(appFile != nil ? [] : urls.filter { FileManager.default.fileExists(atPath: $0.path) }, state: .init(mode: .file))
+        self.attachments = PreviewSenderAttachments(appFile != nil ? [] : urls, state: .init(mode: .file))
         self.emojies = AppActions.perform(.previewSenderMakeEmojies, context, presentation ?? theme) ?? nil
         let captionSize = CGSize(width: 202, height: 34)
         self.textView = InputEditingSession(size: captionSize)
@@ -1136,12 +1137,13 @@ private final class PreviewSenderSession {
         let current = capturePendingAction()
         FeatureFilePanelsHooks.filePanel(allowMultiple: key == nil, for: context.window, analyticsContext: analyticsContext) { [weak self] paths in
             guard let self, let paths, !paths.isEmpty, current(), self.canAcceptAdditionalMedia() else { return }
-            let urls = self.attachableFiles(paths)
-            guard let url = urls.first else { return }
-            guard let key else { return self.insertAdditionUrls(urls, route: .addPicker) }
-            guard !self.renderWait.isRendering, let old = self._urls.first(where: { self.attachmentEdits.key($0) == key }), !self._urls.contains(url) else { return }
-            if self.editedVideos.removeValue(forKey: old) != nil { PendingVideoRenders.shared.cancel(path: old.path) }
-            self.updateAttachments { $0.replace(old, with: url, keepsPreview: false) }
+            self.pick(paths.map { URL(fileURLWithPath: $0) }) { [weak self] urls in
+                guard let self, let url = urls.first else { return }
+                guard let key else { return self.insertAdditionUrls(urls, route: .addPicker) }
+                guard !self.renderWait.isRendering, let old = self._urls.first(where: { self.attachmentEdits.key($0) == key }), !self._urls.contains(url) else { return }
+                if self.editedVideos.removeValue(forKey: old) != nil { PendingVideoRenders.shared.cancel(path: old.path) }
+                self.updateAttachments { $0.replace(old, with: url, keepsPreview: false) }
+            }
         }
     }
 
@@ -1149,16 +1151,17 @@ private final class PreviewSenderSession {
         let dropAction = heldDrop
         heldDrop = nil
         guard !pendingActions.isClosed, !sent, canAcceptAdditionalMedia(), !paths.isEmpty, dropAction?.takeIfCurrent() == true else { return }
-        let urls = attachableFiles(paths)
-        if !urls.isEmpty { insertAdditionUrls(urls, route: .addDrop) }
+        pick(paths.map { URL(fileURLWithPath: $0) }) { [weak self] urls in
+            if !urls.isEmpty { self?.insertAdditionUrls(urls, route: .addDrop) }
+        }
     }
 
-    private func attachableFiles(_ paths: [String]) -> [URL] {
-        var rejectedSize: Int64?
-        let readable = readableFiles(paths.map { URL(fileURLWithPath: $0) }) { [context] in LoomAppUI.infoAbove($0, for: context.window) }
-        let urls = sendableFiles(readable, context: context) { rejectedSize = $0 }
-        if let rejectedSize { AppActions.perform(.featureShowFileLimit, context, rejectedSize) }
-        return urls
+    private func pick(_ urls: [URL], then: @escaping ([URL]) -> Void) {
+        let chatAction = chat.captureDeferredSendAction()
+        draft.pickFiles(urls) { [weak self] urls in
+            guard let self, !self.pendingActions.isClosed, !self.sent, chatAction.takeIfCurrent() else { return }
+            then(urls)
+        }
     }
 
     private func capturePendingAction() -> () -> Bool {
@@ -1175,6 +1178,10 @@ private final class PreviewSenderSession {
     private func startRenderingEdit(cancel: @escaping () -> Void) {
         renderWait.start()
         publishStateIfReady()
+        offerRenderCancel(cancel)
+    }
+
+    private func offerRenderCancel(_ cancel: @escaping () -> Void) {
         renderCancelDisposable.set((Signal<Void, NoError>.single(Void()) |> delay(2.0, queue: .mainQueue())).start(next: { [weak self] in
             guard let self, self.renderWait.offerCancel(cancel) else { return }
             self.publishStateIfReady()
@@ -1613,7 +1620,7 @@ private final class PreviewSenderSession {
         return input.attributes.isEmpty ? ChatTextInputState(inputText: input.inputText.trimmed) : input
     }
 
-    private func executeSend(event: String, silent: Bool, atDate: ChatInteraction.Schedule?, asSpoiler: Bool?, via: AnalyticsMediaJourney.Spec.SubmitVia, call: LoomCall) {
+    private func executeSend(event: String, silent: Bool, atDate: ChatInteraction.Schedule?, asSpoiler: Bool?, via: AnalyticsMediaJourney.Spec.SubmitVia, call: LoomCall, checked: Set<URL> = []) {
         guard !pendingActions.isClosed, !sent, !senderOptionsPending else { return }
         guard validateSendSource() else { return call.send(event, lostSource) }
 
@@ -1643,14 +1650,18 @@ private final class PreviewSenderSession {
                 chat.presentation.sendRefusal(for: item.map { medias[$0] }, cachedData: boosts.flatMap { (cachedData as? CachedChannelData)?.withUpdatedAppliedBoosts($0) })
             })
         if let refusal { return refuse(refusal, event: event, call: call) }
-        let sources = medias.compactMap { media -> URL? in
+        let sources = medias.compactMap { media -> (URL, Int64?)? in
             let resource = (media as? TelegramMediaFile)?.resource
             let path = (resource as? LocalFileReferenceMediaResource)?.localFilePath ?? (resource as? LocalPathMediaResource)?.path
             // An edited video that is still rendering has no file yet.
-            return path.flatMap { PendingVideoRenders.shared.info(for: $0) == nil ? URL(fileURLWithPath: $0) : nil }
+            return path.flatMap { PendingVideoRenders.shared.info(for: $0) == nil ? (URL(fileURLWithPath: $0), (resource as? LocalFileReferenceMediaResource)?.size) : nil }
         }
-        if readableFiles(sources, refused: { [context] in LoomAppUI.infoAbove($0, for: context.window) }).count < sources.count {
-            return refuse(.preparing, event: event, call: call)
+        if !checked.isSuperset(of: sources.map(\.0)) {
+            return checkBeforeSend(sources) { [weak self] sent in
+                guard let self else { return }
+                if let sent { return self.executeSend(event: event, silent: silent, atDate: atDate, asSpoiler: asSpoiler, via: via, call: call, checked: sent) }
+                self.refuse(.preparing, event: event, call: call)
+            }
         }
         let additionalMessage = check.sendsTextApart ? input : nil
         if additionalMessage != nil { input = ChatTextInputState() }
@@ -1705,6 +1716,26 @@ private final class PreviewSenderSession {
             if submissionAction() { journey?.discard() }
         })
         call.send(event, [.string("confirmPayment"), .record(["messages": .int(payment.messages), "stars": .int(payment.stars)])])
+    }
+
+    private func checkBeforeSend(_ sources: [(url: URL, size: Int64?)], then: @escaping (Set<URL>?) -> Void) {
+        let work = MetaDisposable(), current = pendingActions.capture()
+        renderWait.start()
+        renderWait.hold { if current() { then(Set(sources.map(\.url))) } }
+        offerRenderCancel { [weak self] in
+            work.dispose()
+            self?.finishRenderingEdit(applied: false)
+        }
+        sendCheckDisposable.set(work)
+        work.set((pickedFiles(sources.map(\.url)) |> deliverOnMainQueue).start(next: { [weak self] files in
+            guard let self else { return }
+            let changed = zip(sources, files).filter { source, file in file == nil || source.size.map { $0 != file?.size } == true }.map(\.0.url)
+            self.finishRenderingEdit(applied: changed.isEmpty)
+            guard !changed.isEmpty else { return }
+            LoomAppUI.infoAbove(unreadableFilesText(changed), for: self.context.window)
+            then(nil)
+        }))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.publishStateIfReady() }
     }
 
     private func refuse(_ refusal: PreviewSenderSendCheck.Refusal, event: String, call: LoomCall) {
@@ -1916,6 +1947,8 @@ private final class PreviewSenderSession {
         attachmentEdits.close()
         editorDisposable.dispose()
         renderCancelDisposable.dispose()
+        sendCheckDisposable.dispose()
+        draft.filePicks.cancel()
         senderOptionsDisposable.dispose()
         appFilePromoteDisposable.dispose()
         if let pending = agentCaption {
@@ -1929,6 +1962,7 @@ private final class PreviewSenderSession {
             }
             promotedAppFileUrls.removeAll()
             analyticsMediaJourney?.discard()
+            let typed = chat.presentation.interfaceState.inputState
             chat.update { [temporaryInputState, messageEffect] in
                 $0.updatedInterfaceState { (temporaryInputState.map($0.withUpdatedInputState) ?? $0).withUpdatedMessageEffect(messageEffect) }
             }
@@ -1936,6 +1970,7 @@ private final class PreviewSenderSession {
                 let input = textView.interactions.presentation.textInputState()
                 chat.update { $0.withUpdatedEffectiveInputState(input) }
             }
+            if temporaryInputState != nil, !typed.inputText.isEmpty { chat.appendText(typed.textInputState()) }
             chat.cancelSendWindow()
             for resource in cachedArchiveResources {
                 archiver.remove(.resource(resource))
@@ -2011,13 +2046,19 @@ private final class PreviewSenderSession {
         }
 
         if !result {
-            receivePasteURLs(InputPasteboardParser.getPasteboardUrls(pasteboard, context: context), completion: { [weak self] urls in
+            let insert: ([URL]) -> Void = { [weak self] urls in
                 if urls.isEmpty {
                     _ = pasteRtf()
                 } else {
                     self?.insertAdditionUrls(urls, route: .addPaste)
                 }
-            })
+            }
+            let files = pasteboard.pasteboardItems.compactMap(\.fileURL)
+            if files.isEmpty {
+                receivePasteURLs(InputPasteboardParser.pastedImage(pasteboard, context: context), completion: insert)
+            } else {
+                pick(files, then: insert)
+            }
         } else if pasteRtf() {
             return true
         }
@@ -2271,6 +2312,12 @@ public final class AttachmentComposer: LoomBoundLibrary, LoomAppDataHost {
         if let journey { session.analyticsMediaJourney = journey }
         _ = session.bindSendSourceValidation(validate)
         return preview
+    }
+
+    public static func add(_ urls: [URL], toWindowOf chat: ChatInteraction) -> Bool {
+        guard let open = LoomModals.controllers(in: chat.context.window).lazy.compactMap({ session(for: $0) }).first(where: { $0.chat === chat && !$0.sent }) else { return false }
+        open.insertAdditionUrls(urls, route: .addPaste)
+        return true
     }
 
     public static func attachJourney(_ journey: AnalyticsMediaJourney, to controller: AnyObject) {
