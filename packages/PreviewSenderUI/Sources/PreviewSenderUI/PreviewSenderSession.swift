@@ -436,7 +436,7 @@ private final class PreviewSenderSession {
     private var agentCaptionToken = 0
     private var childGuard: (() -> Bool)?
     private var paymentConfirmation: (context: AnalyticsContext, result: (ConfirmResult) -> Void, cancelled: () -> Void, dismissed: () -> Void)?
-    private var sent = false
+    fileprivate var sent = false
     private var heldDrop: ChatDeferredSendAction?
     private var closedDueToEmpty = false
     private var cleanedUp = false
