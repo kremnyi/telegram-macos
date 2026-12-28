@@ -9,11 +9,10 @@ final class StartShare {
 
     static let pathLimit = 500
 
-    private let warn: (String) -> Void, activate: () -> Void, inspect: (String) -> String?, seconds: TimeInterval, queue: DispatchQueue, open: ([URL]) -> Void
+    private let warn: (String) -> Void, activate: () -> Void, open: ([URL]) -> Void
 
-    init(warn: @escaping (String) -> Void, activate: @escaping () -> Void = { Platform.current.application.activate(ignoringOtherApps: true) },
-         inspect: @escaping (String) -> String? = { StartShare.problem($0) }, within seconds: TimeInterval = 3, queue: DispatchQueue = .global(qos: .userInitiated), open: @escaping ([URL]) -> Void) {
-        (self.warn, self.activate, self.inspect, self.seconds, self.queue, self.open) = (warn, activate, inspect, seconds, queue, open)
+    init(warn: @escaping (String) -> Void, activate: @escaping () -> Void = { Platform.current.application.activate(ignoringOtherApps: true) }, open: @escaping ([URL]) -> Void) {
+        (self.warn, self.activate, self.open) = (warn, activate, open)
     }
 
     static func problem(_ path: String, files: FileManager = .default) -> String? {
@@ -33,43 +32,9 @@ final class StartShare {
         return result
     }
 
-    private final class Answers: @unchecked Sendable {
-        private let lock = NSLock()
-        private var stored: [String??]
-        init(count: Int) { stored = Array(repeating: nil, count: count) }
-        func set(_ index: Int, _ problem: String?) { lock.lock(); stored[index] = .some(problem); lock.unlock() }
-        var all: [String??] { lock.lock(); defer { lock.unlock() }; return stored }
-    }
-
     func receive(_ paths: [String]) {
         if paths.count > Self.pathLimit { warn("Not shared: only the first \(Self.pathLimit) of \(paths.count) files are taken") }
-        let paths = Array(paths.prefix(Self.pathLimit)), answers = Answers(count: paths.count), group = DispatchGroup(), inspect = self.inspect
-        for (index, path) in paths.enumerated() {
-            group.enter()
-            queue.async {
-                answers.set(index, inspect(path))
-                group.leave()
-            }
-        }
-        var isDone = false
-        let finish = { [weak self] in
-            guard !isDone else { return }
-            isDone = true
-            self?.arrived(paths, answers.all)
-        }
-        group.notify(queue: .main, execute: finish)
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: finish)
-    }
-
-    private func arrived(_ paths: [String], _ answers: [String??]) {
-        var urls: [URL] = []
-        for (path, answer) in zip(paths, answers) {
-            switch answer {
-            case .none: warn("Not shared: \(path) did not answer in time")
-            case let .some(problem?): warn("Not shared: \(problem)")
-            case .some(nil): urls.append(URL(fileURLWithPath: path))
-            }
-        }
+        let urls = paths.prefix(Self.pathLimit).filter { PlatformShareMessage.isAbsolutePath($0) }.map { URL(fileURLWithPath: $0) }
         guard !urls.isEmpty else { return }
         activate()
         open(urls)

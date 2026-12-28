@@ -43,16 +43,7 @@ extension ChatController {
                         return true
                     })
                 }
-                journey?.preparing()
-                let preparedAction = self.chatInteraction.captureDeferredSendAction()
-                _ = analyticsContext.preservingPresentation(putToTemp(imageData: data) |> deliverOnMainQueue).start(next: { [weak self] path in
-                    guard let self else {
-                        journey?.discard()
-                        return
-                    }
-                    guard preparedAction.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
-                    self.chatInteraction.showPreviewSender([URL(fileURLWithPath: path)], asMedia, nil, analyticsContext: analyticsContext, journey: journey)
-                })
+                self.chatInteraction.showPreviewSender(of: putToTemp(imageData: data), asMedia, analyticsContext: analyticsContext, journey: journey)
             }
         }
 

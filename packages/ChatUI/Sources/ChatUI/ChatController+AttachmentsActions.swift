@@ -34,21 +34,11 @@ extension ChatController {
                     }
                     guard selectionAction.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
                     if let picture {
-                        journey?.preparing()
-                        let preparedAction = self.chatInteraction.captureDeferredSendAction()
                         let file = switch picture {
                         case let .image(image): putToTemp(image: image)
                         case let .photo(data): putToTemp(imageData: data)
                         }
-                        let signal = file |> deliverOnMainQueue
-                        _ = (analyticsContext ?? Analytics.shared.unresolvedContext()).preservingPresentation(signal).start(next: { [weak self] path in
-                            guard let self else {
-                                journey?.discard()
-                                return
-                            }
-                            guard preparedAction.takeIfCurrent(onInvalidated: { journey?.discard() }) else { return }
-                            self.chatInteraction.showPreviewSender([URL(fileURLWithPath: path)], true, nil, analyticsContext: analyticsContext, journey: journey)
-                        })
+                        self.chatInteraction.showPreviewSender(of: file, true, analyticsContext: analyticsContext, journey: journey)
                     } else {
                         journey?.discard()
                     }

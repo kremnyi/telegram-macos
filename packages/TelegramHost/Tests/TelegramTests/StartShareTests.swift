@@ -169,28 +169,12 @@ final class StartShareTests: XCTestCase {
     }
 
     func testOnlyAListWithAFileBringsTheWindowForward() throws {
-        let a = try make("a.txt"), b = try make("b.txt"), gone = work.appendingPathComponent("gone.txt").path
-        var activated = 0, warnings: [String] = [], got: [[String]] = []
-        let share = StartShare(warn: { warnings.append($0) }, activate: { activated += 1 }) { got.append($0.map(\.path)) }
-        [[gone], [a, gone], [b]].forEach(share.receive)
-        XCTAssertTrue(wait { got.count == 2 && warnings.count == 2 })
-        XCTAssertEqual(Set(got), [[a], [b]], "two lists may be looked at in either order")
+        let a = try make("a.txt"), gone = work.appendingPathComponent("gone.txt").path
+        var activated = 0, got: [[String]] = []
+        let share = StartShare(warn: { XCTFail($0) }, activate: { activated += 1 }) { got.append($0.map(\.path)) }
+        [[], ["relative.txt"], [a, gone], [gone]].forEach(share.receive)
+        XCTAssertEqual(got, [[a, gone], [gone]], "the chat looks at the files and names one that it can't read")
         XCTAssertEqual(activated, 2)
-        XCTAssertEqual(Set(warnings), ["Not shared: \(gone) does not exist"])
-    }
-
-    func testAPathThatDoesNotAnswerFreezesNothingAndIsGivenUp() throws {
-        let a = try make("a.txt"), stuck = DispatchSemaphore(value: 0), hanging = work.appendingPathComponent("on-a-dead-drive").path
-        defer { stuck.signal() }
-        var warnings: [String] = [], got: [[String]] = []
-        let share = StartShare(warn: { warnings.append($0) }, activate: {}, inspect: { $0 == hanging ? (stuck.wait(timeout: .now() + 30) == .success ? nil : "never") : StartShare.problem($0) }, within: 0.5) { got.append($0.map(\.path)) }
-        let begin = Date()
-        share.receive([hanging, a])
-        XCTAssertLessThan(Date().timeIntervalSince(begin), 0.2, "receive must not wait for the paths")
-        XCTAssertTrue(wait { !got.isEmpty })
-        XCTAssertEqual(got, [[a]])
-        XCTAssertGreaterThan(Date().timeIntervalSince(begin), 0.4, "the time to answer is waited for")
-        XCTAssertEqual(warnings, ["Not shared: \(hanging) did not answer in time"])
     }
 
     func testOnlyTheFirstFilesOfAVeryLongListAreLookedAt() throws {
@@ -198,7 +182,6 @@ final class StartShareTests: XCTestCase {
         var warnings: [String] = [], got: [[String]] = []
         let share = StartShare(warn: { warnings.append($0) }, activate: {}) { got.append($0.map(\.path)) }
         share.receive(Array(repeating: a, count: StartShare.pathLimit + 5))
-        XCTAssertTrue(wait { !got.isEmpty })
         XCTAssertEqual(got.first?.count, StartShare.pathLimit)
         XCTAssertEqual(warnings, ["Not shared: only the first \(StartShare.pathLimit) of \(StartShare.pathLimit + 5) files are taken"])
     }
