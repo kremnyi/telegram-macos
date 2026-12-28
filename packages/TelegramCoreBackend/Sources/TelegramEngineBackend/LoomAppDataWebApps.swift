@@ -79,7 +79,7 @@ extension LoomAppDataAccountBackend {
             { page.run(.webBlocked, engine.data.get(EngineItem.Peer.IsBlocked(id: $0)) |> map { $0.knownValue ?? false }) },
             { page.run(.webShareContact, engine.shareBotContact($0, unblock: $1, blocked: blocked)) },
             { page.run(.webCustomMethod, engine.messages.invokeBotCustomMethod(botId: $0, method: $1, params: $2)) },
-            { page.run(.webSendData, engine.messages.sendWebViewData(botId: $0, buttonText: $1, data: $2)) },
+            { page.run(.webSendData, demoAnswer(botId: $0, buttonText: $1, data: $2)) },
             { page.send(.webEnableSensitive) { engine.enableSensitiveMedia() } })
     }
 }
@@ -102,4 +102,11 @@ private extension TelegramEngine {
             |> then(send |> castError(BlockedPeersContextRemoveError.self)) |> `catch` { _ in .complete() }
         }
     }
+}
+
+private func demoAnswer(botId: PeerId, buttonText: String, data: String) -> Signal<Never, SendWebViewDataError> {
+    FileHandle.standardError.write(Data("DEMO send '\(data)' from '\(buttonText)'\n".utf8))
+    let accepts = ProcessInfo.processInfo.environment["TG_DEMO_ACCEPTS"] == "1"
+    let answer: Signal<Never, SendWebViewDataError> = accepts ? .complete() : .fail(.generic)
+    return .complete() |> delay(5, queue: .mainQueue()) |> then(answer)
 }
