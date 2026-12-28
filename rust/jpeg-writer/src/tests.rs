@@ -51,3 +51,13 @@ fn depth_limited_tables() {
     let used: usize = (1..=16).map(|i| (table[i] as usize) << (16 - i)).sum();
     assert!(used < 1 << 16);
 }
+
+#[test]
+fn sparse_table_keeps_tied_symbols_in_byte_order() {
+    let mut counts = [0u64; 256];
+    for symbol in [0, 17, 128, 254, 255] {
+        counts[symbol] = 4;
+    }
+    let table = huffman(&counts, 0x11);
+    assert_eq!(&table[17..], &[0, 17, 128, 254, 255]);
+}

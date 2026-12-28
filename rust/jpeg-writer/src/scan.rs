@@ -222,6 +222,7 @@ pub fn huffman<T: Copy + Into<u64>>(counts: &[T], id: u8) -> Vec<u8> {
             heap.push((Reverse(n), symbol, symbol))
         }
     }
+    let symbol_count = heap.len();
     heap.push((Reverse(1), 256, 256));
     let mut next = 257;
     while let (Some((Reverse(first), key, a)), Some((Reverse(second), _, b))) = (heap.pop(), heap.pop()) {
@@ -255,7 +256,8 @@ pub fn huffman<T: Copy + Into<u64>>(counts: &[T], id: u8) -> Vec<u8> {
     if let Some(n) = (1..=16).rfind(|&i| amounts[i] > 0) {
         amounts[n] -= 1
     }
-    let mut symbols: Vec<_> = (0..counts.len()).filter(|&i| lengths[i] > 0).map(|i| (lengths[i], i as u8)).collect();
+    let mut symbols = Vec::with_capacity(symbol_count);
+    symbols.extend((0..counts.len()).filter(|&i| lengths[i] > 0).map(|i| (lengths[i], i as u8)));
     symbols.sort_unstable();
     let mut definition = Vec::with_capacity(17 + symbols.len());
     definition.push(id);
