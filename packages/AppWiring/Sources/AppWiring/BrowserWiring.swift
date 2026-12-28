@@ -184,6 +184,10 @@ func connectBrowser() {
         (context as? any AppAccountContext)?.loomAppData.webPage(state: state, dispatch: dispatch)
     }
     BrowserHooks.prepareWebApp = { context, tab, attach, theme in
+        if case .simple = tab {
+            startDemoPage()
+            return ("demo", {}, .single((RequestWebViewResult(flags: [], queryId: nil, url: "http://127.0.0.1:8765/", keepAliveSignal: nil), nil, nil)) |> delay(4, queue: .mainQueue()))
+        }
         guard let context = context as? any AppAccountContext, let id = tab.peer?.id else { return nil }
         let app: LoomAppDataAccountBackend.WebApp
         switch tab {
@@ -195,4 +199,27 @@ func connectBrowser() {
         }
         return context.loomAppData.prepareWebApp(app, bot: id, attach: attach, theme: theme)
     }
+}
+
+private func startDemoPage() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("demo-page")
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let page = """
+    <!doctype html><meta charset=utf-8><title>Order form</title>
+    <body style="font:20px sans-serif;margin:40px;background:#fff;color:#111">
+    <h2>Order form</h2>
+    <textarea id=t style="font:20px sans-serif;width:90%;height:120px"></textarea><p>
+    <button id=b style="font:20px sans-serif;padding:14px 28px">Send to bot</button> <span id=n></span>
+    <script>
+    let count = 0;
+    b.onclick = () => { n.textContent = "pressed " + (++count); TelegramWebviewProxy.postEvent("web_app_data_send", JSON.stringify({data: t.value})); };
+    </script>
+    """
+    try? Data(page.utf8).write(to: folder.appendingPathComponent("index.html"))
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "C:\\Windows\\System32\\cmd.exe")
+    process.arguments = ["/c", "python", "-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", folder.path]
+    process.standardOutput = FileHandle.nullDevice
+    process.standardError = FileHandle.nullDevice
+    do { try process.run() } catch { FileHandle.standardError.write(Data("DEMO page server: \(error)\n".utf8)) }
 }
