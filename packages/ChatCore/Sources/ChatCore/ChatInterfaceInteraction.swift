@@ -451,6 +451,9 @@ public final class ChatInteraction {
         }
     }
 
+    // nil while no panel is selected, empty when another panel covers the forward.
+    public var selectedForwardIds: [MessageId]?
+
     public var presentation:ChatPresentationInterfaceState {
         return _presentation.with { $0 }
     }

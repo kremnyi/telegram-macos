@@ -279,6 +279,8 @@ public struct ChatInterfaceState: Codable, ValueEquatable {
     public private(set) var replyMessage: Message?
     public private(set) var themeEditing = false
     public private(set) var forwardMessageIds: [MessageId] = []
+    // A restored draft loads the reply before it resolves forwarded messages.
+    public private(set) var replyAboveForward = false
     public private(set) var forwardOptions = ChatForwardOptions()
     public var hideSendersName: Bool { forwardOptions.hideNames }
     public var hideCaptions: Bool { forwardOptions.hideCaptions }
@@ -303,7 +305,7 @@ public struct ChatInterfaceState: Codable, ValueEquatable {
 
     public func isValueEqual(to rhs: ChatInterfaceState) -> Bool {
         historyScrollState == rhs.historyScrollState && editState == rhs.editState && timestamp == rhs.timestamp
-            && inputState == rhs.inputState && replyMessageId == rhs.replyMessageId && forwardMessageIds == rhs.forwardMessageIds
+            && inputState == rhs.inputState && replyMessageId == rhs.replyMessageId && forwardMessageIds == rhs.forwardMessageIds && replyAboveForward == rhs.replyAboveForward
             && dismissedPinnedMessageId == rhs.dismissedPinnedMessageId && composeDisableUrlPreview == rhs.composeDisableUrlPreview
             && dismissedForceReplyId == rhs.dismissedForceReplyId && messageActionsState == rhs.messageActionsState
             && isEqualMessageList(lhs: forwardMessages, rhs: rhs.forwardMessages) && forwardOptions == rhs.forwardOptions
@@ -331,6 +333,7 @@ public struct ChatInterfaceState: Codable, ValueEquatable {
         composeDisableUrlPreview = try c.decodeIfPresent(String.self, forKey: "dup")
         historyScrollState = try c.decodeIfPresent(ChatInterfaceHistoryScrollState.self, forKey: "hss")
         dismissedForceReplyId = try c.decodeIfPresent(MessageId.self, forKey: "dismissed_force_reply")
+        replyAboveForward = try c.decodeIfPresent(Bool.self, forKey: "f.reply") ?? false
         forwardOptions.hideNames = try c.decodeIfPresent(Bool.self, forKey: "f.sn") ?? false
         forwardOptions.hideCaptions = try c.decodeIfPresent(Bool.self, forKey: "f.hc") ?? false
         messageEffect = try c.decodeIfPresent(ChatInterfaceMessageEffect.self, forKey: "me")
@@ -344,6 +347,7 @@ public struct ChatInterfaceState: Codable, ValueEquatable {
         try c.encode(inputState, forKey: "is")
         try c.encodeIfPresent(replyMessageId, forKey: "reply")
         try c.encode(EngineMessage.Id.encodeArrayToData(forwardMessageIds), forKey: "fm")
+        if replyAboveForward { try c.encode(true, forKey: "f.reply") }
         try c.encode(hideCaptions, forKey: "f.hc")
         try c.encode(hideSendersName, forKey: "f.sn")
         if messageActionsState.isEmpty { try c.encodeNil(forKey: "as") } else { try c.encode(messageActionsState, forKey: "as") }
@@ -395,7 +399,13 @@ public struct ChatInterfaceState: Codable, ValueEquatable {
     public func updatedEditState(_ f: (ChatEditState?) -> ChatEditState?) -> ChatInterfaceState { updating { $0.editState = f($0.editState) } }
     public func withEditMessage(_ message: Message) -> ChatInterfaceState { updating { $0.editState = ChatEditState(message: message) } }
     public func withoutEditMessage() -> ChatInterfaceState { updating { $0.editState = nil }.withUpdatedSuggestPost(draftOffer) }
-    public func withUpdatedReplyMessageId(_ id: EngineMessageReplySubject?) -> ChatInterfaceState { updating { $0.replyMessageId = id; $0.replyMessage = $0.replyMessage?.id == id?.messageId ? $0.replyMessage : nil } }
+    public func withUpdatedReplyMessageId(_ id: EngineMessageReplySubject?) -> ChatInterfaceState {
+        updating {
+            if id != replyMessageId { $0.replyAboveForward = id != nil && !forwardMessages.isEmpty }
+            $0.replyMessageId = id
+            if $0.replyMessage?.id != id?.messageId { $0.replyMessage = nil }
+        }
+    }
     public func withUpdatedReplyMessage(_ message: Message?) -> ChatInterfaceState { updating { $0.replyMessage = message } }
     public func withUpdatedForwardMessages(_ messages: [Message]) -> ChatInterfaceState { updating { $0.forwardMessages = messages } }
     public func withoutForwardMessages() -> ChatInterfaceState { withUpdatedForwardMessageIds([]) }
@@ -425,6 +435,7 @@ public struct ChatInterfaceState: Codable, ValueEquatable {
     public func withUpdatedForwardMessageIds(_ ids: [MessageId], options: ChatForwardOptions? = nil) -> ChatInterfaceState {
         let keep = !ids.isEmpty && !forwardMessageIds.isEmpty
         return updating {
+            if ids != forwardMessageIds { $0.replyAboveForward = false }
             $0.forwardMessageIds = ids
             $0.forwardOptions = options ?? (keep ? $0.forwardOptions : .init())
         }

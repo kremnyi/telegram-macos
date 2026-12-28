@@ -1443,6 +1443,125 @@ extension ChatHistoryMediaModeTests {
         }
     }
 
+    func testReplyAboveForwardSendsOnlyTheReplyAndKeepsTheForward() throws {
+        let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
+        let replied = MessageId(peerId: anna.id, namespace: cloud, id: 6)
+        for schedule in [nil, ChatInteraction.Schedule(date: Date(timeIntervalSinceNow: 3600))] {
+            let chat = try openAnna(30), interaction = chat.chat.chatInteraction
+            chat.type("review", forwarding: [forwarded], in: anna)
+            XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.count == 1 })
+            interaction.update { $0.updatedInterfaceState { $0.withUpdatedReplyMessageId(.init(messageId: replied, quote: nil, innerSubject: nil)) } }
+            XCTAssertTrue(chat.reach { chat.state.interfaceState.replyMessage?.id == replied })
+            interaction.sendMessage(true, schedule, nil)
+            let sent = { chat.everyMessage(in: anna, schedule == nil ? Namespaces.Message.Local : Namespaces.Message.ScheduledLocal) }
+            XCTAssertTrue(chat.reach { !sent().isEmpty && chat.text.isEmpty })
+            chat.settle()
+            XCTAssertEqual(sent().map(\.text), ["review"])
+            XCTAssertEqual(sent().flatMap { $0.attributes.compactMap { ($0 as? ReplyMessageAttribute)?.messageId } }, [replied])
+            XCTAssertNil(chat.state.interfaceState.replyMessageId)
+            XCTAssertEqual(chat.forwards, [forwarded])
+        }
+    }
+
+    func testForwardAboveReplyLeavesTheReplyForLater() throws {
+        let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
+        let replied = MessageId(peerId: anna.id, namespace: cloud, id: 6)
+        let chat = try openAnna(30), interaction = chat.chat.chatInteraction
+        chat.type("review", replyingTo: replied, in: anna)
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.replyMessage?.id == replied })
+        interaction.update { $0.updatedInterfaceState { $0.withUpdatedForwardMessageIds([forwarded]) } }
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.count == 1 })
+        interaction.sendMessage(false, nil, nil)
+        XCTAssertTrue(chat.reach { chat.sent.count == 2 && chat.forwards.isEmpty })
+        XCTAssertFalse(chat.sent.flatMap(\.attributes).contains { $0 is ReplyMessageAttribute })
+        XCTAssertEqual(chat.state.interfaceState.replyMessageId?.messageId, replied)
+    }
+
+    func testStickerReplyDoesNotSendTheForwardUnderIt() throws {
+        let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
+        let replied = MessageId(peerId: anna.id, namespace: cloud, id: 6)
+        let chat = try openAnna(30), interaction = chat.chat.chatInteraction
+        chat.type("review", forwarding: [forwarded], in: anna)
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.count == 1 })
+        interaction.update { $0.updatedInterfaceState { $0.withUpdatedReplyMessageId(.init(messageId: replied, quote: nil, innerSubject: nil)) } }
+        let sticker = localTestFile(9, mime: "image/webp", attributes: [.Sticker(displayText: "", packReference: nil, maskData: nil)])
+        interaction.sendAppFile(sticker, false, nil, false, nil, nil, nil)
+        XCTAssertTrue(chat.reach { !chat.sent.isEmpty && chat.state.interfaceState.replyMessageId == nil })
+        chat.settle()
+        XCTAssertEqual(chat.sent.count, 1)
+        XCTAssertEqual(chat.text, "review")
+        XCTAssertEqual(chat.forwards, [forwarded])
+    }
+
+    func testReplyAboveForwardSurvivesReopeningTheDraft() throws {
+        let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
+        let replied = MessageId(peerId: anna.id, namespace: cloud, id: 6)
+        let chat = try openAnna(30)
+        chat.type("review", forwarding: [forwarded], in: anna)
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.count == 1 })
+        chat.chat.chatInteraction.update { $0.updatedInterfaceState { $0.withUpdatedReplyMessageId(.init(messageId: replied, quote: nil, innerSubject: nil)) } }
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.replyMessage?.id == replied })
+        chat.close()
+        chat.open(anna)
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.count == 1 && chat.state.interfaceState.replyMessage?.id == replied })
+        chat.chat.chatInteraction.sendMessage(false, nil, nil)
+        XCTAssertTrue(chat.reach { !chat.sent.isEmpty && chat.text.isEmpty })
+        chat.settle()
+        XCTAssertEqual(chat.sent.map(\.text), ["review"])
+        XCTAssertEqual(chat.sent.first?.replyAttribute?.messageId, replied)
+        XCTAssertEqual(chat.forwards, [forwarded])
+    }
+
+    func testPreviewAndSuggestedPostLeaveTheForwardUnderThem() throws {
+        let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
+        let url = "https://example.org"
+        let page = TelegramMediaWebpage(webpageId: MediaId(namespace: Namespaces.Media.LocalWebpage, id: 1), content: .Pending(0, url))
+        for suggested in [true, false] {
+            let chat = try openAnna(30), interaction = chat.chat.chatInteraction
+            chat.type(url, forwarding: [forwarded], in: anna)
+            XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.count == 1 })
+            interaction.update { state in
+                suggested ? state.updatedInterfaceState { $0.withUpdatedSuggestPost(offer) } : state.updatedUrlPreview((url, page))
+            }
+            interaction.sendMessage(false, nil, nil)
+            XCTAssertTrue(chat.reach { !chat.sent.isEmpty && chat.text.isEmpty })
+            chat.settle()
+            XCTAssertEqual(chat.everyMessage(in: anna, Namespaces.Message.Local).map(\.text), [url], "suggested: \(suggested)")
+            XCTAssertEqual(chat.forwards, [forwarded])
+        }
+    }
+
+    func testReplyWithALinkPreviewStillRepliesWithoutAForward() throws {
+        let chat = try openAnna(30), interaction = chat.chat.chatInteraction
+        let replied = MessageId(peerId: anna.id, namespace: cloud, id: 6)
+        let url = "https://example.org"
+        let page = TelegramMediaWebpage(webpageId: MediaId(namespace: Namespaces.Media.LocalWebpage, id: 1), content: .Pending(0, url))
+        chat.type(url, replyingTo: replied, in: anna)
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.replyMessage?.id == replied })
+        interaction.update { $0.updatedUrlPreview((url, page)) }
+        interaction.sendMessage(false, nil, nil)
+        XCTAssertTrue(chat.reach { chat.text.isEmpty })
+        XCTAssertEqual(chat.everyMessage(in: anna, Namespaces.Message.Local).compactMap { $0.replyAttribute?.messageId }, [replied])
+        XCTAssertNil(chat.state.interfaceState.replyMessageId)
+    }
+
+    func testReplacingAForwardDoesNotSendTheNewIdsUnderTheOldPreview() throws {
+        let chat = try openAnna(30), interaction = chat.chat.chatInteraction
+        let ids = [5, 6].map { MessageId(peerId: anna.id, namespace: cloud, id: $0) }
+        chat.type("review", forwarding: [ids[0]], in: anna)
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.first?.id == ids[0] })
+        let oldPreview = chat.state.interfaceState.forwardMessages
+        interaction.update { $0.updatedInterfaceState { $0.withUpdatedForwardMessageIds([ids[1]]) } }
+        XCTAssertTrue(chat.reach { chat.state.interfaceState.forwardMessages.first?.id == ids[1] })
+        // Recreate a late preview without racing the local message lookup.
+        interaction.update { $0.updatedInterfaceState { $0.withUpdatedForwardMessages(oldPreview) } }
+        interaction.sendMessage(false, nil, nil)
+        XCTAssertTrue(chat.reach { !chat.sent.isEmpty && chat.text.isEmpty })
+        chat.settle()
+        XCTAssertEqual(chat.sent.map(\.text), ["review"])
+        XCTAssertEqual(chat.forwards, [ids[1]])
+    }
+
     func testAStickerSendsTheTextAndTheForwardOnlyWhenItGoesNow() throws {
         let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
         let sticker = localTestFile(9, mime: "image/webp", attributes: [.Sticker(displayText: "", packReference: nil, maskData: nil)])

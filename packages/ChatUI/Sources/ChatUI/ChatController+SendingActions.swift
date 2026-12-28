@@ -92,7 +92,7 @@ extension ChatController {
                             .withUpdatedLinkBelowMessage(true)
                             .withUpdatedLargeMedia(nil)
                     }
-                    if flushInput { value = value.withUpdatedForwardMessageIds([]) }
+                    if flushInput, sent?.forwardMessageIds == current.forwardMessageIds { value = value.withoutForwardMessages() }
                     value = value.withUpdatedReplyMessageId(sent == nil || sent?.replyMessageId == current.replyMessageId ? nil : current.replyMessageId).withUpdatedMessageEffect(nil)
                     if !keepsOffer { value = value.withUpdatedSuggestPost(nil) }
                     if !keepsEdit { value = value.withoutEditMessage() }
@@ -382,7 +382,7 @@ extension ChatController {
             }
             if let strongSelf = self, strongSelf.nextTransaction.with({ $0 == nil }), !strongSelf.chatInteraction.isPreparingForwardSend {
                 let chatInteraction = strongSelf.chatInteraction
-                let presentation = chatInteraction.presentation
+                let presentation = chatInteraction.presentationForSending
                 if presentation.abilityToSend {
                     func apply(_ controller: ChatController, atDate: Date?, repeatPeriod: Int32?) {
                         let confirmationAction = chatInteraction.captureDeferredSendAction()
@@ -435,7 +435,7 @@ extension ChatController {
                                     guard goesOut, let controller else { return }
                                     startedSending = true
                                     if atDate != nil {
-                                        afterSentTransition(nil)
+                                        afterSentTransition(presentation.interfaceState)
                                     } else {
                                         _ = controller.nextTransaction.swap { afterSentTransition(presentation.interfaceState) }
                                     }
@@ -450,6 +450,12 @@ extension ChatController {
                                         submission?.restrict(to: forwardingContext)
                                         let forwardingPresentation = forwardingContext.beginPresentation()
                                         defer { forwardingPresentation.end() }
+                                        // The messages may still have been loading when the send started.
+                                        let visible = controller.chatInteraction.selectedForwardIds
+                                        if !messages.isEmpty, visible != fwdIds, visible != messages.map(\.id) {
+                                            submission?.discard()
+                                            return .complete()
+                                        }
                                         let errors = messages.compactMap { checkForwardPermission($0, for: peer, cachedData: presentation.cachedData) }
                                         startSending(hasText || !messages.isEmpty && errors.isEmpty)
                                         let unsent = Atomic<ChatInterfaceState?>(value: presentation.interfaceState)
@@ -941,7 +947,8 @@ extension ChatController {
                     func apply(_ controller: ChatController, atDate: Date?, repeatPeriod: Int32?) {
                         let replyId = controller.chatInteraction.replySubject
                         controller.nextTransaction.swap(nil)?()
-                        let hasFwd = !controller.chatInteraction.presentation.interfaceState.forwardMessageIds.isEmpty && controller.chatInteraction.presentation.interfaceState.editState == nil
+                        let forwards = controller.chatInteraction.presentationForSending.interfaceState.forwardMessageIds
+                        let hasFwd = !forwards.isEmpty && controller.chatInteraction.selectedForwardIds == forwards
                         let resultContext = controller.chatInteraction.captureAnalyticsContext(inherited: origin).restricting(peerId: peerId)
                         let presentation = resultContext.beginPresentation()
                         defer { presentation.end() }
@@ -1226,14 +1233,27 @@ func chatSendMenuItems(facts: [String: Value], actions: [String: () -> Void]) ->
 }
 
 extension ChatInteraction {
+    // The accessory stack can keep a reply and a forward under the visible panel.
+    // Filter a snapshot so the other action stays in the draft after this send.
+    fileprivate var presentationForSending: ChatPresentationInterfaceState {
+        let state = presentation, draft = state.interfaceState
+        guard !draft.forwardMessageIds.isEmpty else { return state }
+        let forwarding = draft.editState == nil && draft.suggestPost == nil &&
+            (selectedForwardIds.map { $0 == draft.forwardMessageIds } ?? (draft.replyMessageId == nil))
+        if forwarding && draft.replyMessageId == nil { return state }
+        return state.updatedInterfaceState {
+            forwarding ? $0.withUpdatedReplyMessageId(nil) : $0.withoutForwardMessages().withUpdatedForwardMessages([])
+        }
+    }
+
     fileprivate func sendingThread(forwarding: Bool = false) -> Int64? {
-        chatLocation.threadId ?? (forwarding ? presentation.interfaceState.replyMessage?.threadId : nil) ?? (presentation.threadedBot ? Message.newTopicThreadId : nil)
+        chatLocation.threadId ?? (forwarding ? presentationForSending.interfaceState.replyMessage?.threadId : nil) ?? (presentation.threadedBot ? Message.newTopicThreadId : nil)
     }
 
     fileprivate var replySubject: EngineMessageReplySubject? {
         switch presentation.interfaceState.suggestPost?.mode {
         case let .edit(id), let .suggest(id): return .init(messageId: id, quote: nil, innerSubject: nil)
-        default: return presentation.interfaceState.replyMessageId ?? makeThreadReplySubject(peerId: peerId, threadId: sendingThread(), isMonoforum: presentation.isMonoforum)
+        default: return presentationForSending.interfaceState.replyMessageId ?? makeThreadReplySubject(peerId: peerId, threadId: sendingThread(), isMonoforum: presentation.isMonoforum)
         }
     }
 
