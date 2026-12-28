@@ -73,3 +73,17 @@ fn text_across_blocks() {
         assert_eq!(decode_unicode(&bytes), Some(format!("{start}🙂\n🙂{start}")));
     }
 }
+
+#[test]
+fn wide_file_lists_keep_the_first_spelling_after_normalization() {
+    let mut data = vec![0; 20];
+    data[0] = 20;
+    data[16] = 1;
+    for name in [r"C:\Zdjęcia\📷.jpg", r"\\?\C:\ZDJĘCIA\📷.jpg", r"\\?\D:\a.png", r"\\?\UNC\server\share\b.jpg"] {
+        for unit in name.encode_utf16().chain([0]) {
+            data.extend_from_slice(&unit.to_le_bytes());
+        }
+    }
+    data.extend_from_slice(&[0, 0]);
+    assert_eq!(decode_files(&data), [r"C:\Zdjęcia\📷.jpg", r"D:\a.png", r"\\server\share\b.jpg"]);
+}

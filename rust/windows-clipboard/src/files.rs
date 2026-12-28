@@ -133,11 +133,10 @@ pub fn decode_files(data: &[u8]) -> Vec<String> {
             if n >= 32768 {
                 continue;
             }
-            Cow::Owned(
-                char::decode_utf16(part.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes))
-                    .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
-                    .collect::<String>(),
-            )
+            let mut path = String::with_capacity(n);
+            let units = part.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes);
+            path.extend(char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)));
+            Cow::Owned(path)
         } else {
             let Some(n) = rest.iter().position(|&b| b == 0) else { break };
             if n == 0 {
@@ -152,7 +151,10 @@ pub fn decode_files(data: &[u8]) -> Vec<String> {
             && allowed(&path)
             && seen.insert(key(&path))
         {
-            paths.push(path.into_owned());
+            paths.push(match path {
+                Cow::Borrowed(s) if s.len() == raw.len() => raw.into_owned(),
+                _ => path.into_owned(),
+            });
         }
     }
     paths
