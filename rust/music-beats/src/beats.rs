@@ -55,8 +55,9 @@ impl Envelope {
         }
     }
 
-    fn fit(&mut self) {
-        let fitted = [10, 98].map(|share| tempo::place(&self.decibels, share));
+    fn fit(&mut self, scratch: &mut Vec<f32>) {
+        scratch.clone_from(&self.decibels);
+        let fitted = [10, 98].map(|share| tempo::place(scratch, share));
         self.range = Some(
             self.range.map_or(fitted, |[low, high]| [low + (fitted[0] - low) * 0.3, high + (fitted[1] - high) * 0.3]),
         );
@@ -175,9 +176,10 @@ impl Beats {
         let start = end.saturating_sub((WINDOW * self.rate) as usize);
         let (from, now) = (self.times[start], self.times[end - 1]);
         self.last_fit = now;
-        self.bass.fit();
-        self.energy.fit();
-        let onsets = tempo::onsets(&self.flux[start..], self.rate);
+        let mut scratch = Vec::new();
+        self.bass.fit(&mut scratch);
+        self.energy.fit(&mut scratch);
+        let onsets = tempo::onsets(&self.flux[start..], self.rate, &mut scratch);
         let lag = tempo::lag(&onsets, self.rate);
         let fitted = lag.map(|lag| tempo::comb(&onsets, lag));
         self.onsets = Some((from, onsets));
@@ -226,5 +228,19 @@ impl Beats {
         let place = (time - start) * self.rate;
         let is_inside = place >= 0.0 && place < (onsets.len() - 1) as f64;
         if is_inside { tempo::strength(onsets, place) } else { 0.5 }
+    }
+}
+
+#[test]
+fn fitting_keeps_the_frames_in_time_order() {
+    let mut envelope = Envelope::new(80.0, 0.1, 0.2);
+    let mut scratch = Vec::new();
+    for scale in [1.0, -2.0] {
+        let levels: Vec<_> = (0..100).map(|i| (i * 37 % 100) as f32 * scale).collect();
+        envelope.clear();
+        envelope.decibels.clone_from(&levels);
+        envelope.fit(&mut scratch);
+        assert_eq!(envelope.decibels, levels);
+        assert_eq!(envelope.range, Some(if scale > 0.0 { [10.0, 98.0] } else { [-178.0, -2.0] }));
     }
 }
