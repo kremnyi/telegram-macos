@@ -164,6 +164,14 @@ extension ChatHistoryMediaModeTests {
         search.cancelSearch(); XCTAssertEqual(search.tokenState, .from(query: "", complete: false))
         search.cancelSearch(); XCTAssertTrue(search.tokenState == .none && search.placeholderTextInset == search.startTextInset && requests == ["", "", ""])
 
+        search.setString("lab report"); search.initToken(); search.setString("Ali"); requests.removeAll()
+        search.completeToken("Alice")
+        XCTAssertEqual(requests, ["lab report"])
+        search.field.onCancel?()
+        XCTAssertTrue(search.tokenState == .none && search.query == "lab report")
+        search.initToken(); search.setString("Bo")
+        XCTAssertTrue(search.field.onEditCommand?(.cancel) == true && search.tokenState == .none && search.query == "lab report")
+
         let context = try makeLoomContext(), bounds = NSRect(x: 0, y: 0, width: 600, height: 480)
         let window = UITestBootstrap.window(size: bounds.size, deferred: false)
         context.playbackWindow = window

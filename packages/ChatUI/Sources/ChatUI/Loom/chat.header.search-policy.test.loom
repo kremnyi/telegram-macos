@@ -60,10 +60,23 @@ test "accessory buttons respect chat modes peer kinds and active tokens" {
 test "typing the member keyword opens selection only in group chats" {
     set(output: ["request": "from:", "senderKeyword": "from:", "token": false,
         "incompleteSender": false, "group": true, "supergroup": false])
-    expect(chatSearchDraft(output) == ["chooseSender": true, "published": "", "query": "", "loading": false, "clearTag": false])
+    expect(chatSearchDraft(output) == ["chooseSender": true, "words": "", "member": ""])
     expect(chatSearchDraft([...output, "group": false, "supergroup": true]).chooseSender)
     expect(chatSearchDraft([...output, "group": false]) == ["chooseSender": false, "published": "from:", "query": "from:", "loading": true, "clearTag": true])
     expect(!chatSearchDraft([...output, "request": "From:"]).chooseSender)
+}
+
+test "adding a sender keeps the message words and separates a pasted name" {
+    set(output: ["request": "lab report from:", "senderKeyword": "from:", "token": false,
+        "incompleteSender": false, "group": true, "supergroup": false])
+    expect(chatSearchDraft(output).chooseSender)
+    expect(chatSearchDraft(output).words == "lab report")
+    expect(chatSearchDraft(output).member == "")
+    expect(chatSearchDraft([...output, "request": "from:Bob"]).member == "Bob")
+    expect(chatSearchDraft([...output, "request": "lab report from:Bob"]).words == "lab report")
+    expect(!chatSearchDraft([...output, "request": "awayfrom:"]).chooseSender)
+    expect(!chatSearchDraft([...output, "token": true]).chooseSender)
+    expect(!chatSearchDraft([...output, "group": false]).chooseSender)
 }
 
 test "suggestions pause an incomplete member search and tags survive token edits" {

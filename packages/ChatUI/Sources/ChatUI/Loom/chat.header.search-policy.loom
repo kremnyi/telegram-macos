@@ -27,14 +27,14 @@ func chatSearchStep(previous, index, loaded) = previous ? min(index + 1, loaded 
 func chatSearchWantsOlder(previous, index, loaded) = previous && loaded > 0 && index == loaded - 1
 
 func chatSearchDraft(f) {
-    let chooseSender = !f.token && f.request == f.senderKeyword && (f.group || f.supergroup)
-    return [
-        "chooseSender": chooseSender,
-        "published": chooseSender ? "" : f.request,
-        "query": chooseSender ? "" : (f.incompleteSender ? nil : f.request),
-        "loading": !chooseSender && !f.incompleteSender,
-        "clearTag": !f.token && !chooseSender
-    ]
+    let at = !f.token && (f.group || f.supergroup) && f.senderKeyword != "" ? indexOf(" " + f.request, " " + f.senderKeyword) : -1
+    if at >= 0 {
+        return ["chooseSender": true, "words": trim(substring(f.request, 0, at)),
+            "member": trim(substring(f.request, at + count(f.senderKeyword)))]
+    }
+    return ["chooseSender": false, "published": f.request,
+        "query": f.incompleteSender ? nil : f.request,
+        "loading": !f.incompleteSender, "clearTag": !f.token]
 }
 
 on draft(f) { output = chatSearchDraft(f) }
