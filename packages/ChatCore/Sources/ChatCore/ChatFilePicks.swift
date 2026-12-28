@@ -15,6 +15,7 @@ public final class ChatFilePicks {
         init(cancelled: @escaping () -> Void, deliver: @escaping ([PickedFile?]) -> Void) { (self.cancelled, self.deliver) = (cancelled, deliver) }
     }
 
+    public static var patience = 2.0
     private var picks: [Pick] = []
 
     public init() {}
@@ -28,7 +29,7 @@ public final class ChatFilePicks {
             if pick.files == nil { self?.cancel() }
         }
         pick.work.set(pendingToast(checked, for: window, delay: 0.3, shouldPresent: { [weak self] in self?.picks.first === pick }).start(next: { [weak self] _ in self?.deliver() }))
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.patience) { [weak self] in
             pick.isLate = true
             self?.deliver()
         }

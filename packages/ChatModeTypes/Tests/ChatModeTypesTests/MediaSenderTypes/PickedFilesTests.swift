@@ -1,7 +1,16 @@
 import ChatModeTypes
+import SwiftSignalKit
 import XCTest
 
 final class PickedFilesTests: XCTestCase {
+    private func pick(_ urls: [URL], into folder: URL = FileManager.default.temporaryDirectory) throws -> [URL?] {
+        var picked: [PickedFile?]?
+        let done = expectation(description: "checked")
+        _ = (pickedFiles(urls, movedInto: folder) |> deliverOnMainQueue).start(next: { picked = $0 }, completed: { done.fulfill() })
+        wait(for: [done], timeout: 10)
+        return try XCTUnwrap(picked).map { $0?.url }
+    }
+
     func testFilesWithOneNameStayApartAndKeepIt() throws {
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString), moved = root.appendingPathComponent("moved")
@@ -14,12 +23,12 @@ final class PickedFilesTests: XCTestCase {
             return folder.appendingPathComponent("image.png")
         }
         let dropped = try (1...3).map { try file("T/TemporaryItems/\($0)", UInt8($0)) }, own = try file("Documents", 4)
-        let picked = pickedFiles([dropped[0]], movedInto: moved) + pickedFiles([dropped[1], dropped[2], own], movedInto: moved)
+        let picked = (try pick([dropped[0]], into: moved) + pick([dropped[1], dropped[2], own], into: moved)).compactMap { $0 }
         XCTAssertEqual(try picked.map { try Data(contentsOf: $0) }, (1...4).map { Data([$0]) })
         XCTAssertEqual(Set(picked.map(\.lastPathComponent)), ["image.png"])
         XCTAssertEqual(picked.last, own)
         XCTAssertEqual(dropped.filter { manager.fileExists(atPath: $0.path) }, [])
-        XCTAssertEqual(pickedFiles([dropped[0], root.appendingPathComponent("missing"), own], movedInto: moved), [own])
+        XCTAssertEqual(try pick([dropped[0], root.appendingPathComponent("missing"), own], into: moved), [nil, nil, own])
         XCTAssertEqual(try manager.contentsOfDirectory(atPath: moved.path).count, 3)
     }
     func testAFileOnAShareIsTaken() throws {
@@ -27,6 +36,6 @@ final class PickedFilesTests: XCTestCase {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), path = "//localhost/" + file.path.replacingOccurrences(of: ":", with: "$")
         try Data([1]).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
-        XCTAssertEqual(readableFiles([URL(fileURLWithPath: path), URL(fileURLWithPath: path + ".gone")]) { _ in }.map(\.path), [path])
+        XCTAssertEqual(try pick([URL(fileURLWithPath: path), URL(fileURLWithPath: path + ".gone")]).map { $0?.path }, [path, nil])
     }
 }
