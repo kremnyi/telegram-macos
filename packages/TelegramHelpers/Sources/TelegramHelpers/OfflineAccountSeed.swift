@@ -99,7 +99,7 @@ public enum OfflineAccountSeed {
     }
 
     static func user(_ id: PeerId, _ firstName: String, _ lastName: String, storiesHidden: Bool? = nil) -> TelegramUser {
-        return TelegramUser(id: id, accessHash: .personal(id.toInt64()), firstName: firstName, lastName: lastName, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: storiesHidden, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
+        return TelegramUser(id: id, accessHash: .personal(id.toInt64()), firstName: firstName, lastName: lastName, username: nil, phone: nil, photo: [], botInfo: id == friendId ? BotUserInfo(flags: [], inlinePlaceholder: nil) : nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: storiesHidden, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
     }
 
     static func file(_ item: Item, id: Int64? = nil, mimeType: String, size: Int,
@@ -110,7 +110,7 @@ public enum OfflineAccountSeed {
     }
 
     private static func populate(transaction: Transaction, fixtures: String, folder: String?, pixelSize: (String) -> PixelDimensions?) {
-        transaction.updatePeersInternal([user(selfId, "Media", "Lab"), user(friendId, "Alice", "Cooper")], update: { _, updated in updated })
+        transaction.updatePeersInternal([user(selfId, "Media", "Lab"), user(friendId, "Order", "Bot")], update: { _, updated in updated })
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_TABS"] == "1" {
             var config = AppConfiguration.defaultValue
             config.data = .dictionary(["wallet_available": .bool(true), "news_feed": .string("enabled")])
@@ -167,6 +167,8 @@ public enum OfflineAccountSeed {
         }
         add("the album is on example.org/trip with code 4815", media: [], tags: [], incoming: false,
             entities: [MessageTextEntity(range: 0 ..< 9, type: .TextUrl(url: "https://example.org/album")), MessageTextEntity(range: 16 ..< 32, type: .Url), MessageTextEntity(range: 43 ..< 47, type: .Code)])
+        let demoId = Int32(messages.count + 1)
+        messages.append(StoreMessage(id: MessageId(peerId: friendId, namespace: Namespaces.Message.Cloud, id: demoId), customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: nil, timestamp: now - 60, flags: [.Incoming, .TopIndexable], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: friendId, text: "Press the button below to order.", attributes: [ReplyMarkupMessageAttribute(rows: [ReplyMarkupRow(buttons: [ReplyMarkupButton(title: "Open order form", titleWhenForwarded: nil, action: .openWebView(url: "http://127.0.0.1:8765/", simple: true), style: nil)])], flags: [], placeholder: nil)], media: []))
         let _ = transaction.addMessages(messages, location: .UpperHistoryBlock)
         transaction.closeHistoryRange(peerId: friendId, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_SEARCH"] == "1", let entry = CodableEntry(RecentPeerItem(rating: 0.0)) {
