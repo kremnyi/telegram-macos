@@ -2,7 +2,7 @@ import ChatCore
 import ChatModeTypes
 import Foundation
 import InputDataUI
-import PlatformServices
+import PlatformServices; import Postbox
 import SwiftSignalKit
 import TelegramCore
 import XCTest
