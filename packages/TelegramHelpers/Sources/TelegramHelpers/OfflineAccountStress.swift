@@ -399,10 +399,39 @@ extension OfflineAccountSeed {
 
         func start(_ accounts: OpenAccounts) {
             _ = Self.active.swap(self)
-            guard rate > 0 else { return }
+            let env = ProcessInfo.processInfo.environment
+            let depth = Int(env["TG_STRESS_DEPTH"] ?? "") ?? 0, busy = Double(env["TG_STRESS_MS"] ?? "") ?? 30
+            let probe = env["TG_STRESS_PROBE"] != nil
+            guard rate > 0 || depth > 0 || probe else { return }
             Self.ticker.set((accounts.states |> mapToSignal { [self] state -> Signal<Void, NoError> in
                 guard let account = state.primary, account.peerId == selfId else { return .complete() }
                 return Signal { [self] _ in
+                    let postbox = account.postbox
+                    let stopped = Atomic(value: false)
+                    // Test only: `depth` writes of `busy` ms always wait on the store's queue. They touch only the other chat.
+                    func enqueue(_ step: Int) {
+                        guard !stopped.with({ $0 }) else { return }
+                        _ = postbox.transaction { [self] transaction in
+                            let end = CFAbsoluteTimeGetCurrent() + busy / 1000
+                            var n = step
+                            repeat {
+                                let number = 1 + n % 5
+                                transaction.updateMessage(MessageId(peerId: peers[0], namespace: Namespaces.Message.Cloud, id: Int32(number))) { _ in
+                                    .update(message(peers[0], number: number, tick: n))
+                                }
+                                n += 1
+                            } while CFAbsoluteTimeGetCurrent() < end
+                        }.start(completed: { enqueue(step + 1) })
+                    }
+                    for i in 0 ..< depth { enqueue(i) }
+                    let prober = SwiftSignalKit.Timer(timeout: 0.25, repeat: true, completion: {
+                        let start = CFAbsoluteTimeGetCurrent()
+                        _ = postbox.transaction(userInteractive: true) { _ in
+                            NSLog("StressProbe: read waited %.1f ms", (CFAbsoluteTimeGetCurrent() - start) * 1000)
+                        }.start()
+                    }, queue: Queue(name: "stress.probe"))
+                    if probe { prober.start() }
+                    guard rate > 0 else { return ActionDisposable { _ = stopped.swap(true); prober.invalidate() } }
                     var tick = 0
                     let pending = Atomic(value: false)
                     let timer = SwiftSignalKit.Timer(timeout: 1.0 / Double(rate), repeat: true, completion: { [self] in
@@ -417,7 +446,7 @@ extension OfflineAccountSeed {
                         })
                     }, queue: Queue(name: "stress.chat"))
                     timer.start()
-                    return ActionDisposable { timer.invalidate() }
+                    return ActionDisposable { timer.invalidate(); _ = stopped.swap(true); prober.invalidate() }
                 }
             }).start())
         }
