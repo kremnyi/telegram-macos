@@ -10,7 +10,6 @@ import LockdownMode
 import LoomCore
 import LoomTelegram
 import LoomUI
-import Postbox
 import TelegramContext
 import TelegramCore
 import XCTest
@@ -19,7 +18,7 @@ private final class OpenChatPage: LoomPageContent, ChatPane {
     let chatLocation: ChatLocation, mode = ChatMode.history
     var openChat: any ChatInteractionProtocol { fatalError() }
 
-    init(_ id: PeerId) { chatLocation = .peer(id) }
+    init(_ id: EnginePeer.Id) { chatLocation = .peer(id) }
 
     func inheritAnalyticsContext(_ context: AnalyticsContext) {}
     func pageLoaded() {}
@@ -44,7 +43,7 @@ final class LibraryWiringTests: WiringTestCase {
     }
 
     func testAPersonalChannelIsSavedOnlyWhenTheServerShowsIt() throws {
-        let server = PendingPageServer("ersonalChannel", "getFullUser", "getConnectedBots"), context = try account(server: server), news = Value.peerKey(PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(2)))
+        let server = PendingPageServer("ersonalChannel", "getFullUser", "getConnectedBots"), context = try account(server: server), news = Value.peerKey(EnginePeer.Id(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(2)))
         for (picked, isShown, isSaved) in [(news, true, true), (news, false, false), ("", false, true), ("", true, false)] {
             var answer: Bool?
             XCTAssertNil(libraries.invokeAsync("account.setPersonalChannel", [picked], try call(from: context, token: .init { if case .success = $0 { answer = true } else { answer = false } })))
@@ -116,11 +115,11 @@ final class LibraryWiringTests: WiringTestCase {
         let share = try pick(["categories": .list([.string("contacts"), .string("unknown")]), "selected": .list([.string("42"), .string("contacts"), .string("nobody"), .int(43)])])
         let category = try XCTUnwrap(share.additionTopItems?.items.first?.peer.id)
         XCTAssertEqual(share.additionTopItems?.items.count, 1)
-        XCTAssertEqual(share.defaultSelectedIds, [PeerId(42), category])
+        XCTAssertEqual(share.defaultSelectedIds, [EnginePeer.Id(42), category])
         XCTAssertEqual(share.excludePeerIds, [context.peerId])
         XCTAssertEqual(sent.count, 0)
 
-        _ = share.perform(to: [PeerId(42), category], threadId: nil).start()
+        _ = share.perform(to: [EnginePeer.Id(42), category], threadId: nil).start()
         XCTAssertEqual(sent.map(\.event), ["picked"])
         XCTAssertEqual(sent.first?.values, [.list([.string("42"), .string("contacts")])])
         XCTAssertEqual(try pick(["selected": .list((1 ... 600).map { .string(String($0)) })]).defaultSelectedIds.count, 500)
@@ -164,8 +163,8 @@ final class LibraryWiringTests: WiringTestCase {
         let context = try account(), page = try LoomScreenController(.source("Rect()"), environment: environment)
         page.leavingQuestion = { _ in { _ in } }
         navigation.push(page, false)
-        for shown in [PeerId(42), PeerId(namespace: Namespaces.Peer.CloudGroup, id: ._internalFromInt64Value(7))] {
-            var published: [PeerId?] = []
+        for shown in [EnginePeer.Id(42), EnginePeer.Id(namespace: Namespaces.Peer.CloudGroup, id: ._internalFromInt64Value(7))] {
+            var published: [EnginePeer.Id?] = []
             context.globalPeerHandler.set(.single(.peer(shown)))
             let watch = context.globalPeerHandler.get().start(next: { published.append($0?.peerId) })
             defer { watch.dispose() }
@@ -176,19 +175,19 @@ final class LibraryWiringTests: WiringTestCase {
 
     func testTheLockdownLetsAPersonBackToAnOpenChatOnly() throws {
         restoreLockdown(.nonContactChats)
-        var chats: [PeerId] = []
+        var chats: [EnginePeer.Id] = []
         AppActions.register(.chatOpen) { chats.append($1.location.peerId) }
         defer { AppActions.unregister(.chatOpen) }
         LockdownMode.isEnabled = true
         LockdownMode.setRule(.never, for: .nonContactChats)
-        let context = try account(), open = PeerId(42), other = PeerId(43)
+        let context = try account(), open = EnginePeer.Id(42), other = EnginePeer.Id(43)
         func page(_ session: LoomPageContent?) throws -> LoomScreenController {
             let page = try LoomScreenController(.source("Rect()"), environment: environment)
             page.account = context
             page.pageSession = session
             return page
         }
-        func go(to id: PeerId) throws { try act("navigate.chat", [.string(String(id.toInt64()))], from: context) }
+        func go(to id: EnginePeer.Id) throws { try act("navigate.chat", [.string(String(id.toInt64()))], from: context) }
         let second = WiredAccount(try OfflineAccount.open(at: folder().path), window: window, environment: environment, navigation: navigation)
         let foreign = try page(OpenChatPage(other))
         foreign.account = second
@@ -330,7 +329,7 @@ final class LibraryWiringTests: WiringTestCase {
         XCTAssertEqual(opened, [])
         try act("navigate.giveaway", [.string("42"), .null, .bool(true)], from: context)
         waitUntil("The giveaway opens") { opened == ["boost.giveaway"] }
-        XCTAssertEqual(OpenedScreen.opened.last?.native("peerId"), PeerId(42))
+        XCTAssertEqual(OpenedScreen.opened.last?.native("peerId"), EnginePeer.Id(42))
         XCTAssertEqual(OpenedScreen.opened.last?.native("isGroup"), true)
         try act("navigate.boost", [.string("42"), .string("reassign")], from: context)
         XCTAssertEqual(OpenedScreen.opened.last?.id, "boost.reassign")
@@ -393,7 +392,7 @@ final class LibraryWiringTests: WiringTestCase {
 
     func testTheBarOfARunningExportLeavesTheChatInPlace() throws {
         let context = try account()
-        startChatExport(context: context, peerId: PeerId(42), peerTitle: "Design", settings: ChatExportSettings(mediaTypes: [], sizeLimit: 0, path: try folder().path, encrypted: false))
+        startChatExport(context: context, peerId: EnginePeer.Id(42), peerTitle: "Design", settings: ChatExportSettings(mediaTypes: [], sizeLimit: 0, path: try folder().path, encrypted: false))
         defer { (runningExport.session as? ExportSession)?.cancel() }
         let bar = try XCTUnwrap(navigation.headerOwners[.additional] as? LoomEmbeddedScreen).view
         XCTAssertGreaterThan(bar.frame.height, 20)
