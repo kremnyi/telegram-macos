@@ -148,6 +148,20 @@ public enum OfflineAccountSeed {
         }
         add("the album is on example.org/trip with code 4815", media: [], tags: [], incoming: false,
             entities: [MessageTextEntity(range: 0 ..< 9, type: .TextUrl(url: "https://example.org/album")), MessageTextEntity(range: 16 ..< 32, type: .Url), MessageTextEntity(range: 43 ..< 47, type: .Code)])
+        let pages: [[InstantPageBlock]] = [
+            [.formula(latex: "S_{\\text{круга}}=\\pi r^2,\\ \\boxed{\\text{площадь}}"),
+             .formula(latex: "|x|=\\begin{cases}x&\\text{если }x\\geq 0\\\\-x&\\text{иначе}\\end{cases}"),
+             .formula(latex: "\\frac{\\text{путь, 5 км}}{\\text{время}}=v,\\ \\sqrt{\\text{корень}}"),
+             .paragraph(.concat([.plain("В строке "), .formula(latex: "\\text{скорость}=v"), .plain(" и "), .formula(latex: "x^{\\text{макс}}")]))],
+            [.formula(latex: "\\text{λόγος}+\\text{Ελλάδα}=a"),
+             .formula(latex: "\\text{مساحة الدائرة}=\\pi r^2"),
+             .formula(latex: "\\text{面积}=ab,\\ \\text{ひらがな},\\ \\text{한국어}"),
+             .formula(latex: "\\text{שלום עולם}+\\text{हिन्दी}+\\text{ok 😀}+\\text{if }x")],
+        ]
+        for (index, blocks) in pages.enumerated() {
+            let id = Int32(messages.count + 1), incoming = index == 0
+            messages.append(StoreMessage(id: MessageId(peerId: friendId, namespace: Namespaces.Message.Cloud, id: id), customStableId: nil, globallyUniqueId: nil, groupingKey: nil, threadId: nil, timestamp: now - 3600 + id * 60, flags: incoming ? [.Incoming] : [], tags: [], globalTags: [], localTags: [], forwardInfo: nil, authorId: incoming ? friendId : selfId, text: "", attributes: [RichTextMessageAttribute(instantPage: InstantPage(blocks: blocks, media: [:], isComplete: true, rtl: false, url: "", views: nil), fullInstantPage: nil)], media: []))
+        }
         let _ = transaction.addMessages(messages, location: .UpperHistoryBlock)
         transaction.closeHistoryRange(peerId: friendId, threadId: nil, namespace: Namespaces.Message.Cloud, space: .everywhere, range: 1 ... Int32.max)
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_SEARCH"] == "1", let entry = CodableEntry(RecentPeerItem(rating: 0.0)) {
