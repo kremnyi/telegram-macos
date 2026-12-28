@@ -9,6 +9,7 @@ const PART: usize = 65533 - 14;
 const THREAD_PIXELS: usize = 1 << 19;
 const THREAD_PARTS: usize = 4;
 const DC_AC: [&[u8]; 4] = [&DC_Y, &AC_Y, &DC_C, &AC_C];
+static HUFFMAN_TABLES: LazyLock<Vec<u8>> = LazyLock::new(|| DC_AC.concat());
 static CODES: LazyLock<[[u32; 256]; 4]> = LazyLock::new(|| DC_AC.map(codes));
 
 pub fn encode(width: i64, height: i64, rgba: &[u8], quality: f64, profile: Option<&[u8]>) -> Option<Vec<u8>> {
@@ -55,7 +56,7 @@ pub fn encode_on(
     }
     segment(&mut file, 0xdb, &quant);
     frame(&mut file, w, h, false);
-    segment(&mut file, 0xc4, &DC_AC.concat());
+    segment(&mut file, 0xc4, &HUFFMAN_TABLES);
     segment(&mut file, 0xda, &[3, 1, 0, 2, 0x11, 3, 0x11, 0, 63, 0]);
     let scales = tables.map(scales);
     let mut writer = Writer::default();
