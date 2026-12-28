@@ -105,6 +105,13 @@ public struct MediaExport {
         }
     }
 
+    public func fetchPhoto(_ ready: @escaping (TelegramMediaResource) -> Void) -> Disposable {
+        guard file == nil, let photo = resource.resource as? TelegramMediaResource else { return EmptyDisposable }
+        let disposable = MetaDisposable()
+        fetch(with: disposable, { _ in .single(photo) }, ready)
+        return disposable
+    }
+
     private func temporaryCopy(of path: String) -> String? {
         let name = savedName(file)
         return file.map { lockdownFileTemporaryCopy($0, path: path, fileName: name) } ?? MediaBoxContent.temporaryCopy(path: path, fileName: name)
