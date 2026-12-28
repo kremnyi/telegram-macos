@@ -122,7 +122,7 @@ public typealias BrowserPageData = (
     blocked: (PeerId) -> Signal<Bool, NoError>,
     share: (PeerId, Bool) -> Signal<Bool, NoError>,
     invoke: (PeerId, String, String) -> Signal<String, InvokeBotCustomMethodError>,
-    send: (PeerId, String, String) -> Void, enableSensitive: () -> Void
+    send: (PeerId, String, String) -> Signal<Never, SendWebViewDataError>, enableSensitive: () -> Void
 )
 
 public enum BrowserHooks {
