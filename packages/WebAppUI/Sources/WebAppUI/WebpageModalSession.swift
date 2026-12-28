@@ -1023,7 +1023,7 @@ private final class WebpageModalSession: BrowserPage, MiniAppAgentPage {
     private func setEmojiStatus(_ data: MiniAppPayload?) {
         guard acceptsLocationRequests, !emojiStatusAction.isPending, hasRecentUserTouch else { return }
         let parameters: BrowserEmojiStatusAction.Parameters
-        switch BrowserEmojiStatusAction.parse(parsed: data, timestamp: context.timestamp) {
+        switch MiniAppBridgeRules.parseEmojiStatus(parsed: data, timestamp: context.timestamp) {
         case let .success(value): parameters = value
         case let .failure(error): sendEvent(MiniAppEventReply.emojiStatusFailed(error: error)); return
         }
