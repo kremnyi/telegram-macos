@@ -153,3 +153,14 @@ test "Composer field button glyph stays vertically centered in its 40 pt slot ev
     expect(element("icon.entertainments").frame.y + element("icon.entertainments").frame.height / 2 == element("tap.entertainments").frame.y + element("tap.entertainments").frame.height / 2)
     expect(element("icon.gift").frame.y + element("icon.gift").frame.height / 2 == element("tap.gift").frame.y + element("tap.gift").frame.height / 2)
 }
+
+test "Keyboard toggle closes a new reply keyboard even when an earlier keyboard was closed" {
+    expect(fieldButtonData("keyboard", [0, 0, 40, 40], true, ["keyboardClosed": false, "hasClosedKeyboard": true]).icon == "icon.chatActiveReplyMarkup")
+    expect(!fieldButtonData("keyboard", [0, 0, 40, 40], true, ["keyboardClosed": false, "hasClosedKeyboard": true]).facts.keyboardClosed)
+    expect(fieldButtonRoute("keyboard", true, fieldButtonData("keyboard", [0, 0, 40, 40], true, ["keyboardClosed": false, "hasClosedKeyboard": true]).facts).payload.closed)
+    set(s: ["w": 40, "h": 40, "anim": false, "move": ["duration": 0], "buttons": [
+        fieldButtonData("keyboard", [0, 0, 40, 40], true, ["keyboardClosed": false, "hasClosedKeyboard": true])
+    ]])
+    tap("tap.keyboard")
+    expectEvent("partFieldButton", args: ["", ["button": "keyboard", "operation": "setKeyboardClosed", "payload": ["closed": true]]], count: 1)
+}
