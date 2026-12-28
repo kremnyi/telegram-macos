@@ -1,5 +1,8 @@
 use super::{Active, LIMIT, Link};
 
+const FLOW_START: &str = "<span style=\"white-space:pre-wrap\">";
+const FLOW_END: &str = "</span>";
+const HEADER: &str = "<meta charset=\"utf-8\">";
 const FLOW: usize = usize::MAX;
 const TAGS: [(&str, &str); 8] = [
     ("<blockquote style=\"white-space:pre-wrap\">", "</blockquote>"),
@@ -26,8 +29,8 @@ pub(super) struct Html {
 
 impl Html {
     pub fn new(size: usize) -> Self {
-        let mut out = String::with_capacity(size);
-        out.push_str("<meta charset=\"utf-8\">");
+        let mut out = String::with_capacity(HEADER.len() + FLOW_START.len() + size + FLOW_END.len());
+        out.push_str(HEADER);
         Self {
             out,
             open: [None; 8],
@@ -45,7 +48,7 @@ impl Html {
         for depth in (from..8).rev() {
             match self.open[depth] {
                 None => (),
-                Some(FLOW) => self.out.push_str("</span>"),
+                Some(FLOW) => self.out.push_str(FLOW_END),
                 Some(_) if depth == 2 && !self.linked => (),
                 Some(_) => self.out.push_str(TAGS[depth].1),
             }
@@ -70,7 +73,7 @@ impl Html {
         for depth in first..8 {
             match marks[depth] {
                 None => (),
-                Some(FLOW) => self.out.push_str("<span style=\"white-space:pre-wrap\">"),
+                Some(FLOW) => self.out.push_str(FLOW_START),
                 Some(_) if depth == 2 => {
                     self.linked = false;
                     if let Some(link) = link.filter(|l| l.bytes <= self.left) {

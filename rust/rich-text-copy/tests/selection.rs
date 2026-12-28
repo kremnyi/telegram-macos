@@ -56,3 +56,17 @@ fn signed_units_and_ampersands_in_a_link() {
     assert!(result.rtf.contains("HYPERLINK \"https://example.org/?a&b\""));
     assert!(result.rtf.contains(r"\u32767?\u-32768?\u-1?\u-10179?\u-8704?"));
 }
+
+#[test]
+fn plain_selection_keeps_both_wrappers() {
+    let result = copy("see you tomorrow", &[]);
+    assert!(!result.is_styled);
+    assert_eq!(result.html, r#"<meta charset="utf-8"><span style="white-space:pre-wrap">see you tomorrow</span>"#);
+    assert_eq!(
+        result.rtf,
+        concat!(
+            r"{\rtf1\ansi\ansicpg1252\deff0\uc1{\fonttbl{\f0\fswiss Arial;}{\f1\fmodern Courier New;}}",
+            "\n{see you tomorrow}}"
+        )
+    );
+}
