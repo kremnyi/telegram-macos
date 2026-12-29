@@ -114,7 +114,7 @@ let package = Package(
             .product(name: "TelegramEngineBackend", package: "TelegramCoreBackend"),
             .product(name: "TelegramScreenBackend", package: "TelegramCoreBackend"),
             .product(name: "ThemeTestSupport", package: "TelegramTheme"),
-        ] + ["AppWiring", "ChatCore", "FeatureScreensUI", "HiddenChats", "InputDataUI", "InputTextView", "LocalAnimations", "LoomTelegramAPI", "LottiePlayer", "PeerInfoUI", "PlatformServices", "SceneEffects", "SharedCore", "TelegramContext", "TelegramHelpers", "TelegramLinks", "TelegramMedia", "TelegramTheme", "TelegramUtils"].map { .product(name: $0, package: $0) } + platform + securityKeys + helperTests, exclude: linuxTests, linkerSettings: [.unsafeFlags(linkerFlags, .when(platforms: [.linux])), .unsafeFlags(["-Xlinker", "/STACK:8388608"], .when(platforms: [.windows]))]),
+        ] + ["AppWiring", "ChatCore", "ChatUI", "FeatureScreensUI", "HiddenChats", "InputDataUI", "InputTextView", "LocalAnimations", "LoomTelegramAPI", "LottiePlayer", "PeerInfoUI", "PlatformServices", "SceneEffects", "SharedCore", "TelegramContext", "TelegramHelpers", "TelegramLinks", "TelegramMedia", "TelegramTheme", "TelegramUtils"].map { .product(name: $0, package: $0) } + platform + securityKeys + helperTests, exclude: linuxTests, linkerSettings: [.unsafeFlags(linkerFlags, .when(platforms: [.linux])), .unsafeFlags(["-Xlinker", "/STACK:8388608"], .when(platforms: [.windows]))]),
     ]
 )
 
