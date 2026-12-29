@@ -27,3 +27,10 @@ test "clear requires press and release within the padded hit target" {
     expectEvent("searchClear", count: 1)
     expectEvent("searchFocus", count: 1)
 }
+
+test "the search hint follows a changed or removed quick search key" {
+    handle("searchHint", args: ["Search", "cmd+J"])
+    expect(hint == "Search (⌘J)" || hint == "Search (Ctrl+J)")
+    handle("searchHint", args: ["Search", ""])
+    expect(hint == "Search")
+}

@@ -5,6 +5,7 @@ meta widthState = "width"
 meta heightState = "height"
 
 import "telegram:searchfield"
+import names from "telegram:names"
 
 state width = 200
 state height = 30
@@ -13,6 +14,11 @@ state motion = 0
 state resizeMotion = 0
 state clearPressed = false
 state placement = 1
+state hint = ""
+
+on searchHint(title, key) {
+    hint = key == "" || names.touchOnly() ? title : title + " (" + names.shortcutLabel(key) + ")"
+}
 
 func searchCenter(size, length) = round((length - size) / 2)
 
