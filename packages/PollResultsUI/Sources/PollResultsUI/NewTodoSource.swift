@@ -4,13 +4,12 @@ import InputDataUI
 import InputView
 import LoomCore
 import LoomUI
-import Postbox
 import SwiftSignalKit
 import TelegramCore
 
 public final class ChecklistScreen: LoomBoundLibrary {
     private let interaction: any PollChatInteraction
-    private let original: LoomRecord?, messageId: MessageId?, opened: Set<Int32>, appends: Bool
+    private let original: LoomRecord?, messageId: EngineMessage.Id?, opened: Set<Int32>, appends: Bool
     private var pending: (id: UUID, request: MetaDisposable, removeGlow: (() -> Void)?)?
 
     public init?(_ arguments: LoomScreenArguments) {
