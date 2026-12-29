@@ -169,7 +169,7 @@ func installLocalAgentHooks() {
     AppActions.register(.localAgentSendFile) { enqueueAgentFile($0, $1.0, $1.1, $1.2, $1.3, $1.4, $1.5, nil, []) |> map { !$0.compactMap { $0 }.isEmpty } }
     AppActions.register(.aiAssistantForwardFile) { enqueueAgentFile($0, $1.0, $1.1, $1.2, $1.3, $1.4, $1.5, $1.6, $1.7) }
     AppActions.register(.localAgentCall) { context, input in
-        _ = (phoneCall(context: context, peerId: input.0, isVideo: input.1) |> deliverOnMainQueue).startStandalone(next: { applyUIPCallResult(context, $0) })
+        _ = (phoneCall(context: context, peerId: input.0, isVideo: input.1) |> deliverOnMainQueue).startStandalone(next: { applyUIPCallResult($0) })
     }
     AppActions.register(.localAgentForumTopics) { context, peerId in
         let viewSignal: Signal<ChatListViewUpdate, NoError> = chatListViewForLocation(chatListLocation: .forum(peerId: peerId), location: .Initial(100, nil), filter: nil, account: context.account)
@@ -192,7 +192,7 @@ func installLocalAgentHooks() {
     }
     AppActions.register(.localAgentAppearanceCommand) { localAgentAppearanceCommand($0, command: $1) }
     AppActions.register(.localAgentSetNightSchedule) { context, input in
-        updateAutoNightSettingsInteractively(accountManager: context.sharedContext.accountManager) { $0.withUpdatedSchedule(.timeSensitive(from: input.0, to: input.1)).withUpdatedSystemBased(false) }
+        updateAutoNightSettingsInteractively(accountManager: context.sharedContext.accountManager) { $0.with(\.schedule, .timeSensitive(from: input.0, to: input.1)).with(\.systemBased, false) }
     }
     registerForAccount(.localAgentCurrentScreen, whenUnavailable: nil) { context, _ in currentAgentScreen(context) }
     registerForAccount(.localAgentUIRoots, whenUnavailable: nil) { context, _ in agentUIRoots(context) }
@@ -510,7 +510,7 @@ private func localAgentSetAppAppearance(_ context: any AccountContextProtocol, m
     let accountManager = context.sharedContext.accountManager
     var update: Signal<Void, NoError> = .single(())
     if let mode {
-        update = update |> then(updateAutoNightSettingsInteractively(accountManager: accountManager) { $0.withUpdatedSystemBased(mode == "system").withUpdatedSchedule(nil) })
+        update = update |> then(updateAutoNightSettingsInteractively(accountManager: accountManager) { $0.with(\.systemBased, mode == "system").with(\.schedule, nil) })
         if mode != "system" {
             let dark = mode == "night"
             update = update |> then(updateThemeInteractivetly(accountManager: accountManager) { $0.withUpdatedToDefault(dark: dark).withUpdatedDefaultIsDark(dark) })
@@ -2041,9 +2041,9 @@ private func agentAppSettings() -> [LocalAgentAppSetting] {
     }
     func autoplay(_ key: String, _ title: String, get: @escaping (AutoplayMediaPreferences) -> Bool, set: @escaping (AutoplayMediaPreferences, Bool) -> AutoplayMediaPreferences) -> LocalAgentAppSetting {
         LocalAgentAppSetting(key: key, group: key.hasPrefix("stickers") ? "Stickers and emoji" : "Media", title: title, read: {
-            autoplayMediaSettings(postbox: $0.account.postbox) |> take(1) |> map { get($0) as Any }
+            autoplayMediaSettings(engine: $0.engine) |> take(1) |> map { get($0) as Any }
         }, write: { context, value in
-            updateAutoplayMediaSettingsInteractively(postbox: context.account.postbox) { set($0, value as? Bool ?? false) }
+            updateAutoplayMediaSettingsInteractively(engine: context.engine) { set($0, value as? Bool ?? false) }
         })
     }
     func archive(_ key: String, _ title: String, _ path: WritableKeyPath<GlobalPrivacySettings, Bool>) -> LocalAgentAppSetting {

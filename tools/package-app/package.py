@@ -9,6 +9,7 @@ import os
 import platform
 import plistlib
 import re
+import shlex
 import shutil
 import struct
 import subprocess
@@ -74,14 +75,33 @@ LAUNCHER = """#!/bin/sh
 launcher=$(readlink -f "$0") || exit 1
 here=${launcher%/*}
 [ -x "$here/add-to-menu" ] && "$here/add-to-menu" --moved >/dev/null 2>&1
-for folder in /lib /usr/lib /lib64 /usr/lib64 @MULTIARCH@; do
-    [ -e "$folder/libasound.so.2" ] && exec "$here/@PROGRAM@" "$@"
-done
-if [ -z "${ALSA_CONFIG_PATH:-}" ] && [ -z "${ALSA_CONFIG_DIR:-}" ] &&
-   [ ! -r /usr/share/alsa/alsa.conf ] && [ -r "$here/lib/sound/alsa/alsa.conf" ]; then
-    export ALSA_CONFIG_DIR="$here/lib/sound/alsa"
+missing_sound() {
+    loader=@LOADER@
+    consumer="$here"/@CONSUMER@
+    if [ -x "$loader" ]; then
+        "$loader" --verify "$consumer" >/dev/null 2>&1
+        case $? in 0|2) ;; *) return 1 ;; esac
+        LC_ALL=C LD_TRACE_LOADED_OBJECTS=1 "$loader" "$consumer" 2>/dev/null | {
+            while read -r line; do
+                [ "$line" = 'libasound.so.2 => not found' ] && return 0
+            done
+            return 1
+        }
+        return $?
+    fi
+    for folder in /lib /usr/lib /lib64 /usr/lib64 @MULTIARCH@; do
+        [ -e "$folder/libasound.so.2" ] && return 1
+    done
+    return 0
+}
+if [ -f "$here/lib/sound/libasound.so.2" ] && missing_sound; then
+    if [ -z "${ALSA_CONFIG_PATH:-}" ] && [ -z "${ALSA_CONFIG_DIR:-}" ] &&
+       [ ! -r /usr/share/alsa/alsa.conf ] && [ -r "$here/lib/sound/alsa/alsa.conf" ]; then
+        export ALSA_CONFIG_DIR="$here/lib/sound/alsa"
+    fi
+    export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}"'$ORIGIN/lib/sound'
 fi
-LD_LIBRARY_PATH='$ORIGIN/lib/sound' exec "$here/@PROGRAM@" "$@"
+exec "$here"/@PROGRAM@ "$@"
 """
 MENU = r"""#!/bin/sh
 set -e
@@ -103,7 +123,15 @@ config=${XDG_CONFIG_HOME:-}
 case $config in /*) ;; *) config=$HOME/.config ;; esac
 autostart=$config/autostart/@AUTOSTART@.desktop
 runnable() { [ -f "$1" ] && [ -x "$1" ]; }
-started_by() { sed -n 's/\r$//; s/^TryExec=//p' "$applications/$1" 2>/dev/null || :; }
+started_by() { desktop_try_exec "$applications/$1"; }
+desktop_try_exec() {
+    LC_ALL=C awk '
+        { sub(/\r$/, "") }
+        /^\[/ { desktop = ($0 == "[Desktop Entry]"); groups += desktop }
+        desktop && sub(/^TryExec[[:blank:]]*=[[:blank:]]*/, "") { value = $0; keys++ }
+        END { if (groups == 1 && keys == 1) print value }
+    ' "$1" 2>/dev/null
+}
 forget() {
     [ "$(started_by "$1")" = "$icon/Telegram" ] || return 0
     # Ярлык нужен, чтобы определить владельца при повторной попытке.
@@ -141,7 +169,6 @@ forget_links() {
 move_autostart() {
     [ -f "$autostart" ] && [ ! -L "$autostart" ] && runnable "$here/Telegram.bin" && runnable "$here/Telegram" || return 0
     case $listed in /*/Telegram) ;; *) return 0 ;; esac
-    case $listed:$here in *=*) return 0 ;; esac
     [ -z "$(printf '%s' "$listed$here" | LC_ALL=C tr -cd '\001-\037\177')" ] || return 0
     old_argument=$(printf '%s' "$listed" | sed 's/\\/\\\\\\\\/g; s/["`$]/\\\\&/g; s/%/%%/g; s/\t/\\t/g')
     old_prefix=
@@ -194,16 +221,11 @@ case ${1-} in
     --remove)
         forget @ENTRY@
         for id in @OWN@; do forget "$id"; done
-        autostart_try=$(LC_ALL=C awk '
-            { sub(/\r$/, "") }
-            /^\[/ { desktop = ($0 == "[Desktop Entry]"); groups += desktop }
-            desktop && sub(/^TryExec[[:blank:]]*=[[:blank:]]*/, "") { value = $0; keys++ }
-            END { if (groups == 1 && keys == 1) print value }
-        ' "$autostart" 2>/dev/null) || exit 0
+        autostart_try=$(desktop_try_exec "$autostart") || exit 0
         [ "$autostart_try" != "$icon/Telegram" ] || rm -f "$autostart"
         exit 0 ;;
     --moved)
-        old_try=$(started_by @ENTRY@)
+        old_try=$(desktop_try_exec "$entry") || exit 0
         listed=$(printf '%b' "$old_try")
         [ -n "$listed" ] || exit 0
         if runnable "$listed"; then
@@ -221,9 +243,13 @@ case ${1-} in
                 case $key in '['*) section=$key ;; esac
                 if [ "$section" = '[Desktop Entry]' ]; then
                     case $key in
-                        Exec=*) key=$(printf 'Exec=%s"%s/Telegram" %%u' "$prefix" "$argument") ;;
-                        TryExec=*) key=TryExec=$icon/Telegram ;;
-                        Icon=*) key=Icon=$icon/@ICON@ ;;
+                        Exec*=*|TryExec*=*|Icon*=*) name=$(printf '%s\n' "$key" | LC_ALL=C sed 's/[[:blank:]]*=.*//') ;;
+                        *) name= ;;
+                    esac
+                    case $name in
+                        Exec) key=$(printf 'Exec=%s"%s/Telegram" %%u' "$prefix" "$argument") ;;
+                        TryExec) key=TryExec=$icon/Telegram ;;
+                        Icon) key=Icon=$icon/@ICON@ ;;
                     esac
                 fi
                 printf '%s%s\n' "$key" "$ending"
@@ -522,6 +548,8 @@ def add_menu_entry(tree, desktop, output):
 
 def list_files(output):
     names = [path.relative_to(output).as_posix() + ("/" if path.is_dir() else "") for path in sorted(output.rglob("*"), reverse=True)]
+    if any("\n" in name for name in names):
+        sys.exit("a package file name contains a line break, which uninstall cannot represent")
     (output / FILES).write_text("\n".join([*names, FILES, ""]))
 
 
@@ -676,26 +704,36 @@ def collect_libraries(output, programs, own):
     libraries = output / "lib"
     (libraries / "sound").mkdir(parents=True)
     found, used_by = {}, {}
-    multiarch = ""
+    multiarch = loader = sound_consumer = ""
     loader_architectures = {"ld-linux-x86-64.so.2": "x86_64-linux-gnu", "ld-linux-aarch64.so.1": "aarch64-linux-gnu"}
     environment = {name: value for name, value in os.environ.items() if name != "LD_PRELOAD"}
     for program in (*programs, *own):
+        interpreter = ""
         for line in run("ldd", output / program, capture_output=True, text=True, env=environment).stdout.splitlines():
             name, _, path = line.strip().partition(" => ")
-            if program == programs[0] and name.startswith("/"):
-                loader = Path(name.partition(" (")[0]).name
-                if loader in loader_architectures:
-                    multiarch = loader_architectures[loader]
+            if name.startswith("/"):
+                candidate = name.partition(" (")[0]
+                directory, _, filename = candidate.rpartition("/")
+                architecture = loader_architectures.get(filename)
+                if architecture:
+                    if directory in ("/lib", "/lib64", "/usr/lib", "/usr/lib64", f"/lib/{architecture}", f"/usr/lib/{architecture}"):
+                        interpreter = candidate
+                    if program == programs[0]:
+                        multiarch = architecture
             if path == "not found":
                 sys.exit(f"{program} needs {name}")
             if path.startswith("/") and not name.startswith("/"):
                 found[name] = re.sub(r"\s+\(0x[0-9a-fA-F]+\)$", "", path)
                 path = found[name]
+                if name == "libasound.so.2" and not sound_consumer:
+                    sound_consumer = program
                 if name in used_by and (name.startswith("libasound.") or not system_library(name)):
                     previous, consumer = used_by[name]
                     if previous != path and not os.path.samefile(previous, path) and not filecmp.cmp(previous, path, shallow=False):
                         sys.exit(f"{consumer} needs {name} from {previous}, but {program} needs it from {path}; the package can hold only one copy")
                 used_by[name] = path, program
+        if program == sound_consumer:
+            loader = interpreter
     shipped = {}
     for name, path in found.items():
         if name.startswith("libasound."):
@@ -707,7 +745,8 @@ def collect_libraries(output, programs, own):
         shipped[name] = path
     launcher = output / "Telegram"
     folders = f"/lib/{multiarch} /usr/lib/{multiarch}" if multiarch else ""
-    launcher.write_text(LAUNCHER.replace("@PROGRAM@", programs[0]).replace("@MULTIARCH@", folders))
+    launcher.write_text(LAUNCHER.replace("@LOADER@", shlex.quote(loader)).replace("@CONSUMER@", shlex.quote(sound_consumer))
+                        .replace("@PROGRAM@", shlex.quote(programs[0])).replace("@MULTIARCH@", folders))
     launcher.chmod(0o755)
     return shipped
 
@@ -913,13 +952,13 @@ def system_folder():
     return Path(os.environ["SYSTEMROOT"], "System32")
 
 
-def copy_swift_libraries(output, architecture, swift_folders):
+def copy_swift_libraries(output, architecture, swift_folders, *, copy=shutil.copy2):
     core = matching(swift_folders, "swiftCore.dll", architecture)
     if core is None:
         sys.exit(f"swiftCore.dll for {architecture} is in none of these folders: {', '.join(map(str, swift_folders)) or 'PATH is empty'}. Install the {architecture} Swift toolchain with its runtime and open a new terminal")
     for library in core.parent.glob("*.dll"):
         if architecture_of(library) == architecture:
-            shutil.copy2(library, output)
+            copy(library, output / library.name)
     return core
 
 

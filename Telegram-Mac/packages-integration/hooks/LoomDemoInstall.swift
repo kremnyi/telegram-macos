@@ -1,3 +1,4 @@
+import TelegramTheme
 import Foundation
 import Colors
 import ChatListUI
@@ -9,11 +10,9 @@ import LoomTelegramAPI
 import TelegramCoreBackend
 import LoomTools
 import LoomUI
-import Postbox
 import SettingsUI
 import SwiftSignalKit
 import TelegramCore
-import TelegramTheme
 
 enum LoomDemoBrowser {
     static var extendConfiguration: ((inout LoomEditorConfiguration) -> Void)?
@@ -92,7 +91,7 @@ enum LoomDemoBrowser {
         return config
     }
 
-    private static func openFinderMessage(_ id: MessageId, threadId: Int64?, account: AccountContext) {
+    private static func openFinderMessage(_ id: EngineMessage.Id, threadId: Int64?, account: AccountContext) {
         let hidden = HiddenChatsContext.context(for: account.account)
         let show: (Bool) -> Void = { [weak account] isForum in
             guard let account, let visibility = hidden.currentIfLoaded, !visibility.isPrivate, visibility.isVisible(id.peerId) else { return }

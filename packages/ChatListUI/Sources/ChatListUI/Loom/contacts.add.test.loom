@@ -17,10 +17,23 @@ test "a new contact with only a last name is saved" {
     expectCall("contacts.import", args: [["firstName": "Kovalenko", "lastName": "", "phone": "+380501234567", "note": "", "noteEntities": []]], count: 1)
 }
 
+test "editing the last name keeps the missing number warning" {
+    set(firstName: "Anna", phone: "")
+    handle("primary")
+    type("lastName", "Marley")
+    expect(phoneError == "Contacts.PhoneNumber.Invalid")
+    type("phone", "1")
+    expect(phoneError == "")
+}
+
 test "a number without Telegram gives the button back with the field error" {
     scenario("notFound")
     expect(state("button").loading == false)
     expect(state("phoneError") == "Contacts.PhoneNumber.NotRegistred")
+    type("firstName", " Jane")
+    expect(phoneError == "Contacts.PhoneNumber.NotRegistred")
+    type("phone", "1")
+    expect(phoneError == "")
 }
 
 test "an imported contact opens the chat and keeps the spinner" {
@@ -69,14 +82,10 @@ test "fields accept edits after a failed import" {
     expect(firstName == "AdaAgain")
 }
 
-test "the desktop layout shows a person and a phone beside the fields" {
-    set(layout: 1)
-    expect(element("firstName").frame.x - element("nameIcon").frame.x == 73)
-    expect(element("phoneIcon").frame.x == element("nameIcon").frame.x)
+test "the current skin decides whether a person and a phone stand beside the fields" {
+    expect(element("nameIcon").exists == desktop())
+    expect(element("phoneIcon").exists == desktop())
+    expect(!desktop() || element("firstName").frame.x - element("nameIcon").frame.x == 73)
+    expect(!desktop() || element("phoneIcon").frame.x == element("nameIcon").frame.x)
     expect(element("lastName").frame.x == element("firstName").frame.x && element("phone").frame.x == element("firstName").frame.x)
-}
-
-test "the usual layout has bare fields" {
-    set(layout: 0)
-    expect(!element("nameIcon").exists && !element("phoneIcon").exists)
 }

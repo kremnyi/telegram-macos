@@ -17,6 +17,7 @@ import TelegramMediaImages
 import TelegramMedia
 
 import TelegramTheme
+import TelegramUtils
 import FoundationUtils; import Colors
 import ChatCore
 import ChatInputPanel
@@ -726,8 +727,8 @@ private final class StoryCreationSession {
     private var blurGuideSize = CGSize(width: 1, height: 1)
     private var blurGuideTransform = CGAffineTransform.identity
     private lazy var gestures = (try? LoomScreenSource.bundled(id: "stories.creation.scroll", bundle: .module).bundledDocument()).map {
-        let runtime = LoomRuntime(document: $0, trust: .app)
-        runtime.delegate = self
+        let runtime = LoomRule(document: $0, trust: .app)
+        runtime.onEmit = { [weak self] in self?.receive($0, $1) }
         return runtime
     }
     private weak var registeredWindow: HandlerWindow?
@@ -814,6 +815,9 @@ private final class StoryCreationSession {
     private var collageTileEdit: (index: Int, tile: StoryCollageTile)?
     private var collageEditorWasPlaying: Bool?
     private var collageTilePlaying = false
+    private var isLocked = false, resumesCamera = false
+    private let lockDisposable = MetaDisposable()
+    private var quitting: PlatformObservation?
 
     private var requestingCamera = false
     private var capturePending = false
@@ -911,6 +915,22 @@ private final class StoryCreationSession {
         }
         configureNativeControls()
         drafts = draftStore?.list() ?? []
+        quitting = NotificationCenter.default.observe([Platform.current.application.notification(.willTerminate)]) { [weak self] in self?.keepDraft() }
+        if let context { lockDisposable.set((context.sharedContext.isPasscodeLocked |> deliverOnMainQueue).start(next: { [weak self] in self?.setLocked($0) })) }
+    }
+
+    func setLocked(_ locked: Bool) {
+        guard !closing, isLocked != locked else { return }
+        isLocked = locked
+        guard locked else {
+            if resumesCamera, capture == nil, canChooseMedia { startCamera() }
+            return
+        }
+        resumesCamera = capture != nil
+        _ = suspendPreview()
+        if collageTilePlaying { toggleCollageClipPlayback() }
+        if noteCamera != nil, !noteFinishing { toggleVideoNote() }
+        if recording { endRecording() } else if !capturePending { stopCamera() }
     }
 
     deinit {
@@ -1459,13 +1479,6 @@ private final class StoryCreationSession {
         publishState()
     }
 
-    private func restoreVideoPreview(_ playback: PreviewPlayback) {
-        if !playback.playingVideo, source?.videoDuration != nil {
-            scrubVideo(to: playback.position)
-        }
-        resumePreview(playback)
-    }
-
     private func detachCamera(_ camera: StoryCreationCamera?) {
         camera?.onReady = nil
         camera?.onCapture = nil
@@ -1592,12 +1605,7 @@ private final class StoryCreationSession {
             self.updateFilmstrip(source)
             if source.videoDuration != nil {
                 if let resumeAt {
-                    let pos = self.videoRange.resumeTime(resumeAt.position)
-                    if resumeAt.playing {
-                        self.resumePlayback(at: pos)
-                    } else {
-                        self.scrubVideo(to: pos)
-                    }
+                    self.showVideo(at: self.videoRange.resumeTime(resumeAt.position), playing: resumeAt.playing)
                 } else if !cameraMotion {
                     self.resumePlayback(at: self.videoRange.lowerBound)
                 }
@@ -1782,15 +1790,8 @@ private final class StoryCreationSession {
         let raw: PlatformMediaSource = .url(source.file.url)
         playbackComposition = StoryCreationRendering.assembleVideo(source: raw, range: 0...duration, adjustments: adjustments,
             canvas: canvasEdits, note: note, collage: source.collage, soundtrack: soundtrack) ?? source.rawCollage
-        let mediaSource: PlatformMediaSource
-        if let playbackComposition {
-            mediaSource = .composition(playbackComposition.composition)
-        } else if let simple = StoryCreationRendering.videoComposition(source: raw, adjustments: adjustments, canvas: canvasEdits) {
-            mediaSource = .composition(simple)
-        } else {
-            mediaSource = raw
-        }
-        installVideoSource(mediaSource)
+        let composition = playbackComposition?.composition ?? StoryCreationRendering.videoComposition(source: raw, adjustments: adjustments, canvas: canvasEdits)
+        installVideoSource(composition.map { .composition($0) } ?? raw)
         playbackNeedsComposition = false
     }
 
@@ -1853,9 +1854,12 @@ private final class StoryCreationSession {
     private func resumePlayback(at time: Double) {
         guard let player, !busy else { return }
         scrubVideo(to: time)
+        guard !isLocked else { return }
         player.play()
         setPlayingState(true)
     }
+
+    private func showVideo(at time: Double, playing: Bool) { if playing { resumePlayback(at: time) } else { scrubVideo(to: time) } }
 
     private func suspendPreview() -> PreviewPlayback {
         let playback = PreviewPlayback(position: timeline.position,
@@ -1866,11 +1870,13 @@ private final class StoryCreationSession {
         return playback
     }
 
-    private func resumePreview(_ playback: PreviewPlayback) {
+    private func resumePreview(_ playback: PreviewPlayback, scrubsWhenPaused: Bool = false) {
         guard !closing else { return }
         if playback.playingVideo {
             resumePlayback(at: playback.position)
-        } else if playback.playingPhoto, photoAudioPlayer?.isPlaying == false {
+        } else if scrubsWhenPaused {
+            scrubVideo(to: playback.position)
+        } else if playback.playingPhoto, !isLocked, photoAudioPlayer?.isPlaying == false {
             togglePhotoSoundtrack()
         }
     }
@@ -2122,11 +2128,7 @@ private final class StoryCreationSession {
             updateFilmstrip(source)
         }
         playbackNeedsComposition = true
-        if gesture.playback.playingVideo {
-            resumePreview(gesture.playback)
-        } else {
-            scrubVideo(to: gesture.playback.position)
-        }
+        resumePreview(gesture.playback, scrubsWhenPaused: true)
         publishState()
     }
 
@@ -2159,11 +2161,7 @@ private final class StoryCreationSession {
         playbackNeedsComposition = true
         publishState()
         updateFilmstrip(source)
-        if playback.playingVideo {
-            resumePreview(playback)
-        } else {
-            scrubVideo(to: playback.position)
-        }
+        resumePreview(playback, scrubsWhenPaused: true)
     }
 
     func toggleVideoNote() {
@@ -2190,15 +2188,12 @@ private final class StoryCreationSession {
                     self.showAlert("videoNoteCameraAccessRequired")
                     return
                 }
-                if Platform.current.capturePermissions.status(of: .audio) == .undetermined {
-                    Platform.current.capturePermissions.request(.audio) { [weak self, weak camera] _ in
-                        Queue.mainQueue().async {
-                            guard let self, let camera, self.noteCamera === camera else { return }
-                            self.startNoteCamera(camera)
-                        }
+                guard Platform.current.capturePermissions.status(of: .audio) == .undetermined else { return self.startNoteCamera(camera) }
+                Platform.current.capturePermissions.request(.audio) { [weak self, weak camera] _ in
+                    Queue.mainQueue().async {
+                        guard let self, let camera, self.noteCamera === camera else { return }
+                        self.startNoteCamera(camera)
                     }
-                } else {
-                    self.startNoteCamera(camera)
                 }
             }
         }
@@ -2302,8 +2297,7 @@ private final class StoryCreationSession {
         |> afterDisposed { [weak self] in
             Queue.mainQueue().async {
                 guard let self, !self.closing, !didPrepare else { return }
-                self.setBusy(false)
-                self.resumePreview(playback)
+                self.finishSaving(resuming: playback)
             }
         }
         operation.set((prepared |> deliverOnMainQueue).start(next: { [weak self, weak window] file in
@@ -2311,8 +2305,7 @@ private final class StoryCreationSession {
             Queue.mainQueue().async {
                 guard let self, let window, !self.closing else { return }
                 guard let file else {
-                    self.setBusy(false)
-                    self.resumePreview(playback)
+                    self.finishSaving(resuming: playback)
                     self.showAlert("mediaOpenFailed")
                     return
                 }
@@ -2321,13 +2314,14 @@ private final class StoryCreationSession {
         }))
     }
 
+    private func finishSaving(resuming playback: PreviewPlayback) { setBusy(false); resumePreview(playback) }
+
     private func savePreparedMedia(_ file: StoryDraftFile, in window: HandlerWindow, playback: PreviewPlayback) {
         let request = PlatformSavePanelRequest(nameFieldStringValue: "Story." + file.url.pathExtension)
         FeatureFilePanelsHooks.askWhereToSave(request, host: .sheet(window: window), for: window) { [weak self, weak window] response in
             guard let self, let window, !self.closing else { return }
             guard let url = response.value else {
-                self.setBusy(false)
-                self.resumePreview(playback)
+                self.finishSaving(resuming: playback)
                 return
             }
             let destination = Result { try SaveMediaDestination(url: url) }
@@ -2335,8 +2329,7 @@ private final class StoryCreationSession {
                 let result = destination.flatMap { destination in Result { try destination.copy(from: file.url.path) } }
                 Queue.mainQueue().async {
                     guard let self, window != nil, !self.closing else { return }
-                    self.setBusy(false)
-                    self.resumePreview(playback)
+                    self.finishSaving(resuming: playback)
                     switch result {
                     case .success:
                         FeatureFilePanelsHooks.showSavedPathSuccess(url.path)
@@ -2420,7 +2413,7 @@ private final class StoryCreationSession {
         showAdjustment = false
         updatePreview()
         publishState()
-        restoreVideoPreview(snapshot.playback)
+        resumePreview(snapshot.playback, scrubsWhenPaused: source?.videoDuration != nil)
     }
 
     private func swipeEnhance(_ value: Double, first: Bool) {
@@ -2530,7 +2523,7 @@ private final class StoryCreationSession {
             }
             self.closeCanvas()
             if applied == true { self.updatePreview(revealsStage: true) } else { self.publishState() }
-            self.restoreVideoPreview(playback)
+            self.resumePreview(playback, scrubsWhenPaused: source.videoDuration != nil)
         }) else {
             resumePreview(playback)
             return
@@ -2739,7 +2732,7 @@ private final class StoryCreationSession {
             self.playbackComposition = updated
             updatePlaybackMute()
         }
-        updatePhotoSoundtrackVolume(audio.volume)
+        photoAudioPlayer?.updateVolume(audio.volume)
         publishState()
     }
 
@@ -2747,7 +2740,7 @@ private final class StoryCreationSession {
         guard let player = Platform.current.makeMediaPlayer() else { return }
         player.load(.url(audio.file.url))
         photoAudioPlayer = player
-        updatePhotoSoundtrackVolume(audio.volume)
+        photoAudioPlayer?.updateVolume(audio.volume)
         photoAudioSync = VideoTrimPlaybackSync(player: player.underlyingPlayer, time: { [weak player] in
             return player?.currentTime ?? 0
         }, isActive: { [weak self, weak player] in
@@ -2773,10 +2766,6 @@ private final class StoryCreationSession {
         photoAudioEndObserver = nil
         photoAudioPlayer?.pause()
         photoAudioPlayer = nil
-    }
-
-    private func updatePhotoSoundtrackVolume(_ volume: Float) {
-        photoAudioPlayer?.updateVolume(volume)
     }
 
     private func togglePhotoSoundtrack() {
@@ -2876,6 +2865,7 @@ private final class StoryCreationSession {
     }
 
     private func startCamera() {
+        guard !isLocked else { resumesCamera = true; return }
         player?.pause()
         stageLayer.isPlayerHidden = true
         cameraStatus = .opening
@@ -2941,6 +2931,7 @@ private final class StoryCreationSession {
         recordingLocked = false
         capturePending = false
         completeCameraSwitch()
+        if isLocked { stopCamera() }
     }
 
     private func finishCameraCapture(_ result: StoryCameraCapture?, zoom: CGFloat, lostDualCamera: Bool = false) {
@@ -3219,8 +3210,7 @@ private final class StoryCreationSession {
         stageLayer.isPlayerHidden = true
         collage = retained.grid
         collageTiles = retained.tiles
-        stageLayer.setCollage(collage, tiles: collageTiles)
-        publishState()
+        publishCollage()
     }
 
     func selectCollage(rowsKey: String) {
@@ -3230,28 +3220,22 @@ private final class StoryCreationSession {
         collage = grid
         videoMode = false
         setCaptureZoom(1)
-        stageLayer.setCollage(collage, tiles: collageTiles)
-        publishState()
+        publishCollage()
     }
 
     func cancelCollage() {
         let wasPlaying = collageEditorWasPlaying
         clearCollageSelection()
-        if let wasPlaying {
-            if wasPlaying {
-                resumePlayback(at: timeline.position)
-            } else {
-                scrubVideo(to: timeline.position)
-            }
-        }
+        if let wasPlaying { showVideo(at: timeline.position, playing: wasPlaying) }
     }
+
+    private func publishCollage() { stageLayer.setCollage(collage, tiles: collageTiles); publishState() }
 
     private func clearCollageSelection() {
         collageEditorWasPlaying = nil
         collage = nil
         collageTiles.removeAll()
-        stageLayer.setCollage(nil, tiles: [])
-        publishState()
+        publishCollage()
     }
 
     private func addCollageTiles(_ files: [StoryDraftFile], onAdded: (() -> Void)? = nil) {
@@ -3270,8 +3254,7 @@ private final class StoryCreationSession {
             self.setBusy(false)
             guard let tiles else { self.showAlert("mediaOpenFailed"); return }
             self.collageTiles.append(contentsOf: tiles)
-            self.stageLayer.setCollage(collage, tiles: self.collageTiles)
-            self.publishState()
+            self.publishCollage()
             onAdded?()
         }))
     }
@@ -3280,15 +3263,13 @@ private final class StoryCreationSession {
         guard collageReady, collageTileEdit == nil, !busy,
               collageTiles.indices.contains(start), collageTiles.indices.contains(end) else { return }
         collageTiles.swapAt(start, end)
-        stageLayer.setCollage(collage, tiles: collageTiles)
-        publishState()
+        publishCollage()
     }
 
     func removeLastCollageTile() {
         guard !busy, !collageTiles.isEmpty else { return }
         collageTiles.removeLast()
-        stageLayer.setCollage(collage, tiles: collageTiles)
-        publishState()
+        publishCollage()
     }
 
     func beginCollageTileEdit(at index: Int) {
@@ -3340,8 +3321,7 @@ private final class StoryCreationSession {
         collageTileEdit = nil
         collageTilePlaying = false
         collageThumbnails.set(nil)
-        stageLayer.setCollage(collage, tiles: collageTiles)
-        publishState()
+        publishCollage()
     }
 
     func finishCollage() {
@@ -3515,24 +3495,34 @@ private final class StoryCreationSession {
         publishState()
     }
 
-    func saveDraft(dismissComposer: Bool, completion: @escaping (Bool) -> Void) {
-        guard let source, let store = draftStore else { completion(false); return }
+    private func draftSaving() -> (() -> Bool)? {
+        guard let source, let store = draftStore else { return nil }
         storeActiveClip()
         let clips = activeClips(for: source)
+        return {
+            (try? store.save(clips.map { clip in
+                let photo = clip.needsInitialFraming ? StoryCreationRendering.readPhoto(clip.file.url) : nil
+                return (clip.file, clip.preparedAdjustments(photo: photo), clip.note, clip.canvas, clip.collage, clip.soundtrack)
+            })) != nil
+        }
+    }
+
+    private func keepDraft() {
+        guard !closing, !AppQuit.isAgreed, hostView?.runtime.value(of: "unsaved") == .bool(true) else { return }
+        if savingDraft {
+            let saved = DispatchSemaphore(value: 0)
+            renderQueue.async { saved.signal() }
+            _ = saved.wait(timeout: .now() + 2)
+        } else if draftSaving()?() == true {
+            removeOpenedDraft()
+        }
+    }
+
+    func saveDraft(dismissComposer: Bool, completion: @escaping (Bool) -> Void) {
+        guard let save = draftSaving() else { completion(false); return }
         savingDraft = true
         setBusy(true)
-        let signal = asyncOn(renderQueue) { () -> Bool in
-            do {
-                try store.save(clips.map { clip in
-                    let photo = clip.needsInitialFraming ? StoryCreationRendering.readPhoto(clip.file.url) : nil
-                    return (clip.file, clip.preparedAdjustments(photo: photo), clip.note, clip.canvas, clip.collage, clip.soundtrack)
-                })
-                return true
-            } catch {
-                return false
-            }
-        }
-        operation.set(signal.start(next: { [weak self] success in
+        operation.set(asyncOn(renderQueue, save).start(next: { [weak self] success in
             guard let self else { return }
             self.savingDraft = false
             self.setBusy(false)
@@ -3595,6 +3585,8 @@ private final class StoryCreationSession {
     func cleanup() {
         guard !closing else { return }
         closing = true
+        lockDisposable.dispose()
+        quitting?.cancel()
         resetGestures()
         dismissCaptionMentions()
         closePhotoLibraryPicker?()
@@ -3619,15 +3611,12 @@ private final class StoryCreationSession {
     }
 }
 
-extension StoryCreationSession: LoomRuntimeDelegate {
+extension StoryCreationSession {
     private func decide(_ event: String, _ facts: LoomRecord) -> Value {
-        guard let gestures, gestures.handle(event, [.record(facts)]) else { return .null }
-        return gestures.value(of: "policyResult") ?? .null
+        gestures?.run(event, [.record(facts)], reading: "policyResult") ?? .null
     }
 
-    func loomRuntimeNeedsFlush(_ runtime: LoomRuntime) {}
-
-    func loomRuntime(_ runtime: LoomRuntime, emitted name: String, args: [Value]) {
+    private func receive(_ name: String, _ args: [Value]) {
         switch name {
         case "enhance":
             if let value = Double.loomArgument(args, 0) { swipeEnhance(value, first: Bool.loomArgument(args, 1) == true) }

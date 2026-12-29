@@ -756,14 +756,9 @@ final class ChatLoomDrawnAudioLive: APDelegate {
     func thumbs(for key: Int) -> [(message: MessageId, frame: CGRect)] { drawn(key)?.thumbs ?? [] }
 }
 
-final class ChatLoomDrawnAudioImages: LoomLayeredImageSource {
+final class ChatLoomDrawnAudioImages: ChatLoomFallbackImages {
     private let context: any AccountContextProtocol
-    private(set) var fallback: LoomImageSource?
-
-    func attach(fallback: LoomImageSource?) -> LoomImageSource {
-        if fallback !== self { self.fallback = fallback }
-        return self
-    }
+    var fallback: LoomImageSource?
 
     func contentIdentity(_ name: String) -> String {
         if name.hasPrefix(Self.thumbPrefix) || name.hasPrefix(Self.secretPrefix), let cut = name.lastIndex(of: ":") {
@@ -927,7 +922,7 @@ final class ChatLoomModelPreview: LoomSlotView {
         if file != row.file.fileId {
             (file, lease) = (row.file.fileId, nil)
             let fileName = row.file.fileName ?? "model"
-            let signal = item.context.account.postbox.mediaBox.resourceData(row.file.resource) |> filter { $0.complete } |> take(1) |> deliverOn(Queue()) |> map { data -> MediaBoxPlaintextLease? in
+            let signal = item.context.engine.resources.data(resource: EngineMediaResource(row.file.resource)) |> filter { $0.isComplete } |> take(1) |> deliverOn(Queue()) |> map { data -> MediaBoxPlaintextLease? in
                 data.lease(fileName: fileName)
             } |> deliverOnMainQueue
             loading.set(signal.start(next: { [weak self] lease in
@@ -1025,8 +1020,8 @@ final class ChatLoomRoundVideoLayer: LoomSlotArtwork {
             return
         }
         let signal = chatMessageFileStatus(context: context, message: message, file: file)
-        statusDisposable.set((combineLatest(signal, context.account.postbox.mediaBox.resourceData(file.resource)) |> deliverOnResourceQueue |> map { status, resource -> AVGifData? in
-            if resource.complete { return AVGifData.dataFrom(resource.storagePath) }
+        statusDisposable.set((combineLatest(signal, context.engine.resources.data(resource: EngineMediaResource(file.resource))) |> deliverOnResourceQueue |> map { status, resource -> AVGifData? in
+            if resource.isComplete { return AVGifData.dataFrom(resource.storagePath) }
             return status == .Local ? AVGifData.dataFrom((file.resource as? LocalFileReferenceMediaResource)?.localFilePath) : nil
         } |> deliverOnMainQueue).start(next: { [weak self] in self?.data = $0 }))
     }

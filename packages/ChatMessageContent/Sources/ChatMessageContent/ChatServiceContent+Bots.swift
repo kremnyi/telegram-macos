@@ -1,10 +1,10 @@
 import Foundation
 import TelegramCore
-import Postbox
 import LoomCore
 import Strings
 import TelegramTheme
 import TelegramUtils
+import ChatModeTypes
 
 extension ChatServiceContent {
     mutating func botText(_ action: TelegramMediaActionType) {

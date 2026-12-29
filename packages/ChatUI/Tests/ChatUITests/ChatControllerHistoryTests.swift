@@ -434,6 +434,21 @@ extension ChatHistoryMediaModeTests {
         }
     }
 
+    func testEscapeInAPreviewLeavesAReplyAndAChangedMessageAlone() throws {
+        let chat = try openAnna(3), main = chat.chat.chatInteraction, message = try XCTUnwrap(chat.history.list.lazy.compactMap { ($0 as? ChatHistoryMessageRow)?.message }.first)
+        chat.type("abc", replyingTo: message.id, in: anna)
+        for changes in [false, true] {
+            if changes { main.update { $0.updatedInterfaceState { $0.withEditMessage(message).updatedEditState { $0?.withUpdated(state: ChatTextInputState(inputText: "changed")) } } } }
+            main.saveState()
+            chat.open(anna, mode: .preview)
+            let waiting = chat.state.interfaceState
+            XCTAssertEqual([waiting.replyMessageId?.messageId, waiting.editState?.message.id], [message.id, changes ? message.id : nil])
+            XCTAssertEqual(waiting.editState?.hasUnsavedChanges == true, changes)
+            XCTAssertEqual(chat.chat.chatEscapeKeyAction(), .rejected)
+            XCTAssertTrue(chat.state.interfaceState.isValueEqual(to: waiting))
+        }
+    }
+
     func testChatPagesToTheStartInPlaceAndReturnsToTheNewest() throws {
         let chat = try openAnna()
         XCTAssertEqual(chat.ids, Array(351 ... 400))
@@ -1022,10 +1037,11 @@ extension ChatHistoryMediaModeTests {
     func testAForwardAndAnArticleKeepEverythingThatWasChosenForThem() throws {
         let price = StarsAmount(value: 10, nanos: 0), daily = ChatInteraction.Schedule(date: Date(timeIntervalSinceNow: 3600), repeatPeriod: 86_400)
         let article = InstantPage(blocks: [.heading(text: .plain("News"), level: 1), .paragraph(.plain("an article"))], media: [:], isComplete: true, rtl: false, url: "", views: nil)
-        FastSettings.toggleChannelMessagesMuted(anna.id)
-        addTeardownBlock { FastSettings.toggleChannelMessagesMuted(anna.id) }
         for (kind, count, stars, schedule) in [("paid forward", 2, price, nil), ("paid article", 1, price, nil), ("daily forward", 2, nil, daily), ("daily article", 1, nil, daily)] as [(String, Int, StarsAmount?, ChatInteraction.Schedule?)] {
             let chat = try openAnna(30), interaction = chat.chat.chatInteraction
+            let me = chat.context.peerId
+            FastSettings.toggleChannelMessagesMuted(anna.id, account: me)
+            defer { FastSettings.toggleChannelMessagesMuted(anna.id, account: me) }
             chat.write { $0.updatePeerCachedData(peerIds: [anna.id], update: { _, _ -> CachedPeerData? in stars == nil ? CachedChannelData().withUpdatedSendAsPeerId(boris.id) : CachedUserData().withUpdatedSendPaidMessageStars(stars) }) }
             XCTAssertTrue(chat.reach { chat.state.sendPaidMessageStars == stars }, kind)
             interaction.update { state in
@@ -1049,6 +1065,10 @@ extension ChatHistoryMediaModeTests {
             XCTAssertTrue(chat.reach { !chat.navigation.isLocked && chat.presented?.mode == .scheduled }, kind)
             chat.navigation.back(animated: false, checkHandler: false)
         }
+        let chat = try openAnna(30)
+        chat.type("", forwarding: [MessageId(peerId: anna.id, namespace: cloud, id: 999)], in: anna)
+        chat.chat.chatInteraction.sendMessage(false, daily, nil)
+        XCTAssertFalse(chat.reach(within: 2) { chat.presented?.mode == .scheduled })
     }
 
     func testABotCommandLeavesTheTypedTextAndTheForward() throws {
@@ -1095,8 +1115,8 @@ extension ChatHistoryMediaModeTests {
     func testAnInlineResultClearsItsQueryAndLeavesTheForwardUntilItsMessageIsGone() throws {
         let forwarded = MessageId(peerId: anna.id, namespace: cloud, id: 5)
         let chat = try openAnna(30), interaction = chat.chat.chatInteraction
-        FastSettings.toggleChannelMessagesMuted(anna.id)
-        addTeardownBlock { FastSettings.toggleChannelMessagesMuted(anna.id) }
+        FastSettings.toggleChannelMessagesMuted(anna.id, account: chat.context.peerId)
+        addTeardownBlock { FastSettings.toggleChannelMessagesMuted(anna.id, account: chat.context.peerId) }
         chat.type("@gif cat", forwarding: [forwarded], in: anna)
         interaction.sendInlineResult(cats.0, cats.1)
         XCTAssertTrue(chat.reach { chat.sent.map(\.text) == ["a cat"] })
@@ -1450,6 +1470,20 @@ extension ChatHistoryMediaModeTests {
         chat.settle()
         chat.delete(anna, [6])
         XCTAssertTrue(chat.reach { chat.state.selectionState?.selectedIds == [ids[0], ids[2]] })
+    }
+
+    func testCheckedMessagesTakeThePlaceOfTheSelectedText() throws {
+        let chat = try openAnna(30), board = MemoryPasteboard(), platform = Platform.current, list = chat.chat.genericView.loomHistoryList.list
+        let row = try XCTUnwrap(chat.history.list.lazy.compactMap { $0 as? ChatCompactTextItem }.first), text = try XCTUnwrap(list.drawnTarget(for: row)?.selectables.first?.layout)
+        Platform.install(Platform.headless(pasteboard: board))
+        defer { Platform.install(platform); selectManager.removeAll() }
+        text.selectedRange.range = NSMakeRange(0, 1)
+        selectManager.add(range: text.selectedRange.range, layout: text, stableId: row.stableId, index: 0)
+        chat.chat.chatInteraction.update { $0.withSelectionState().withSelectedMessages([27, 28].map { MessageId(peerId: anna.id, namespace: cloud, id: $0) }) }
+        chat.settle()
+        XCTAssertFalse(text.hasSelectText)
+        selectManager.copy()
+        XCTAssertTrue(chat.reach { board.string(forType: .string)?.contains("27") == true }, board.string(forType: .string) ?? "")
     }
 
     func testAStickerSendsTheTextAndTheForwardOnlyWhenItGoesNow() throws {

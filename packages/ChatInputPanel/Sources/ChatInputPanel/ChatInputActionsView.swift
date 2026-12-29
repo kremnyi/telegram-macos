@@ -23,7 +23,7 @@ enum ChatInputActionsShared {
         return keyboard.toggle != oldKeyboard.toggle || keyboard.shown != oldKeyboard.shown
     }
 
-    static func toggleMute(_ chatInteraction: ChatInteraction) { FastSettings.toggleChannelMessagesMuted(chatInteraction.peerId) }
+    static func toggleMute(_ chatInteraction: ChatInteraction) { FastSettings.toggleChannelMessagesMuted(chatInteraction.peerId, account: chatInteraction.context.peerId) }
 
     static func keyboardClosed(_ value: ChatPresentationInterfaceState) -> Bool {
         guard let keyboardMessage = value.keyboardButtonsMessage else { return false }
@@ -56,6 +56,7 @@ final class ChatInputActionsModel {
     var onPlaceholderUpdate: (() -> Void)?
     private var document: ChatInputDocumentHost? { screen.documentHost }
     private var entertainmentPopover: LoomPopoverHandle?
+    private var pressedPopover: LoomPopoverHandle?
     private let hover = MetaDisposable()
     private var scrollGestureUntil: TimeInterval = 0
     private var inputMonitor: PlatformObservation?
@@ -109,7 +110,10 @@ final class ChatInputActionsModel {
         case "toggleSidebar":
             self.closeEntertainment()
             self.chatInteraction.toggleSidebar()
-        case "openEntertainment": self.showEntertainment()
+        case "openEntertainment":
+            if let open = pressedPopover, open.isActive { return open.close() }
+            self.showEntertainment()
+            pressedPopover = entertainmentPopover
         case "setKeyboardClosed": ChatInputActionsShared.setKeyboardClosed(payload["closed"] == .bool(true), self.chatInteraction)
         case "toggleMute":
             ChatInputActionsShared.toggleMute(self.chatInteraction)
@@ -174,7 +178,7 @@ final class ChatInputActionsModel {
             hasClosedKeyboard: presentation.interfaceState.messageActionsState.closedButtonKeyboardMessageId != nil, canSetTimer: chatInteraction.hasSetDestructiveTimer,
             hasTimer: presentation.messageSecretTimeout != nil, secretChat: chatInteraction.peerId.namespace == Namespaces.Peer.SecretChat,
             emoji: presentation.isEmojiSection || presentation.state == .editing, keyboardClosed: ChatInputActionsShared.keyboardClosed(presentation),
-            muted: FastSettings.isChannelMessagesMuted(chatInteraction.peerId), timerDuration: presentation.messageSecretTimeout?.timeout?.effectiveValue
+            muted: FastSettings.isChannelMessagesMuted(chatInteraction.peerId, account: chatInteraction.context.peerId), timerDuration: presentation.messageSecretTimeout?.timeout?.effectiveValue
         ).loomValue
     }
 

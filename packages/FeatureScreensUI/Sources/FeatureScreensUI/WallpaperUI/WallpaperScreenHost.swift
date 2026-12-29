@@ -220,7 +220,7 @@ final class WallpaperPickerHost: LoomAppDataHost, LoomBoundLibrary {
         case .applyWallpaper(let id):
             guard let item = choices[id], !item.canPreview else { return }
             if case let .chat(peer, _) = source { _ = (context.engine.changeChatWallpaper(peerId: peer.id, wallpaper: nil, forBoth: false) |> deliverOnMainQueue).start(error: { [context] _ in LoomAppUI.toast(L.unscoped.unknownError, for: context.window) }) }
-            else { _ = updateThemeInteractivetly(accountManager: context.sharedContext.accountManager, f: { $0.updateWallpaper { $0.withUpdatedWallpaper(item.wallpaper) }.saveDefaultWallpaper() }).start() }
+            else { _ = updateThemeInteractivetly(accountManager: context.sharedContext.accountManager, f: { $0.updateWallpaper { $0.with(\.wallpaper, item.wallpaper) }.saveDefaultWallpaper() }).start() }
         case .deleteWallpaper(let id):
             guard let item = choices[id], let cloud = item.cloud, !item.selected, item.kind != "default", item.kind != "builtin" else { return }
             _ = TelegramCore.deleteWallpaper(account: context.account, wallpaper: cloud).start()
@@ -313,11 +313,11 @@ final class WallpaperPreviewHost: LoomAppDataHost, LoomImageSource, LoomBoundLib
     init?(_ arguments: LoomScreenArguments) {
         guard let context = arguments.context, let wallpaper: Wallpaper = arguments.native("wallpaper"), let source: WallpaperSource = arguments.native("source"),
               let document = try? LoomScreenSource.bundled(id: "wallpaper.preview", bundle: .module).bundledDocument() else { return nil }
-        let runtime = LoomRuntime(document: document, trust: .app), frame = context.window.frame
+        let runtime = LoomRule(document: document, trust: .app), frame = context.window.frame
         var image = CGSize.zero
         if source.keepsImageAspect, case let .image(reps, _) = wallpaper { image = largestImageRepresentation(reps)?.dimensions.size ?? .zero }
         let inputs = [context.bindings.rootNavigation().frame.width, frame.width, frame.height, WallpaperDimensions.width, WallpaperDimensions.height, image.width, image.height]
-        guard runtime.handle("measureModal", inputs.map { .double(Double($0)) }), let size = runtime.value(of: "modalSize")?.positivePointSize else { return nil }
+        guard let size = runtime.run("measureModal", inputs.map { .double(Double($0)) }, reading: "modalSize")?.positivePointSize else { return nil }
         (self.context, self.source, modalSize, onComplete) = (context, source, size, arguments.native("complete"))
         let base: Wallpaper = wallpaper.isSemanticallyEqual(to: theme.wallpaper.wallpaper) ? wallpaper.withUpdatedBlurrred(theme.wallpaper.wallpaper.isBlurred) : wallpaper
         if case let .file(_, _, settings, true, _) = base, settings.colors.isEmpty {
@@ -469,7 +469,7 @@ final class WallpaperPreviewHost: LoomAppDataHost, LoomImageSource, LoomBoundLib
             })
         } else {
             _ = cropAndCache(current).start(next: { wallpaper in
-                _ = (updateThemeInteractivetly(accountManager: accountManager, f: { $0.updateWallpaper { $0.withUpdatedWallpaper(wallpaper) }.saveDefaultWallpaper().withSavedAssociatedTheme().withUpdatedBubbled(true) }) |> deliverOnMainQueue).start(completed: {
+                _ = (updateThemeInteractivetly(accountManager: accountManager, f: { $0.updateWallpaper { $0.with(\.wallpaper, wallpaper) }.saveDefaultWallpaper().withSavedAssociatedTheme().withUpdatedBubbled(true) }) |> deliverOnMainQueue).start(completed: {
                     if let cloud = source.cloudWallpaperToInstall(current) {
                         _ = installWallpaper(account: engine.account, wallpaper: cloud).start()
                         if case .link = source { _ = saveWallpaper(account: engine.account, wallpaper: cloud).start() }

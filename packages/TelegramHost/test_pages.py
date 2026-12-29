@@ -261,6 +261,7 @@ OtherHooks.run = run"""}
                 self.assertEqual(pages.answer(program.results["a", "More"]), "menu")
                 self.assertEqual(pages.answer(program.results["a", "More", "Copy"]), "copied")
                 self.assertEqual(program.facts, {"actions": [], "start": []})
+                self.assertTrue(program.interrupted.is_set())
 
     def test_a_batch_stops_if_page_end_arrives_without_progress(self):
         requests = [{"id": "a"}, {"id": "b"}]
@@ -318,6 +319,19 @@ OtherHooks.run = run"""}
             with self.assertRaisesRegex(SystemExit, "closed its output without exiting"):
                 pages.Program("Telegram", "day", [{"id": "a"}], 30).follow(process, Pipe("startup output"), [{"id": "a"}])
         self.assertGreater(wait.call_args.kwargs["timeout"], 0)
+
+    def test_a_worker_that_closes_stderr_between_pages_gets_only_the_remaining_time(self):
+        requests = [{"id": "a"}, {"id": "b"}]
+        program = pages.Program("Telegram", "day", requests, 30)
+        process = SimpleNamespace(wait=lambda: 0)
+        pipe = Pipe("page-opens a", "page-closed a")
+        with patch.object(pages.time, "monotonic", side_effect=lambda: 29 if pipe.empty() else 0), \
+                patch.object(process, "wait", side_effect=pages.subprocess.TimeoutExpired("Telegram", 1)) as wait, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(program.follow(process, pipe, requests), 1)
+        self.assertTrue(program.interrupted.is_set())
+        wait.assert_called_once_with(timeout=1)
+        self.assertEqual(program.results["a"]["end"], "opened")
 
     def test_a_page_without_an_answer_hangs(self):
         program, opened = self.follow("page-opens a", ends=False, limit=0.01)
@@ -721,6 +735,24 @@ final class Host {
                 self.assertNotIn("| Machine |", text)
                 self.assertNotIn(long + "”", text)
 
+    def test_report_cells_keep_pipes_backslashes_and_line_breaks_in_one_row(self):
+        sample = r"macOS | left\|right" + "\r\nnext\rlast\nend"
+        results = self.follow("page-opens a", shown("a", 1, text=sample), "page-closed a", "page-end")[0].results
+        with patch.object(pages.sys, "platform", "linux"):
+            report = pages.table({"a": {"id": "a"}}, {}, {"day": results, "night": results}, {}, Code())
+        rendered = r"macOS \| left\\\|right next last end"
+        self.assertIn(f"| {rendered} | 1: `a` |", report.splitlines())
+        self.assertIn(f"| `a` | yes | one text: “{rendered}” |  |  |  |  |", report.splitlines())
+
+    def test_the_saved_report_keeps_lf_line_endings_on_every_system(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            target = Path(temporary) / "report.md"
+            pages.save(target, "| a |\n| b |\n")
+            self.assertEqual(target.read_bytes(), b"| a |\n| b |\n")
+            with patch.object(Path, "write_text") as write:
+                pages.save(target, "x\ny")
+            write.assert_called_once_with("x\ny", encoding="utf-8", newline="\n")
+
     def test_the_list_of_pages_has_one_line_for_each_page_on_every_system(self):
         requests, lists = [{"id": "a"}, {"id": "b"}], []
 
@@ -813,6 +845,17 @@ final class Host {
         self.assertEqual((state["peerId"], state["memberId"]), (pages.GROUP, 7770003))
         self.assertEqual(pages.request({"id": "channel.participant"}, 'state memberId = ""')["state"]["memberId"], pages.USER)
 
+    def test_voice_chat_pages_share_the_sample_group(self):
+        invitation = pages.request({"id": "calls.joinvoicechat"}, 'state peerId = ""\nstate peer = nil from peers.peer(peerId)')
+        self.assertEqual(invitation["peer"], pages.GROUP)
+        self.assertEqual(invitation["state"]["peerId"], pages.GROUP)
+        for name in ("calls.displayas", "calls.rtmpstart"):
+            with self.subTest(page=name):
+                state = pages.request({"id": name}, "state peerId = 0")["state"]
+                self.assertEqual(state["peerId"], pages.GROUP)
+                self.assertEqual(state["fromPeerId"], pages.USER)
+        self.assertEqual(pages.request({"id": "calls.recent"}, "")["state"]["peerId"], pages.USER)
+
     def test_statistics_pages_use_the_peer_from_their_section(self):
         for name, peer in (("statistics.groups", pages.GROUP), ("channel.statistics", pages.CHANNEL),
                            ("monetization.stars", pages.CHANNEL), ("monetization.withdraw", pages.CHANNEL),
@@ -838,6 +881,20 @@ final class Host {
         self.assertEqual(plain["state"]["peerId"], pages.USER)
         self.assertNotIn("postId", plain["state"])
         self.assertNotIn("venue", plain["state"])
+
+    def test_poll_results_uses_the_voted_poll_in_message_lab(self):
+        poll = pages.request({"id": "poll.results", "requires": ["account"]}, 'state peerId = ""\nstate messageId = 0')
+        self.assertEqual(poll["state"]["peerId"], (1 << 32) + 7770300)
+        self.assertEqual(poll["state"]["messageId"], 11)
+        receipt = pages.request({"id": "payments.receipt"}, "state messageId = 0")
+        self.assertNotIn("messageId", receipt["state"])
+        with patch.dict(pages.os.environ, {"TG_OFFLINE_SEED_MESSAGES": "0"}), patch.object(pages.subprocess, "Popen") as launch:
+            launch.return_value.stderr = []
+            for batch, expected in (([receipt, poll], "1"), ([receipt], "0")):
+                program = pages.Program("Telegram", "day", batch, 30)
+                with patch.object(program, "follow", return_value=0):
+                    program.start(batch)
+                self.assertEqual(launch.call_args.kwargs["env"]["TG_OFFLINE_SEED_MESSAGES"], expected)
 
     def test_string_peer_gets_the_sample_id_alongside_the_native_peer(self):
         header = {"id": "forum.topic", "requires": ["account", "peer"]}
@@ -871,10 +928,20 @@ final class Host {
             with self.subTest(page=name):
                 self.assertEqual(pages.request({"id": name}, 'state peerId = ""')["state"]["peerId"], pages.GROUP)
 
+    def test_failed_invitation_has_a_channel_and_a_recipient(self):
+        header = {"id": "invite.privacyLimited", "requires": ["account", "peerId"]}
+        state = pages.request(header, 'state peerId = ""\nstate ids = []')["state"]
+        self.assertEqual(state["peerId"], pages.CHANNEL)
+        self.assertEqual(state["ids"], [pages.USER])
+
     def test_other_invite_pages_and_admin_inputs_keep_their_samples(self):
-        self.assertEqual(pages.request({"id": "invite.privacyLimited"}, "")["state"]["peerId"], pages.USER)
+        preview = pages.request({"id": "invite.joinPreview"}, "")["state"]
+        self.assertEqual(preview["peerId"], pages.USER)
+        self.assertNotIn("ids", preview)
         header = {"id": "channel.admin", "requires": ["account", "peerId", "adminId"]}
-        self.assertEqual(pages.request(header, "")["state"]["adminId"], pages.USER)
+        admin = pages.request(header, "")["state"]
+        self.assertEqual(admin["adminId"], pages.USER)
+        self.assertNotIn("ids", admin)
 
     def test_peer_source_keeps_its_record_instead_of_a_sample_id(self):
         sample = pages.request({"id": "peerinfo.rating"}, "state peer = nil from peers.peer(peerId)")
@@ -885,6 +952,11 @@ final class Host {
         self.assertEqual(pages.clean("2026-12-25 13:57:00.533 Telegram[14:8ffff6c0] /tmp/a/b.sqlite failed at 0x7f12"), "b.sqlite failed at 0x…")
         self.assertEqual(pages.clean(r"C:\work\Telegram\Source.swift:42 /tmp/A+B.swift"), "Source.swift:42 A+B.swift")
         self.assertEqual(pages.clean("/tmp/" + "a" * 32000 + "/B.swift failed"), "B.swift failed")
+
+    def test_a_link_in_the_log_keeps_its_scheme_and_its_slashes(self):
+        self.assertEqual(pages.clean("retry https://api.telegram.org/bot1/getMe failed"), "retry https://api.telegram.org/bot1/getMe failed")
+        self.assertEqual(pages.clean("open file:///tmp/x/y.plist failed"), "open file:///tmp/x/y.plist failed")
+        self.assertEqual(pages.clean("at https://example.com and /tmp/a/b.swift"), "at https://example.com and b.swift")
 
     def test_only_the_diagnostics_used_by_the_reports_are_kept(self):
         warnings = [f"warning {n:04}" for n in reversed(range(1000))]
@@ -965,6 +1037,20 @@ class PageSelectionTests(unittest.TestCase):
         self.assertEqual(self.survey(["chat.screen"], False, documents=documents), (0, {"chat.screen"}, ""))
         selected.read_text.assert_called_once_with(encoding="utf-8")
         skipped.read_text.assert_not_called()
+
+    def refuse(self, program):
+        with patch.object(sys, "argv", ["pages.py", "--program", str(program)]):
+            with self.assertRaises(SystemExit) as stopped:
+                pages.main()
+        return stopped.exception.code
+
+    def test_a_program_in_a_missing_folder_is_refused_before_the_pages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary) / "nope" / "debug"
+            self.assertEqual(self.refuse(folder / "Telegram"),
+                             f"There is no folder beside the program: {folder}. Pass --program with the path printed by build.py.")
+            folder.mkdir(parents=True)
+            self.assertEqual(self.refuse(folder / "Telegram"), "There are no pages beside the program")
 
     def test_only_refuses_every_unknown_request_before_launching_pages(self):
         for click in (False, True):

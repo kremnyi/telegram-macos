@@ -22,6 +22,7 @@ import time
 import ui
 import removals from "telegram:removals"
 import timer from "telegram:timer"
+import keyNames from "telegram:names"
 import "./calls.rtmp.shared.loom"
 
 state credentials = nil from rtmp.groupCredentials()
@@ -45,11 +46,13 @@ state hideKey = true
 state editingShortcut = false
 state now = 0 from time.now(500, visible && canRecord() && call.recordingStart != nil)
 
+func selectedMicrophone() = find(devices.input, d => d.id == (devices.selected.input ?? ""))
 func microphone() {
-    let selected = devices.selected.input ?? ""
-    return find(devices.input, d => d.id == (selected == "" ? devices.defaultInput : selected))
+    let match = selectedMicrophone()
+    let active = match != nil && match.isConnected && !match.isSuspended ? match.id : devices.defaultInput
+    return find(devices.input, d => d.id == active)
 }
-func inputValue(mic) = (devices.selected.input ?? "") == "" || mic == nil ? l10n("CallSettings.Device.Default") : mic.title
+func inputValue(mic) = (devices.selected.input ?? "") == "" ? l10n("CallSettings.Device.Default") : (selectedMicrophone().title ?? mic.title ?? l10n("CallSettings.Device.Default"))
 func outputValue() {
     let selected = devices.selected.output ?? ""
     return find(devices.output, d => d.id == selected).title ?? l10n("CallSettings.Device.Default")
@@ -118,10 +121,10 @@ on willDisappear() {
 
 on primary() { ui.done() }
 on key(name) {
-    if name == "return" { emit("primary") } else { ui.pass() }
+    if name == "return" { emit("submit", focused) } else { ui.pass() }
 }
 on submit(id) {
-    if id == "title" || id == "recordName" { emit("primary") }
+    if id == "recordName" && recordName != "" { emit("open", "recording") } else { emit("primary") }
 }
 
 on toggle(id) {
@@ -300,7 +303,7 @@ FormPage(ready: call.ready, sections: [
         ["kind": "level", "id": "level", "hidden": microphone() == nil]]],
     ["gap": gapAfter(call.canManage || showJoin() || showComments() || canRecord() || showMute() || !call.isStream), "header": l10n("VoiceChat.Settings.Output"), "rows": [
         ["kind": "selector", "id": "output", "title": l10n("VoiceChat.Settings.Output.Device"), "value": outputValue()]]],
-    ["hidden": call.isStream, "header": l10n("VoiceChat.Settings.PushToTalk.Title"), "rows": [
+    ["hidden": call.isStream || (call.mode == "none" && keyNames.touchOnly()), "header": l10n("VoiceChat.Settings.PushToTalk.Title"), "rows": [
         ["kind": "switch", "id": "ptt", "title": l10n("VoiceChat.Settings.PushToTalk.Enabled"), "on": call.mode != "none"]]],
     ["hidden": call.isStream || call.mode == "none", "header": l10n("VoiceChat.Settings.InputMode"), "rows": [
         ["kind": "check", "id": "modeAlways", "title": l10n("VoiceChat.Settings.InputMode.Always"), "on": call.mode == "always"],

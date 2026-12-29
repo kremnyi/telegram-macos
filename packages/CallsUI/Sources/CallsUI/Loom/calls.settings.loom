@@ -1,5 +1,5 @@
 title "CallSettings.Title"
-meta titleState = "heading"
+meta accountInfoTitle = "AccountSettings.SpeakersAndCamera"
 meta analytics = "settings.calls"
 meta ready = "devices"
 meta backKeyPassThrough = true
@@ -14,7 +14,6 @@ meta presentation = modal ? "modal" : "push"
 import calls
 import ui
 
-state heading = accountInfoLayout == 1 ? "AccountSettings.SpeakersAndCamera" : ""
 state modal = false
 state devices = nil from calls.devices()
 state visible = true
@@ -30,7 +29,7 @@ func activeInputDevice() {
 func deviceMenu(kind) {
     let capture = kind == "camera" || kind == "input"
     let list = kind == "camera" ? devices.camera : (kind == "input" ? devices.input : devices.output)
-    return [["title": l10n("CallSettings.Device.Default"), "id": ""]] + map(list, device => ["id": device.id, "title": device.title, "available": !capture || deviceAvailable(device)])
+    return [["title": l10n("CallSettings.Device.Default"), "id": ""]] + map(list, device => ["id": device.id, "title": device.title, "enabled": !capture || deviceAvailable(device)])
 }
 
 component Device(kind, list, selected, fallback) {

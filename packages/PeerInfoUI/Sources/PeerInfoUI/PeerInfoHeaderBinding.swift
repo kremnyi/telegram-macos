@@ -121,7 +121,7 @@ final class PeerInfoProfileHeader<Context: AccountContextProtocol>: PeerInfoRowI
     var isAvatarExpanded: Bool { get { canExpandAvatar && arguments.isAvatarExpanded } set { arguments.isAvatarExpanded = newValue } }
 
     static func colorful(_ peer: Peer?) -> Bool { PeerInfoStructure.record("palette", PeerInfoHeaderInk.facts(peer, nameColors: nil, dark: theme.colors.isDark))["colorful"]?.isTruthy == true }
-    static func usesContactEditor(for view: PeerView) -> Bool { PeerInfoStructure.resolve("contactEditor", .record(["contact": .bool(view.peerIsContact), "mainUserBot": (peerViewMainPeer(view) as? TelegramUser).map { .bool($0.isBot) } ?? .null])).isTruthy }
+    static func usesContactEditor(isContact: Bool, mainPeer: Peer?) -> Bool { PeerInfoStructure.resolve("contactEditor", .record(["contact": .bool(isContact), "mainUserBot": (mainPeer as? TelegramUser).map { .bool($0.isBot) } ?? .null])).isTruthy }
 
     var layout: LoomRecord {
         let outer = inset, expanded = isAvatarExpanded
@@ -390,7 +390,7 @@ final class PeerInfoHeaderBinding<Context: AccountContextProtocol>: PeerInfoHead
         return CGRect(x: v[0], y: v[1], width: v[2], height: v[3])
     }
     private func media(_ name: String) -> CGRect { if case let .record(frames)? = geometry["frames"] { return frame(frames[name]) }; return .zero }
-    private func structure(_ handler: String, _ args: [Value]) -> Value? { guard let rt = structureRuntime, rt.handle(handler, args) else { return nil }; return rt.value(of: "result") }
+    private func structure(_ handler: String, _ args: [Value]) -> Value? { structureRuntime?.run(handler, args, reading: "result") }
     private func structureRecord(_ handler: String, _ facts: LoomRecord) -> LoomRecord { PeerInfoHeaderInk.record(structure(handler, [.record(facts)])) }
     private func coversProfile(_ item: PeerInfoProfileHeader<Context>) -> Bool { plan["patternHosted"]?.isTruthy == true && item.scrollHost?.profileOwner is PeerInfoView<Context> }
 

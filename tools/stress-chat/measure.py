@@ -56,6 +56,8 @@ def summarize(groups):
             raise ValueError("No history telemetry from tgdev. Check that the stress chat is visible and the app is built from this checkout")
         ticks.extend((b[0] - a[0]) * 1000 for a, b in zip(samples, samples[1:]))
         shown = [sample[0] for sample in samples if not sample[6]]
+        if len(shown) < 2:
+            raise ValueError("Each gesture needs two fresh presentation samples. Keep the chat visible during the run")
         intervals.extend((b - a) * 1000 for a, b in zip(shown, shown[1:]))
         for name, value in samples[-1][8]["loom"].items():
             redraws[name] = redraws.get(name, 0) + value - samples[0][8]["loom"][name]
@@ -84,6 +86,8 @@ def fling(direction="up", velocity=22000, finger=130, settle=180, mode="stress-m
         try:
             result = launcher.dev("fling", "--id", "history", "--sample", "--probe", mode, "--direction", direction,
                                   "--velocity", velocity, "--finger", finger, "--settle", settle, "--hz", 120, "--decay", 0.995, "--stop", 670)
+            if result.get("interrupted"):
+                raise ValueError(f"{mode} was interrupted. Keep the chat visible and run one gesture at a time")
             result["retries"] = attempt
             return result
         except ValueError as error:

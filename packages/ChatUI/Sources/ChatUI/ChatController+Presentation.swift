@@ -106,6 +106,7 @@ extension ChatController {
         if chrome?["header"]?.isTruthy == true {
             genericView.bubblesView.updatePresentation(value, force: true)
             genericView.updateHeader(value, animated)
+            if appliedInitialHistory && value.searchMode.inSearch && !oldValue.searchMode.inSearch { genericView.header.applySearchResponder(animated: false) }
         }
 
         if value.chatLocation != oldValue.chatLocation {
@@ -185,6 +186,7 @@ extension ChatController {
         cancel(.selection)
         cancel(.selectedMessages)
         if let selectionState = value.selectionState {
+            selectManager.removeAll()
             var seen = Set<MessageId>()
             run(.selectedMessages, (context.engine.data.subscribe(TelegramEngine.EngineData.Item.Messages.Messages(ids: selectionState.selectedIds)) |> deliverOnMainQueue).start(next: { [weak self] found in
                 let gone = seen.subtracting(found.keys)
@@ -349,7 +351,7 @@ extension ChatController {
            let count = value.inviteRequestsPending, count > 0,
            !chatInteraction.presentation.isTopicMode,
            let peer = value.peer as? TelegramChannel, peer.groupAccess.canCreateInviteLink {
-            let peerId = chatLocation.peerId
+            let peerId = chatLocation.peerId, accountId = context.peerId
             let current = tempImportersContext ?? {
                 let importersContext = context.engine.peers.peerInvitationImporters(peerId: peerId, subject: .requests(query: nil))
                 importersContext.loadMore()
@@ -357,7 +359,7 @@ extension ChatController {
             }()
             tempImportersContext = current
             run(.joinRequests, (current.state |> filter { !$0.isLoadingMore } |> deliverOnMainQueue).start(next: { [weak self] state in
-                let check = FastSettings.canBeShownPendingRequests(state.importers.compactMap { $0.peer.peer?.id }, for: peerId)
+                let check = FastSettings.canBeShownPendingRequests(state.importers.compactMap { $0.peer.peer?.id }, for: peerId, account: accountId)
                 if check || state.importers.isEmpty {
                     self?.chatInteraction.update { $0.withUpdatedInviteRequestsPendingPeers(state.importers) }
                 }

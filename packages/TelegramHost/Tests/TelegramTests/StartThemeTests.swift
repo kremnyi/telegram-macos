@@ -75,7 +75,7 @@ final class StartThemeTests: XCTestCase {
         XCTAssertEqual(window.root.background, nightAccentPalette.background.cgColor)
         XCTAssertEqual(theme.scaleFactor, 2)
         XCTAssertEqual([nil, true, nil, false, nil, true].map { LaunchThemeSettings.read(manager, systemIsDark: $0).settings.palette.isDark }, [true, true, true, false, false, true])
-        _ = updateAutoNightSettingsInteractively(accountManager: manager) { $0.withUpdatedSystemBased(false) }.start()
+        _ = updateAutoNightSettingsInteractively(accountManager: manager) { $0.with(\.systemBased, false) }.start()
         XCTAssertTrue(LaunchThemeSettings.read(manager, systemIsDark: false).settings.palette.isDark)
     }
 
@@ -95,8 +95,7 @@ final class StartThemeTests: XCTestCase {
 
     func testTheSignInPageDissolvesOnceTheAccountIsShown() throws {
         guard ProcessInfo.processInfo.environment["TELEGRAM_TEST_ALONE"] != nil else { return try runAlone("testTheSignInPageDissolvesOnceTheAccountIsShown") }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("telegram-" + UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: folder) }
+        let folder = try newFolder()
         Platform.install(Platform.headless())
         LoomView.makeSurface = { EmptySurface($0) }
         LoomPictureBackends.current = BlankInkBackend()

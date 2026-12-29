@@ -3,7 +3,7 @@ import ChatCore; import ChatWalletTransferMotion
 import Foundation
 import HostedRows
 import PlatformServices; import FoundationUtils; import Colors
-import Postbox
+import TelegramCore
 import SwiftSignalKit
 import InputDataUI
 import InputTextView
@@ -133,7 +133,7 @@ public final class ChatWalletTransferSurface {
     private let walletStateDisposable = MetaDisposable()
     private var isObservingWalletState = false
     private weak var item: (any ChatServiceCardRow)?
-    private(set) var messageId: MessageId?
+    private(set) var messageId: EngineMessage.Id?
     private(set) var messageStableId: UInt32?
     private(set) var transferOperationId: String?
     private(set) var transferTransactionHash: Data?
@@ -594,9 +594,8 @@ private enum ChatWalletTransferPresentation {
 
     static func resolve(_ handler: String, _ arguments: [Value]) -> Value? {
         guard let document else { return nil }
-        let runtime = LoomRuntime(document: document, environment: Language(), trust: .app)
-        guard runtime.handle(handler, arguments) else { return nil }
-        return runtime.value(of: "output")
+        let runtime = LoomRule(document: document, environment: Language(), trust: .app)
+        return runtime.run(handler, arguments, reading: "output")
     }
 
     static func record(_ handler: String, _ arguments: [Value]) -> LoomRecord? {

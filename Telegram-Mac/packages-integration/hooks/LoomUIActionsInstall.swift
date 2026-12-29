@@ -2,7 +2,6 @@ import ApiCredentials
 import Foundation
 import PlatformServices
 import FeatureScreensUI
-import Postbox
 import SwiftSignalKit
 import Colors; import ImageDecodeXPC
 import LoomUI
@@ -22,7 +21,6 @@ import InputTextView
 import ChatListUI
 import WalletUI
 import StarsUI
-import StatisticsUI
 
 let telegramLoomLibraries: LoomLibraries = {
     let libraries = LoomTelegramLibraries.registry()

@@ -2,11 +2,11 @@ import Foundation
 import InputDataUI
 import ChatCore
 import TelegramCore
-import Postbox
 import CurrencyFormat
 import LoomCore
 import TelegramTheme
 import TelegramUtils
+import ChatModeTypes
 
 extension ChatServiceContent {
     mutating func walletText(_ action: TelegramMediaActionType) {
@@ -16,7 +16,7 @@ extension ChatServiceContent {
                 "flags": .int(Int(flags)), "dapp": dappName.map(Value.string) ?? .null
             ]) else { return }
             let _ = composer.append(string: text, color: grayTextColor, font: LoomFont.normal(theme.fontSize))
-            let servicePeerId = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(777000))
+            let servicePeerId = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: EnginePeer.Id.Id._internalFromInt64Value(777000))
             let messageId = message.id
             if #available(macOS 10.15, *), messageId.namespace == Namespaces.Message.Cloud, messageId.peerId == servicePeerId, message.author?.id == servicePeerId, isIncoming {
                 let link = inAppLink.code(text, { [context] _ in

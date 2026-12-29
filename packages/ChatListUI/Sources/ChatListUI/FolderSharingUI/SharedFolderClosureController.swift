@@ -3,7 +3,6 @@ import Foundation
 import InputDataUI
 import LoomCore
 import LoomTelegramAPI
-import Postbox
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
@@ -11,7 +10,7 @@ import TelegramUtils
 
 public final class SharedFolderBinding: LoomBoundLibrary, LoomAppDataHost {
     public let content: JoinCloudFolderMode
-    public let peers: [PeerId]
+    public let peers: [EnginePeer.Id]
     public let changes: ValuePromise<[ExportedChatFolderLink]>
     private let environment: FolderSharingUIEnvironment
     private var links: [ExportedChatFolderLink] {
@@ -69,7 +68,7 @@ public final class SharedFolderBinding: LoomBoundLibrary, LoomAppDataHost {
                 guard case let .CustomEmoji(_, fileId) = entity.type else { return nil }
                 return ["offset": .int(entity.range.lowerBound), "length": .int(entity.range.count), "emoji": .string(String(fileId))]
             }),
-            "peers": .list(content.peers.map { peer in
+            "peers": .list(content.peers.map { $0._asPeer() }.map { peer in
                 ["id": .string(String(peer.id.toInt64())), "title": .string(peer.displayTitle),
                  "joined": .bool(joined.contains(peer.id)), "isChannel": .bool(peer.isChannel), "isForum": .bool(peer.isForum)]
             })
@@ -97,7 +96,7 @@ public final class SharedFolderBinding: LoomBoundLibrary, LoomAppDataHost {
 
     public func perform(_ request: LoomActionRequest, call _: LoomCall) {
         guard case let .leaveFolder(ids) = request.fields, case let .remove(filter, _, _) = content else { return }
-        let selected = Set(ids.compactMap(PeerId.init(loomArgument:)))
+        let selected = Set(ids.compactMap(EnginePeer.Id.init(loomArgument:)))
         _ = context.engine.peers.leaveChatFolder(folderId: filter.id, removePeerIds: peers.filter(selected.contains)).startStandalone()
     }
 
@@ -116,7 +115,7 @@ public final class SharedFolderBinding: LoomBoundLibrary, LoomAppDataHost {
     }
 
     private func joinFolder(_ inputIds: [Value], _ call: LoomCall) {
-        let selected = Set(inputIds.compactMap(PeerId.init(loomArgument:))), ids = peers.filter(selected.contains)
+        let selected = Set(inputIds.compactMap(EnginePeer.Id.init(loomArgument:))), ids = peers.filter(selected.contains)
         func failure(_ error: JoinChatFolderLinkError) -> Value {
             switch error {
             case .dialogFilterLimitExceeded: return "folders"

@@ -35,7 +35,7 @@ class ReleaseTests(unittest.TestCase):
         self.folder = Path(scratch.name)
         self.key = KEY
 
-    def package(self, name, program, *, program_root=None, extra_root=False, directory_entry=False, symlink=False, **changes):
+    def package(self, name, program, *, program_root=None, extra_root=False, directory_entry=False, symlink=False, extra_files=(), **changes):
         information = {"CFBundleShortVersionString": "13.5", "CFBundleVersion": "283875", "SUFeedURL": "https://example.org/versions.xml", "SUPublicEDKey": self.key, **changes}
         path = self.folder / name
         root = name.split(".")[0]
@@ -44,6 +44,7 @@ class ReleaseTests(unittest.TestCase):
             f"{root}/Info.plist": plistlib.dumps({key: value for key, value in information.items() if value is not None}),
             f"{program_root or root}/{'Telegram.exe' if name.endswith('.zip') else 'Telegram.bin'}": program,
         }
+        files.update({f"{root}/{name}": data for name, data in extra_files})
         if extra_root:
             files["other/readme.txt"] = b"unrelated"
         alias = f"{root}/Telegram_Strings.resources/alias"
@@ -129,6 +130,7 @@ class ReleaseTests(unittest.TestCase):
             (good[1:], "regular Linux entry point Telegram"),
             ([("resources/Telegram", launcher, 0o755), good[1]], "regular Linux entry point Telegram"),
             ([("Telegram", None, 0o755), good[1]], "regular Linux entry point Telegram"),
+            ([("Telegram", ("Telegram/missing",), 0o755), good[1]], "regular Linux entry point Telegram"),
             ([("Telegram", launcher, 0o644), good[1]], "Telegram without owner execute"),
             ([("Telegram", launcher, 0o645), good[1]], "Telegram without owner execute"),
             ([good[0], ("Telegram.bin", binary, 0o650)], "Telegram.bin without owner execute"),
@@ -363,6 +365,90 @@ class ReleaseTests(unittest.TestCase):
                     signer.assert_not_called()
                 self.assertEqual(output.read_bytes(), b"previous feed")
 
+    def test_reserved_update_paths_are_refused_before_signing(self):
+        output = self.folder / "versions.xml"
+        for name, program in (("windows.zip", windows_program(0x8664)), ("linux.tar.gz", linux_program(62))):
+            for file in (".telegram-update", ".TELEGRAM-UPDATE/state", ".telegram-update-new", "./.Telegram-Update/state", "/.telegram-update/state"):
+                with self.subTest(name=name, file=file):
+                    package = self.package(name, program, extra_files=[(file, b"not installation data")])
+                    for previous in (None, b"previous feed"):
+                        if previous is None:
+                            output.unlink(missing_ok=True)
+                        else:
+                            output.write_bytes(previous)
+                        with patch.object(release, "signer", side_effect=self.stand_in) as signer:
+                            with self.assertRaisesRegex(SystemExit, "reserved update path"):
+                                self.run_script(package)
+                            signer.assert_not_called()
+                        if previous is None:
+                            self.assertFalse(output.exists())
+                        else:
+                            self.assertEqual(output.read_bytes(), previous)
+
+    def test_update_name_inside_a_resource_is_allowed(self):
+        output = self.folder / "versions.xml"
+        files = [("Resources/.telegram-update/data", b"resource"), (".telegram-updat", b"unrelated")]
+        for name, program in (("windows.zip", windows_program(0x8664)), ("linux.tar.gz", linux_program(62))):
+            with self.subTest(name=name):
+                package = self.package(name, program, extra_files=files)
+                with patch.object(release, "signer", side_effect=self.stand_in) as signer:
+                    self.run_script(package)
+                    self.assertEqual(signer.call_args.args[0], "sign-feed")
+                self.assertTrue(output.is_file())
+
+    def test_empty_update_named_directories_are_allowed(self):
+        windows = self.package("windows.zip", windows_program(0x8664))
+        with zipfile.ZipFile(windows, "a") as archive:
+            archive.writestr("windows/.telegram-update/", b"")
+        linux = self.linux_entrypoint_archive([
+            ("Telegram", b"#!/bin/sh\n", 0o755),
+            ("Telegram.bin", linux_program(62), 0o755),
+            (".TELEGRAM-UPDATE", None, 0o755),
+        ])
+        for package in (windows, linux):
+            with self.subTest(package=package):
+                with patch.object(release, "signer", side_effect=self.stand_in) as signer:
+                    self.run_script(package)
+                    self.assertEqual(signer.call_args.args[0], "sign-feed")
+
+    def test_reserved_zip_entry_classification_uses_directory_attributes(self):
+        cases = [
+            (3, (stat.S_IFDIR | 0o755) << 16, False, True),
+            (0, 0x10, False, True),
+            (3, ((stat.S_IFREG | 0o644) << 16) | 0x10, False, False),
+            (3, 0x10, False, False),
+            (10, 0x10, False, False),
+            (0, (stat.S_IFDIR | 0o755) << 16, False, False),
+            (3, (stat.S_IFREG | 0o644) << 16, True, True),
+        ]
+        for source, attributes, trailing_slash, is_directory in cases:
+            with self.subTest(source=source, attributes=attributes, trailing_slash=trailing_slash):
+                package = self.package("windows.zip", windows_program(0x8664))
+                with zipfile.ZipFile(package, "a") as archive:
+                    entry = zipfile.ZipInfo("windows/.telegram-update" + ("/" if trailing_slash else ""))
+                    entry.create_system, entry.external_attr = source, attributes
+                    archive.writestr(entry, b"")
+                with patch.object(release, "signer", side_effect=self.stand_in) as signer:
+                    if is_directory:
+                        self.run_script(package)
+                        self.assertEqual(signer.call_args.args[0], "sign-feed")
+                    else:
+                        with self.assertRaisesRegex(SystemExit, "reserved update path"):
+                            self.run_script(package)
+                        signer.assert_not_called()
+
+    def test_reserved_tar_hardlink_is_refused_before_signing(self):
+        package = self.linux_entrypoint_archive([
+            ("Telegram", b"#!/bin/sh\n", 0o755),
+            ("Telegram.bin", linux_program(62), 0o755),
+            ("Resource", b"file data", 0o644),
+            (".telegram-update/data", ("Telegram/Resource",), 0o644),
+        ])
+        with patch.object(release, "signer", side_effect=self.stand_in) as signer:
+            with self.assertRaisesRegex(SystemExit, "reserved update path"):
+                self.run_script(package)
+            signer.assert_not_called()
+
     def test_packages_with_more_than_one_root_are_refused_before_signing(self):
         for name, program in [("windows.zip", windows_program(0x8664)), ("linux.tar.gz", linux_program(62))]:
             for changes in [{"program_root": "other"}, {"extra_root": True}]:
@@ -373,6 +459,21 @@ class ReleaseTests(unittest.TestCase):
                             self.run_script(package)
                         signer.assert_not_called()
                     self.assertFalse((self.folder / "versions.xml").exists())
+
+    def test_a_file_instead_of_the_app_directory_is_refused_before_signing(self):
+        package = self.folder / "root-file.tar.gz"
+        information = {"CFBundleShortVersionString": "13.5", "CFBundleVersion": "283875",
+                       "SUFeedURL": "https://example.org/versions.xml", "SUPublicEDKey": self.key}
+        entries = [("Telegram", b"file", 0o644), ("Telegram/Info.plist", plistlib.dumps(information), 0o644),
+                   ("Telegram/Telegram", b"#!/bin/sh\n", 0o755), ("Telegram/Telegram.bin", linux_program(62), 0o755)]
+        with tarfile.open(package, "w:gz") as archive:
+            for name, data, mode in entries:
+                member = tarfile.TarInfo(name)
+                member.mode, member.size = mode, len(data)
+                archive.addfile(member, io.BytesIO(data))
+        with patch.object(release, "signer") as signer, self.assertRaisesRegex(SystemExit, "is not a package"):
+            self.run_script(package)
+        signer.assert_not_called()
 
     def test_other_files_and_addresses_are_refused(self):
         broken = self.folder / "broken.zip"

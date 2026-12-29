@@ -96,7 +96,7 @@ public final class DownloadsSummary {
                     var entry: FetchManagerEntrySummary
                     var isRemoved: Bool = false
                     var statusDisposable: Disposable?
-                    var status: MediaResourceStatus?
+                    var status: EngineMediaResource.FetchStatus?
                     
                     init(entry: FetchManagerEntrySummary) {
                         self.entry = entry
@@ -140,7 +140,7 @@ public final class DownloadsSummary {
                             }
                             
                             if context.statusDisposable == nil {
-                                context.statusDisposable = (engine.downloadResourceStatus(context.entry.resourceReference.resource)
+                                context.statusDisposable = (engine.resources.status(resource: EngineMediaResource(context.entry.resourceReference.resource))
                                 |> deliverOn(self.queue)).start(next: { [weak self, weak context] status in
                                     guard let strongSelf = self, let context = context else {
                                         return
@@ -190,7 +190,7 @@ public final class DownloadsSummary {
 
         let source = LoomScreenSource.bundled(id: "chatlist.downloads-policy", bundle: .module)
         guard let document = try? source.bundledDocument() else { return }
-        let policy = LoomRuntime(document: document, trust: .app)
+        let policy = LoomRule(document: document, trust: .app)
         let downloadingMessages = entries.get()
         |> map { Set($0.compactMap { DownloadsSummary.messageId($0.entry) }) }
         |> distinctUntilChanged
@@ -201,8 +201,7 @@ public final class DownloadsSummary {
             let resources: [Value] = entries.map { item in
                 ["size": item.entry.resourceReference.resource.size.map { .int(Int($0)) } ?? .null, "progress": .double(item.progress)]
             }
-            policy.handle("summary", [.list(resources), .list(recent.map { .bool($0.isSeen) })])
-            guard case let .record(summary) = policy.value(of: "result") else { return nil }
+            guard case let .record(summary) = policy.run("summary", [.list(resources), .list(recent.map { .bool($0.isSeen) })], reading: "result") else { return nil }
             switch summary["mode"]?.asString {
             case "active":
                 let ids = entries.compactMap { DownloadsSummary.messageId($0.entry) }

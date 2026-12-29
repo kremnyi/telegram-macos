@@ -791,7 +791,6 @@ public class GalleryViewer {
                 self.showControlsPopoverReady(control, event: event, savedGifs: savedGifs)
             }
         })
-        
     }
     
     private func deleteMessages(_ messages: [Message]) {
@@ -940,8 +939,8 @@ public class GalleryViewer {
 
     public func openInfo(_ peerId: PeerId, _ toChat: Bool = false, _ messageId: MessageId? = nil, _ initialAction: ChatInitialAction? = nil) {
         close()
-        LoomModals.closeAll()
         context.whereShown {
+            LoomModals.closeAll(in: $0.window)
             toChat ? $0.pushChat(peerId, focus: .init(messageId: messageId), action: initialAction, additional: true, reuse: .focus(.CenterEmpty)) : $0.openProfile(peerId)
         }
     }
@@ -1008,6 +1007,7 @@ public class GalleryViewer {
                 self.observeKeyWindow()
                 self.window.makeKeyAndOrderFront(nil)
             })
+            self.pager.area = { [weak self] in (self?.delegate as? InteractionContentClipping)?.contentInteractionClip(for: $0) }
             self.pager.animateIn(direct: self.direct) { [weak self] in self?.interactionSourceAnchor(for: $0, ignore: ignoreStableId, animateIn: false) }
         }))
     }
