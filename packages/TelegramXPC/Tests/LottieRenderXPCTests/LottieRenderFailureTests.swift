@@ -61,7 +61,7 @@ private final class ScriptedLottie {
                 opened.append(text)
                 var body = IsolatedWriter()
                 body.put(nextID)
-                for value in [timing.0, timing.1, timing.2] { body.put(value) }
+                for value in [timing.0, timing.1, timing.2, Int32(64), Int32(64)] { body.put(value) }
                 return (openMode, { _ in .unchecked(body.data) })
             case let .render(id, batch, _, target):
                 batches.append(batch)
@@ -235,7 +235,7 @@ final class LottieRenderFailureTests: XCTestCase {
         DispatchQueue.global().async(group: done) { XCTAssertNil(self.make(pool, "disabled")) }
         XCTAssertTrue(waitUntil { script.heldCount == 1 })
         pool.policy.recordCulprit(key("disabled"), "test")
-        script.release(.reply(LottieOpenReply(id: 7, start: 0, end: 30, fps: 30)!.encode()))
+        script.release(.reply(LottieOpenReply(id: 7, start: 0, end: 30, fps: 30, width: 64, height: 64)!.encode()))
         XCTAssertEqual(done.wait(timeout: .now() + 3), .success)
         XCTAssertTrue(waitUntil { script.read { $0.closed }.count == 1 })
         XCTAssertEqual(script.read { $0.opened }.count, 1)

@@ -553,6 +553,9 @@ TELEGRAM_RUST_ANSWER(telegram_notification_store_step);
 
 TELEGRAM_RUST_ANSWER(telegram_language_codes);
 TELEGRAM_RUST_ANSWER(telegram_sticker_key_paths);
+TELEGRAM_RUST_ANSWER(telegram_frame_source_open);
+TELEGRAM_RUST_ANSWER(telegram_frame_source_step);
+TELEGRAM_RUST_FILL(telegram_frame_source_mirror);
 TelegramRustAnswer telegram_language_sentences(uint64_t id, const char *_Nonnull input, size_t count);
 uint32_t telegram_language_hypotheses(uint64_t id, const char *_Nonnull input, size_t count, void *_Nonnull output, size_t length);
 
