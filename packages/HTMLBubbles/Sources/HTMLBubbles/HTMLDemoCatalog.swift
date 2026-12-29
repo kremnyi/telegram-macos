@@ -64,7 +64,7 @@ public final class HTMLDemoWidgetFile {
 }
 
 public enum HTMLDemoCatalog {
-    static var fixturesRoot: URL?
+    static var fixturesRoot: URL? = ProcessInfo.processInfo.environment["TG_HTML_FIXTURES"].map { URL(fileURLWithPath: $0) }
 
     private static func fixture(_ name: String) -> URL? {
         return fixturesRoot?.appendingPathComponent(name)

@@ -806,6 +806,13 @@ class AppDelegate: NSResponder, NSApplicationDelegate, NSWindowDelegate {
         #endif
         let unlocked = coldStartUnlockedWithPasscode.swap(false)
         if let url = pendingURL { processURL(url, receivedWhileLocked: unlocked) }
+        if let id = ProcessInfo.processInfo.environment["TG_HTML_CHAT"] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                guard let chat = HTMLDemoCatalog.chat(id) else { NSLog("htmldemo: no chat \(id)"); return }
+                let contents = HTMLDemoChatContents.reusing(chat: chat, accountPeerId: context.context.peerId, accountName: "You")
+                LoomScreens.open("chat.screen", context: context.context, state: ["peerId": .int(Int(context.context.peerId.toInt64()))], native: ["contents": contents], presentation: .push)
+            }
+        }
         searchRequests.openWaiting()
         if !window.isKeyWindow { window.makeKeyAndOrderFront(self) }
         window.deminiaturize(self)
