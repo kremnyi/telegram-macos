@@ -10,7 +10,9 @@ final class DateSelectorFlowTests: XCTestCase {
         init(_ name: String, _ args: [Value] = []) { (self.name, self.args) = (name, args) }
     }
 
-    private final class Fixture {
+    private final class Fixture: LoomEnvironment {
+        var loomTimeZone: TimeZone { calendar?.timeZone ?? TimeZone(secondsFromGMT: 0)! }
+        func localized(_ key: String) -> String { DateSelectorFlowTests.strings[key] ?? key }
         let today = 20 * 86400
         var now: Double = 0
         var online = false
@@ -88,7 +90,7 @@ final class DateSelectorFlowTests: XCTestCase {
         XCTAssertEqual(document.meta["ready"], "online")
         XCTAssertEqual(document.meta["returnKey"], "primary")
         XCTAssertEqual(document.meta["buttonState"], "button")
-        let runtime = LoomRustSession(document: document, environment: DefaultEnvironment(strings: Self.strings), initialState: [
+        let runtime = LoomRustSession(document: document, environment: fixture, initialState: [
             "mode": .string(mode), "peerId": .string(mode == "schedule" ? "2" : ""), "start": start.map { .int($0) } ?? .null, "period": period,
             "info": .string(info), "action": .string(action), "doneTitleKey": .string(doneTitleKey),
         ], libraries: libraries, trust: .app)
@@ -246,6 +248,25 @@ final class DateSelectorFlowTests: XCTestCase {
         fixture.calendar = calendar
         fixture.now = Double(unix(month, day, hour, minute))
         return (fixture, unix, unix(month, day, 0, 0))
+    }
+
+    func testEditingMinutesKeepsThePickedDayAfterChangingTimeZone() throws {
+        let utc = try XCTUnwrap(TimeZone(secondsFromGMT: 0)), ny = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let (_, unix, _) = try newYork(1, 12)
+        let inNewYork = unix(1, 15, 18, 0), inUTC = inNewYork - 5 * 3600
+        for (from, start, to, expected) in [(utc, inUTC, ny, inNewYork), (ny, inNewYork, utc, inUTC)] {
+            let fixture = Fixture()
+            fixture.calendar = Calendar(identifier: .gregorian)
+            fixture.calendar?.timeZone = from
+            let runtime = try screen(fixture, start: start)
+            XCTAssertEqual(runtime.value(of: "time"), time(18, 0))
+            fixture.calendar?.timeZone = to
+            runtime.refreshEnvironment()
+            try pickTime(time(18, 1), in: runtime)
+            XCTAssertEqual(runtime.value(of: "sendTitle"), "Send on Day 15 at 18:01")
+            try tap("send", in: runtime)
+            XCTAssertEqual(fixture.results, [["date": .int(expected + 60), "period": .null]])
+        }
     }
 
     func testClockChangeDaysKeepThePickedTime() throws {
