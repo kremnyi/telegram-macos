@@ -271,3 +271,12 @@ test "overlay attaches before its first frame and suppresses interrupted complet
     advance(130)
     expectEvent("entered", count: 0)
 }
+
+test "a search without directory pages shows no directory tabs" {
+    handle("configureTabs", args: [["selected": "-4", "pages": ["-4", "256", "512", "8", "4", "16", "128", "2", "-7", "-6", "-5"]]])
+    expect(count(titles()) == 8)
+    expect(count(where(titles(), "id", "-2")) == 0)
+    expect(count(where(titles(), "id", "-1")) == 0)
+    expect(count(where(titles(), "id", "0")) == 0)
+    expect(state("selected") == "-4")
+}
