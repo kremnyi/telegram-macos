@@ -6,7 +6,6 @@ import GalleryUI
 import InputDataUI
 import LockdownDialogs
 import LoomUI
-import Postbox
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore

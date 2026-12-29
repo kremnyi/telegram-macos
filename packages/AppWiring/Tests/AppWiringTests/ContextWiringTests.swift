@@ -9,7 +9,6 @@ import InputDataUI
 import Localization
 import LoomNavigation
 import LoomUI
-import Postbox
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
@@ -17,7 +16,7 @@ import TelegramUtils
 import XCTest
 
 final class ContextWiringTests: WiringTestCase {
-    private let first = PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(5)), second = PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(6))
+    private let first = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(5)), second = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(6))
 
     private func updateHidden(_ context: WiredAccount, _ change: @escaping (HiddenChatsSettings) -> HiddenChatsSettings) {
         _ = HiddenChatsStorage.update(postbox: context.account.postbox, userId: context.peerId, change).start()
@@ -44,7 +43,7 @@ final class ContextWiringTests: WiringTestCase {
 
     func testAHiddenChatLeavesTheRecentOnesUntilItIsShownAgain() throws {
         let context = try account()
-        var listed: [PeerId] = []
+        var listed: [EnginePeer.Id] = []
         let disposable = (context.recentlyUserPeerIds |> deliverOnMainQueue).start(next: { listed = $0 })
         defer { disposable.dispose() }
         context.addRecentlyUsedPeer(peerId: first)
@@ -63,7 +62,7 @@ final class ContextWiringTests: WiringTestCase {
 
     func testAClickedNotificationOpensItsChatOrItsStoryAndNoPageOfTheSettings() throws {
         watch("chat.screen")
-        let context = try account(), friend = PeerId(namespace: Namespaces.Peer.CloudUser, id: PeerId.Id._internalFromInt64Value(777_003))
+        let context = try account(), friend = EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(777_003))
         XCTAssertTrue(NotificationNavigation.perform(.chat(friend, necessary: true), in: context))
         XCTAssertEqual(OpenedScreen.opened.map { $0.state["peerId"] }, [.int(Int(friend.toInt64()))])
         XCTAssertFalse(NotificationNavigation.perform(.settings, in: context))
@@ -107,7 +106,7 @@ final class ContextWiringTests: WiringTestCase {
             XCTAssertTrue("\(spec)".contains(translate(key: "UnknownError", [])))
             said.fulfill()
         }
-        let unknown = PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(404_404))
+        let unknown = EnginePeer.Id(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(404_404))
         ChatListRowItem.toggleTopic(context: context, peerId: unknown, threadId: 5, isClosed: false)
         wait(for: [said], timeout: 5)
     }
@@ -118,7 +117,7 @@ final class ContextWiringTests: WiringTestCase {
         defer { LoomAsk.presentProvider = provider }
         var said: [String] = []
         LoomAsk.presentProvider = { _, spec, _, _, _, _, _, _ in said.append("\(spec)") }
-        let unknown = PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(404_404)), post = MessageId(peerId: unknown, namespace: Namespaces.Message.Cloud, id: 5)
+        let unknown = EnginePeer.Id(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(404_404)), post = EngineMessage.Id(peerId: unknown, namespace: Namespaces.Message.Cloud, id: 5)
         let places: [(String, () -> Void)] = [
             ("Chat.Discussion.MessageDeleted", { AppActions.perform(.chatOpenComments, context, (post, nil)) }),
             ("Chat.Discussion.MessageDeleted", { NotificationNavigation.perform(.thread(post, post, nil, necessary: true), in: context) }),

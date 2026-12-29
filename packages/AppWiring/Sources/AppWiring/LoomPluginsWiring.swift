@@ -4,7 +4,6 @@ import InputDataUI
 import LoomCore
 import LoomPlugins
 import LoomUI
-import Postbox
 import SwiftSignalKit
 import TelegramContext
 import TelegramCore
@@ -174,11 +173,11 @@ public enum TelegramLoomPlugins {
         }
     }
 
-    public static func pluginPeer(_ id: PeerId) -> LoomPluginPeer {
+    public static func pluginPeer(_ id: EnginePeer.Id) -> LoomPluginPeer {
         LoomPluginPeer(namespace: id.namespace._internalGetInt32Value(), id: id.id._internalGetInt64Value())
     }
 
-    public static func pluginMessage(_ id: MessageId) -> LoomPluginMessage {
+    public static func pluginMessage(_ id: EngineMessage.Id) -> LoomPluginMessage {
         LoomPluginMessage(peer: pluginPeer(id.peerId), namespace: id.namespace, id: id.id)
     }
 }

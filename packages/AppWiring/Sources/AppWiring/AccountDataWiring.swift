@@ -6,7 +6,6 @@ import HiddenChats
 import InputDataUI
 import LockdownDialogs
 import LoomCore
-import Postbox
 import StarsUI
 import SwiftSignalKit
 import TelegramContext
@@ -68,8 +67,8 @@ public extension LoomAppDataAccountHooks {
             media.update(images.webFiles.mapValues { photo in LoomMediaImages.Item(media: photo, dimensions: photo.dimensions?.size) { starsWebPhoto(account: account, photo: photo, scale: $0) } })
             media.update(images.items.mapValues { reference in
                 var cacheMedia = reference.media
-                if cacheMedia.imageId == MediaId(namespace: 0, id: 0), let resource = cacheMedia.representations.first?.resource {
-                    let cacheId = MediaId(namespace: Namespaces.Media.LocalImage, id: Int64(bitPattern: resource.id.stringRepresentation.persistentHashValue))
+                if cacheMedia.imageId == EngineMedia.Id(namespace: 0, id: 0), let resource = cacheMedia.representations.first?.resource {
+                    let cacheId = EngineMedia.Id(namespace: Namespaces.Media.LocalImage, id: Int64(bitPattern: resource.id.stringRepresentation.persistentHashValue))
                     cacheMedia = TelegramMediaImage(imageId: cacheId, representations: cacheMedia.representations, immediateThumbnailData: cacheMedia.immediateThumbnailData, reference: nil, partialReference: nil, flags: [])
                 }
                 return LoomMediaImages.Item(media: cacheMedia, dimensions: nil, signal: { chatWebpageSnippetPhoto(account: account, imageReference: reference, scale: $0, small: true) })
@@ -82,7 +81,7 @@ public extension LoomAppDataAccountHooks {
     }
 }
 
-private func setBlocked(_ peerId: PeerId, _ block: Bool, _ context: any AppAccountContext) {
+private func setBlocked(_ peerId: EnginePeer.Id, _ block: Bool, _ context: any AppAccountContext) {
     _ = (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId)) |> deliverOnMainQueue).start(next: { peer in
         guard let peer else { return }
         var target = peer.id
