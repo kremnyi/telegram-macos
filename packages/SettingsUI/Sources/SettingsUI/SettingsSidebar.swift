@@ -8,7 +8,6 @@ import SwiftSignalKit
 import TelegramCore
 import TelegramEngineBackend
 import TelegramMedia
-import Postbox
 import TelegramTheme
 import TelegramContext
 import TelegramUtils
@@ -425,9 +424,9 @@ final class SettingsRootLoom<Context: AccountContextProtocol>: InteractionConten
         }
     }
 
-    private func peerFields(_ peer: Peer, account: Account, big: Bool) -> [String: Value] {
+    private func peerFields(_ peer: EnginePeer, account: Account, big: Bool) -> [String: Value] {
         let id = account.id.int64
-        images.avatars(for: account).update([peer])
+        images.avatars(for: account).update([peer._asPeer()])
         let status = peer.emojiStatus
         var fields: [String: Value] = [
             "avatar": .string(SettingsRootImages.avatarName(account: id, peerId: peer.id)),
@@ -435,22 +434,22 @@ final class SettingsRootLoom<Context: AccountContextProtocol>: InteractionConten
             "emojiStatusId": status.map { .string(String($0.fileId)) } ?? .null,
             "emojiStatusExpiry": status?.expirationDate.map { .int(Int($0)) } ?? .null,
             "statusKey": .string("\(id):\(peer.id.toInt64())"),
-            "markWidth": .double(Double(PremiumStatusControl.controlSize(peer, big, left: false)?.width ?? 0)),
+            "markWidth": .double(Double(PremiumStatusControl.controlSize(peer._asPeer(), big, left: false)?.width ?? 0)),
         ]
         if case let .starGift(giftId, _, _, _, _, innerColor, _, _, _)? = status?.content {
             fields["emojiStatusGiftId"] = .string(String(giftId))
             fields["emojiStatusGiftColor"] = .int(Int(innerColor))
         }
-        if let user = peer as? TelegramUser {
+        if case let .user(user) = peer {
             fields["user"] = .record(LoomPeerRecord.user(user))
         } else {
-            fields["title"] = .string(peer.compactDisplayTitle)
+            fields["title"] = .string(peer._asPeer().compactDisplayTitle)
         }
         return fields
     }
 
     private func headerRecord(_ peer: TelegramUser) -> Value {
-        var fields = peerFields(peer, account: context.account, big: true)
+        var fields = peerFields(.user(peer), account: context.account, big: true)
         fields["emojiStatus"] = .bool(peer.emojiStatus != nil)
         fields["video"] = .string(headerVideo?.resource.id.stringRepresentation ?? "")
         fields["story"] = storyRecord()
@@ -460,7 +459,7 @@ final class SettingsRootLoom<Context: AccountContextProtocol>: InteractionConten
 
     private func accountRecord(_ info: AccountWithInfo) -> Value {
         let id = info.account.id.int64
-        var fields = peerFields(info.peer, account: info.account, big: false)
+        var fields = peerFields(EnginePeer(info.peer), account: info.account, big: false)
         if unreadDisposables[id] == nil {
             unreadDisposables[id] = (AppActions.perform(.featureAccountUnreadCount, context, info.account) ?? .single(0)).start(next: { [weak self] count in
                 self?.setUnreadCount(count, account: id)

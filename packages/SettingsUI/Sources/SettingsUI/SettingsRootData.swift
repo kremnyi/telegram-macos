@@ -5,7 +5,6 @@ import LockdownMode
 import TelegramCore
 import TelegramEngineBackend
 import Localization
-import Postbox
 import SwiftSignalKit
 import InAppSettings
 import TelegramTheme
@@ -53,7 +52,7 @@ private func attachBotIcon(_ resource: EngineMediaResource.ResourceData) -> Sign
 struct SettingsRootSource {
     var user: TelegramUser?
     var story: EngineStorySubscriptions.Item?
-    var peer: Peer?
+    var peer: EnginePeer?
     var isPremium: Bool
     var twoStep: TwoStepVeriticationAccessConfiguration?
     var passwordSetupRequested: Bool
@@ -95,9 +94,8 @@ struct SettingsRootSource {
     }
 }
 
-private func settingsRootSource<Context: AccountContextProtocol>(peerView:PeerView, context: Context, accounts: [AccountWithInfo], language: TelegramLocalization, privacySettings: AccountPrivacySettings?, proxySettings: (ProxySettings, ConnectionStatus), passportVisible: Bool, sessionsCount: Int, unAuthStatus: NotificationAuthorizationStatus, twoStepConfiguration: TwoStepVeriticationAccessConfiguration?, storyStats: EngineStorySubscriptions?, attachMenuBots: [AccountAttachBot], stars: StarsContext.State?, ton: StarsContext.State?, walletBalance: Int64?, dictator: Value?, hiddenChatsPrivate: Bool = false) -> SettingsRootSource {
-    let mainPeer = peerViewMainPeer(peerView)
-    let user = mainPeer as? TelegramUser
+private func settingsRootSource<Context: AccountContextProtocol>(mainPeer: EnginePeer?, context: Context, accounts: [AccountWithInfo], language: TelegramLocalization, privacySettings: AccountPrivacySettings?, proxySettings: (ProxySettings, ConnectionStatus), passportVisible: Bool, sessionsCount: Int, unAuthStatus: NotificationAuthorizationStatus, twoStepConfiguration: TwoStepVeriticationAccessConfiguration?, storyStats: EngineStorySubscriptions?, attachMenuBots: [AccountAttachBot], stars: StarsContext.State?, ton: StarsContext.State?, walletBalance: Int64?, dictator: Value?, hiddenChatsPrivate: Bool = false) -> SettingsRootSource {
+    let user: TelegramUser? = if case let .user(value)? = mainPeer { value } else { nil }
 
     var walletInstalled = false
     if #available(macOS 10.15, *) {
@@ -216,9 +214,9 @@ public final class SettingsRootData<Context: AccountContextProtocol>: AccountPri
         }
         let authorization = AppActions.perform(.notificationAuthorizationStatus, context) ?? .single(.authorized)
         let notifications = pollNotificationStatus.get() |> mapToSignal { $0 ? authorization : .complete() } |> distinctUntilChanged
-        return combineLatest(queue: prepareQueue, context.account.viewTracker.peerView(context.account.peerId), context.sharedContext.activeAccountsWithInfo, appearanceSignal, settings.get(), sessionsCount, notifications, twoStepConfiguration.get(), storyStats, attachBots.get(), starsState, tonState, combineLatest(walletBalance, AppActions.perform(.settingsDictatorStatus, context) ?? .single(nil), lockdownState.get(), HiddenChatsContext.context(for: context.account).visibility |> map(\.isPrivate) |> distinctUntilChanged)) |> map { peerView, accounts, appearance, settings, sessionsCount, unAuthStatus, twoStepConfiguration, storyStats, attachMenuBots, stars, ton, walletAndAssistant -> SettingsRootSource in
+        return combineLatest(queue: prepareQueue, context.engine.settingsAccountPeer(), context.sharedContext.activeAccountsWithInfo, appearanceSignal, settings.get(), sessionsCount, notifications, twoStepConfiguration.get(), storyStats, attachBots.get(), starsState, tonState, combineLatest(walletBalance, AppActions.perform(.settingsDictatorStatus, context) ?? .single(nil), lockdownState.get(), HiddenChatsContext.context(for: context.account).visibility |> map(\.isPrivate) |> distinctUntilChanged)) |> map { mainPeer, accounts, appearance, settings, sessionsCount, unAuthStatus, twoStepConfiguration, storyStats, attachMenuBots, stars, ton, walletAndAssistant -> SettingsRootSource in
             let (walletBalance, dictator, _, hiddenChatsPrivate) = walletAndAssistant
-            return settingsRootSource(peerView: peerView, context: context, accounts: accounts.accounts, language: appearance.language, privacySettings: settings.0, proxySettings: settings.1, passportVisible: settings.2, sessionsCount: sessionsCount, unAuthStatus: unAuthStatus, twoStepConfiguration: twoStepConfiguration, storyStats: storyStats, attachMenuBots: attachMenuBots, stars: stars, ton: ton, walletBalance: walletBalance, dictator: dictator, hiddenChatsPrivate: hiddenChatsPrivate)
+            return settingsRootSource(mainPeer: mainPeer, context: context, accounts: accounts.accounts, language: appearance.language, privacySettings: settings.0, proxySettings: settings.1, passportVisible: settings.2, sessionsCount: sessionsCount, unAuthStatus: unAuthStatus, twoStepConfiguration: twoStepConfiguration, storyStats: storyStats, attachMenuBots: attachMenuBots, stars: stars, ton: ton, walletBalance: walletBalance, dictator: dictator, hiddenChatsPrivate: hiddenChatsPrivate)
         } |> deliverOnMainQueue
     }
 
@@ -257,16 +255,16 @@ public final class SettingsRootData<Context: AccountContextProtocol>: AccountPri
 
         let acceptBots = self.attachBots
 
-        var loading = Set<MediaResourceId>()
-        var decodedIcons: [MediaResourceId: LoomPixelImage] = [:]
+        var loading = Set<EngineMediaResource.Id>()
+        var decodedIcons: [EngineMediaResource.Id: LoomPixelImage] = [:]
         disposables.add((bots |> mapToSignal { bots -> Signal<[AccountAttachBot], NoError> in
-            let resources = Set(bots.compactMap { $0.icons[.macOSSettingsStatic]?.resource.id })
+            let resources = Set(bots.compactMap { $0.icons[.macOSSettingsStatic].map { EngineMediaResource.Id($0.resource.id) } })
             loading.formIntersection(resources)
             decodedIcons = decodedIcons.filter { resources.contains($0.key) }
             let decoded: [Signal<AccountAttachBot, NoError>] = bots.map { bot in
                 let placeholder = AccountAttachBot(bot: bot, icon: nil)
                 guard let file = bot.icons[.macOSSettingsStatic] else { return .single(placeholder) }
-                let resourceId = file.resource.id
+                let resourceId = EngineMediaResource.Id(file.resource.id)
                 if let icon = decodedIcons[resourceId] {
                     return .single(AccountAttachBot(bot: bot, icon: icon))
                 }

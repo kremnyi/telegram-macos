@@ -8,7 +8,7 @@ final class SelectColorStateTests: XCTestCase {
     private func state(nameColor: PeerNameColor? = .red, status: PeerEmojiStatus? = nil) -> SelectColorState {
         UITestBootstrap.install()
         let peer = TelegramUser(id: EnginePeer.Id(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(42)), accessHash: nil, firstName: "User", lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: status, usernames: [], storiesHidden: nil, nameColor: nameColor.map { .preset($0) }, backgroundEmojiId: 7, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
-        let source = SelectColorSource.account(peer)
+        let source = SelectColorSource.account(.user(peer))
         return SelectColorState(peer: .user(peer), selected: source.nameColor(.name), selected_profile: source.nameColor(.profile), backgroundEmojiId: 7, emojiStatus: status, theme: theme)
     }
 
@@ -23,7 +23,7 @@ final class SelectColorStateTests: XCTestCase {
     func testTheEchoedSelectionSelectsWhatItDescribes() {
         let start = state(status: PeerEmojiStatus(content: .emoji(fileId: 5), expirationDate: 9))
         XCTAssertEqual(selecting([:], in: start), start)
-        guard case let .record(saved) = SelectColorState.saved(of: start.peer._asPeer()), case let .record(selection) = start.selection else { return XCTFail("no records") }
+        guard case let .record(saved) = SelectColorState.saved(of: start.peer), case let .record(selection) = start.selection else { return XCTFail("no records") }
         for key in ["nameColor", "nameIcon", "profileColor", "profileIcon", "status"] { XCTAssertEqual(saved[key], selection[key], key) }
         XCTAssertEqual(selection["status"], "emoji:5:9")
     }

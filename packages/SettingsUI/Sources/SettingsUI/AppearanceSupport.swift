@@ -7,7 +7,6 @@ import TelegramCore
 import ThemeSettings
 import ColorPalette
 import SwiftSignalKit
-import Postbox
 import InAppSettings
 import TelegramTheme
 import TelegramContext
@@ -16,9 +15,9 @@ import AppAnalytics
 import LoomCore
 import LoomTelegram; import LoomTelegramAPI; import PlatformServices; import TelegramEngineBackend
 
-private func settingsPeerColorsLabelColors(peer: Peer?, context: any AccountContextProtocol, isDark: Bool) -> [PeerNameColors.Colors] {
+private func settingsPeerColorsLabelColors(peer: EnginePeer?, context: any AccountContextProtocol, isDark: Bool) -> [PeerNameColors.Colors] {
     var colors:[PeerNameColors.Colors] = []
-    if let nameColor = peer?.nameColor, let peer = peer, !peer.isGroup && !peer.isSupergroup {
+    if let nameColor = peer?.nameColor, let peer = peer, !SelectColorSource(peer: peer).isGroup {
         colors.append(nameColor.nameColors(context, isDark: isDark))
     }
     if let nameColor = peer?.profileColor {
@@ -34,15 +33,15 @@ func peerNameColorFields(_ colors: PeerNameColors.Colors) -> [String: Value] {
     return ["main": hex(colors.main), "secondary": hex(colors.secondary), "tertiary": hex(colors.tertiary), "ink": hex(colors.main.readableInk)]
 }
 
-func settingsPeerColorFacts(peer: Peer?, context: any AccountContextProtocol, isDark: Bool) -> Value {
+func settingsPeerColorFacts(peer: EnginePeer?, context: any AccountContextProtocol, isDark: Bool) -> Value {
     [
         "name": peer?.nameColor.map { .record(peerNameColorFields($0.nameColors(context, isDark: isDark))) } ?? .null,
         "profile": peer?.profileColor.map { .record(peerNameColorFields(context.peerNameColors.getProfile($0, dark: isDark))) } ?? .null,
-        "isGroup": .bool(peer.map { $0.isGroup || $0.isSupergroup } ?? false),
+        "isGroup": .bool(peer.map { SelectColorSource(peer: $0).isGroup } ?? false),
     ]
 }
 
-func settingsPeerColorsLabelValue(peer: Peer?, context: any AccountContextProtocol, isDark: Bool = theme.colors.isDark) -> Value {
+func settingsPeerColorsLabelValue(peer: EnginePeer?, context: any AccountContextProtocol, isDark: Bool = theme.colors.isDark) -> Value {
     .list(settingsPeerColorsLabelColors(peer: peer, context: context, isDark: isDark).map { .record(peerNameColorFields($0)) })
 }
 
@@ -96,10 +95,10 @@ func applyDarkModeToggle(context: any AccountContextProtocol, disableAutoNight: 
         _ = context.sharedContext.accountManager.transaction { transaction -> Void in
             transaction.updateSharedData(ApplicationSharedPreferencesKeys.autoNight, { entry in
                 let settings = entry?.get(AutoNightThemePreferences.self) ?? AutoNightThemePreferences.defaultSettings
-                return PreferencesEntry(settings.withUpdatedSystemBased(false).withUpdatedSchedule(nil))
+                return EnginePreferencesEntry(settings.withUpdatedSystemBased(false).withUpdatedSchedule(nil))
             })
             transaction.updateSharedData(ApplicationSharedPreferencesKeys.themeSettings, { entry in
-                PreferencesEntry(updateTheme(entry?.get(ThemePaletteSettings.self) ?? ThemePaletteSettings.defaultTheme))
+                EnginePreferencesEntry(updateTheme(entry?.get(ThemePaletteSettings.self) ?? ThemePaletteSettings.defaultTheme))
             })
         }.start()
     } else {
@@ -359,7 +358,7 @@ public final class NewThemePage: LoomBoundLibrary, LoomPageBackend {
 
 private func saveCloudTheme(backend: LoomAppDataAccountBackend, accountManager: AccountManager<TelegramAccountManagerTypes>, name: String?, slug: String?,
                             cloud: TelegramTheme?, palette: String?, preview: Data?, call: LoomCall, applied: @escaping (TelegramTheme) -> Signal<Void, NoError>) {
-    var resource: MediaResource?, temporary: URL?
+    var resource: LocalFileReferenceMediaResource?, temporary: URL?
     if let palette {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("palette")
         let data = Data(palette.utf8)
