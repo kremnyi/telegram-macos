@@ -147,3 +147,55 @@ test "import waits for the wallet tooltip reset" {
     handle("walletTooltipReset")
     expectCall("ui.done", args: ["imported"], count: 1)
 }
+
+test "closing a partly filled import waits for the answer and lets me keep editing" {
+    scenario("keep")
+    set(data: ["mode": "importWallet", "words": ["empty", "unknown"], "pending": false])
+    handle("close")
+    expectCall("app.cancelWords", count: 0)
+    expectCall("ui.done", count: 0)
+    handle("close")
+    expectCall("ui.ask", count: 1)
+    advance(500)
+    expectCall("app.cancelWords", count: 0)
+    expectCall("ui.done", count: 0)
+}
+
+test "discarding a restore cancels the entry only after confirmation" {
+    scenario("discard")
+    set(data: ["mode": "enterRecoveryPhrase", "words": ["mnemonic", "empty"], "pending": false])
+    handle("close")
+    expectCall("ui.ask", count: 1)
+    expectCall("app.cancelWords", count: 0)
+    expectCall("ui.done", count: 0)
+    advance(500)
+    expectCall("app.cancelWords", count: 1)
+    expectCall("ui.done", count: 1)
+}
+
+test "an empty import closes without asking even after clearing the last field" {
+    set(data: ["mode": "importWallet", "words": ["unknown", "empty"]])
+    set(data: ["mode": "importWallet", "words": ["empty", "empty"]])
+    handle("close")
+    expectCall("ui.ask", count: 0)
+    expectCall("app.cancelWords", count: 1)
+    expectCall("ui.done", count: 1)
+}
+
+test "closing a running import still cancels it immediately" {
+    set(data: ["mode": "importWallet", "words": ["mnemonic"], "isImporting": true, "pending": true])
+    handle("close")
+    expectCall("ui.ask", count: 0)
+    expectCall("app.cancelWords", count: 1)
+    expectCall("ui.done", count: 1)
+}
+
+test "backup verification keeps its own cancel question" {
+    scenario("discard")
+    set(backupVerification: true, data: ["mode": "verify", "words": ["unknown"]])
+    handle("close")
+    advance(500)
+    expectCall("app.cancelSecret", count: 1)
+    expectCall("app.cancelWords", count: 0)
+    expectCall("ui.done", count: 0)
+}

@@ -26,6 +26,7 @@ import "./wallet.address.loom"
 state data = ["ready": false, "mode": "importWallet", "words": [], "suggestions": nil, "pending": false] from app.secretWords()
 state button = ["title": "Wallet.ImportController.Import", "enabled": false, "loading": false]
 state backupVerification = false
+state askingToDiscard = false
 state invalidAt = -1
 state announcesImport = false
 state insets = ["top": 0, "bottom": 0]
@@ -231,6 +232,13 @@ on close() {
         let answer = await ui.ask(["title": l10n("Wallet.WordsController.CancelDisablingTitle"), "text": l10n("Wallet.WordsController.CancelDisablingInfo"), "ok": l10n("Wallet.WordsController.CancelDisabling"), "cancel": l10n("Wallet.WordsController.Continue"), "palette": "wallet"])
         if answer.ok { app.cancelSecret() }
     } else {
+        if askingToDiscard { return }
+        if contains(["importWallet", "enterRecoveryPhrase"], data.mode) && !data.pending && !data.isImporting && any(data.words, word => word != "empty") {
+            askingToDiscard = true
+            let answer = await ui.ask(["title": l10n("ChatList.Filter.Discard.Header"), "text": l10n("ChatList.Filter.Discard.Text"), "ok": l10n("ChatList.Filter.Discard.OK"), "cancel": l10n("Modal.Cancel"), "palette": "wallet"])
+            askingToDiscard = false
+            if !answer.ok { return }
+        }
         app.cancelWords()
         ui.done()
     }

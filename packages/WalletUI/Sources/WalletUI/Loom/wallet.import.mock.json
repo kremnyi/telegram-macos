@@ -1,0 +1,6 @@
+{
+  "scenarios": {
+    "keep": {"libraries": {"ui.ask": {"value": {"ok": false}, "delayMs": 500}}},
+    "discard": {"libraries": {"ui.ask": {"value": {"ok": true}, "delayMs": 500}}}
+  }
+}
