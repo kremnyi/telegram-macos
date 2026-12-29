@@ -96,7 +96,8 @@ public struct MediaExport {
                     let name = savedName(file)
                     let path = file.map { lockdownFileTemporaryCopy($0, path: stored, fileName: name) } ?? MediaBoxContent.temporaryCopy(path: stored, fileName: name)
                     guard let path else { return { false } }
-                    let url = URL(fileURLWithPath: path), isImage = file?.mimeType.hasPrefix("image/") ?? true
+                    let url = URL(fileURLWithPath: path)
+                    let isImage = file?.mimeType.hasPrefix("image/") ?? true
                     let image = isImage ? isolatedCGImage(contentsOf: url) : nil
                     return pasteboard.prepareWrite(fileURLs: [url], images: image.map { [PlatformImage($0)] } ?? [])
                 }
