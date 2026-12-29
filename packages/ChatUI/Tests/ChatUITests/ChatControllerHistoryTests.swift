@@ -116,8 +116,7 @@ final class OpenChat {
     func open(_ peer: Peer, topic: Int64? = nil, mode: ChatMode = .history, hiddenFloor: Int32? = nil) {
         push(peer, topic: topic, mode: mode)
         chat.chatInteraction.hiddenChatsFloor = hiddenFloor
-        XCTAssertTrue(reach { page?.didSetReady == true && !history.isEmpty })
-        settle()
+        assertReachesAndSettles { page?.didSetReady == true && !history.isEmpty }
     }
 
     func push(_ peer: Peer, topic: Int64? = nil, mode: ChatMode = .history, animated: Bool = false, opening: ChatHistoryViewSignal? = nil) {
@@ -184,14 +183,10 @@ final class OpenChat {
         (0 ..< history.count).first { messages($0 ..< $0 + 1).contains(id) }.map { history.viewportRect(ofRow: $0).minY } ?? -.infinity
     }
 
-    func scroll(by delta: CGFloat) {
+    func scroll(by delta: CGFloat, wait: Bool = true) {
         history.setClipOrigin(NSPoint(x: 0, y: history.constrain(history.documentOffset.y + delta)), cancel: true)
         history.surfaceDidScroll()
-    }
-
-    func scrollAndSettle(by delta: CGFloat) {
-        scroll(by: delta)
-        settle()
+        if wait { settle() }
     }
 
     func resize(width: CGFloat, height: CGFloat) {
@@ -495,7 +490,7 @@ extension ChatHistoryMediaModeTests {
         XCTAssertEqual(chat.ids, Array(351 ... 400))
         XCTAssertEqual(chat.shown.last, 400)
         while let oldest = chat.ids.first, oldest > 1 {
-            chat.scroll(by: 100_000)
+            chat.scroll(by: 100_000, wait: false)
             let anchor = try XCTUnwrap(chat.shown.last), top = chat.top(anchor)
             guard chat.reach({ chat.ids[0] < oldest }) else { return XCTFail("nothing older than \(oldest)") }
             chat.settle()
@@ -507,12 +502,11 @@ extension ChatHistoryMediaModeTests {
     }
 
     func testAClickOnAHiddenWordShowsItInTextsQuotesAndCaptions() throws {
-        let chat = try makeChat(), file = localTestFile(9, mime: "application/pdf", attributes: [.FileName(fileName: "a.pdf")])
+        let file = localTestFile(9, mime: "application/pdf", attributes: [.FileName(fileName: "a.pdf")])
         let hidden = MessageTextEntity(range: 0 ..< 6, type: .Spoiler), quote = MessageTextEntity(range: 0 ..< 11, type: .BlockQuote(isCollapsed: false))
-        chat.seed([anna], [(1, [hidden], []), (2, [quote, hidden], []), (3, [hidden], [file])].map { id, entities, media in
+        let chat = try openAnna([(1, [hidden], []), (2, [quote, hidden], []), (3, [hidden], [file])].map { id, entities, media in
             message(id, in: anna, text: "secret word", attributes: [TextEntitiesMessageAttribute(entities: entities)], media: media)
         })
-        chat.open(anna)
         let list = try XCTUnwrap(chat.history.surface as? ChatLoomHistoryListHost).list
         func row(_ id: Int32) -> ChatHistoryMessageRow? { chat.history.list.lazy.compactMap { $0 as? ChatHistoryMessageRow }.first { $0.message?.id.id == id } }
         func spoiler(_ id: Int32) -> ChatLoomDrawnTextRun? {
@@ -554,11 +548,11 @@ extension ChatHistoryMediaModeTests {
         for _ in 0 ..< 3 {
             chat.jump(to: 5, in: anna)
             chat.assertReachesAndSettles(within: 2) { chat.shown.contains(5) }
-            chat.scroll(by: -100_000)
+            chat.scroll(by: -100_000, wait: false)
             XCTAssertFalse(chat.shown.contains(5))
         }
         for _ in 0 ..< 3 {
-            chat.scroll(by: 100_000)
+            chat.scroll(by: 100_000, wait: false)
             XCTAssertFalse(chat.shown.contains(45))
             chat.chat.scrollup()
             chat.assertReachesAndSettles(within: 2) { chat.shown.last == 45 }
@@ -583,7 +577,7 @@ extension ChatHistoryMediaModeTests {
 
     func testChatKeepsTheOldestRowsInPlaceWhenMessagesArrive() throws {
         let chat = try openAnna(50)
-        chat.scrollAndSettle(by: 100_000)
+        chat.scroll(by: 100_000)
         let shown = chat.shown, top = chat.top(1)
         for id in 51 ... 53 as ClosedRange<Int32> {
             chat.add([message(id, in: anna)])
@@ -595,12 +589,18 @@ extension ChatHistoryMediaModeTests {
 
     func testChatJumpsRightAfterReturningToTheNewest() throws {
         let chat = try openAnna(120)
-        for _ in 0 ..< 3 { chat.scrollAndSettle(by: 100_000) }
+        for _ in 0 ..< 3 { chat.scroll(by: 100_000) }
         chat.chat.scrollup()
         XCTAssertTrue(chat.reach { !chat.history.isAnimateScrolling && chat.shown.last == 120 }, "\(chat.shown) \(chat.history.isAnimateScrolling)")
         chat.jump(to: 21, in: anna)
         chat.settle()
         XCTAssertTrue(chat.shown.contains(21), "\(chat.shown)")
+        chat.chat.chatInteraction.update { $0.updatedSearchMode(.init(inSearch: true)) }
+        XCTAssertTrue(chat.reach { chat.chat.genericView.header.searchResponder.map { chat.window.focusTarget === $0 } == true })
+        var reopened = false
+        chat.context.openChat(.peer(anna.id), opened: { _ in reopened = true })
+        chat.assertReachesAndSettles { reopened }
+        XCTAssertTrue(chat.chat.genericView.header.searchResponder.map { chat.window.focusTarget === $0 } == true && chat.shown.contains(21))
     }
 
     func testOfflineSearchFindsStoredMessagesWithoutFinishingTheRequest() throws {
@@ -702,7 +702,7 @@ extension ChatHistoryMediaModeTests {
     func testAJumpToADateArrivesWhenAMessageComesOnTheWay() throws {
         let chat = try openAnna(45), date = ChatFocusTarget(messageId: MessageId(peerId: anna.id, namespace: cloud, id: 20), string: nil)
         let places = [false, true].map { arrives in
-            chat.scrollAndSettle(by: -100_000)
+            chat.scroll(by: -100_000)
             chat.chat.chatInteraction.focusMessageId(nil, date, .top(id: 0, innerId: nil, animated: true, focus: .init(focus: false), inset: chat.history.contentInsets.top + 40))
             if arrives { chat.add([message(46, in: anna)]) }
             chat.settle()
@@ -716,7 +716,7 @@ extension ChatHistoryMediaModeTests {
         let chat = try openAnna(45)
         for (index, distance) in ([300, 700, 1200] as [CGFloat]).enumerated() {
             let id = Int32(46 + index)
-            chat.scrollAndSettle(by: distance)
+            chat.scroll(by: distance)
             let anchor = try XCTUnwrap(chat.shown.first), top = chat.top(anchor)
             chat.add([message(id, in: anna)])
             chat.assertReachesAndSettles("\(index)") { chat.ids.last == id }
@@ -744,7 +744,7 @@ extension ChatHistoryMediaModeTests {
 
     func testTheEndKeyReturnsAPagedChatToTheNewestMessage() throws {
         let chat = try openAnna(45)
-        chat.scrollAndSettle(by: 700)
+        chat.scroll(by: 700)
         XCTAssertFalse(chat.isPinned)
         chat.window.sendEvent(UITestBootstrap.key(119, [], characters: "", in: chat.window))
         XCTAssertTrue(chat.reach { chat.isPinned })
@@ -755,7 +755,7 @@ extension ChatHistoryMediaModeTests {
     func testAPageMoveArrivesWhenARowChanges() throws {
         let chat = try openAnna(45)
         func page(changing: Bool) -> CGFloat {
-            chat.scrollAndSettle(by: -100_000)
+            chat.scroll(by: -100_000)
             chat.history.scrollPage(up: true)
             if changing {
                 XCTAssertTrue(chat.reach { chat.distanceToNewest > 20 })
@@ -774,7 +774,7 @@ extension ChatHistoryMediaModeTests {
         let chat = try openAnna(45)
         let turns: [(OpenChat) -> Void] = [
             { chat in chat.history.surface?.surfaceView.scrollByUser(chat.scroll, by: -300) },
-            { $0.scroll(by: 300) },
+            { $0.scroll(by: 300, wait: false) },
             { $0.history.scrollPage(up: true) },
         ]
         for (index, turn) in turns.enumerated() {
@@ -786,7 +786,7 @@ extension ChatHistoryMediaModeTests {
             chat.settle()
             XCTAssertGreaterThan(chat.distanceToNewest, 200, "\(index)")
             XCTAssertFalse(chat.isPinned, "\(index)")
-            chat.scrollAndSettle(by: -100_000)
+            chat.scroll(by: -100_000)
         }
     }
 
@@ -841,7 +841,7 @@ extension ChatHistoryMediaModeTests {
 
     func testChatKeepsAScrolledPlaceThroughEditsDeletesAndArrivals() throws {
         let chat = try openAnna()
-        chat.scrollAndSettle(by: 900)
+        chat.scroll(by: 900)
         let anchor = chat.shown[chat.shown.count / 2], top = chat.top(anchor), above = chat.shown[0] - 1
         let changes: [(OpenChat) -> Void] = [
             { chat in chat.write { $0.updateMessage(MessageId(peerId: anna.id, namespace: cloud, id: above), update: { _ in .update(message(above, in: anna, text: String(repeating: "Many more lines. ", count: 40))) }) } },
@@ -863,7 +863,7 @@ extension ChatHistoryMediaModeTests {
     func testChatFillsAHoleAroundTheVisibleRow() throws {
         let chat = try openAnna((Array(1 ... 340) + Array(361 ... 400)).map { message($0, in: anna) }, hole: 341 ... 360)
         XCTAssertEqual(chat.ids, Array(361 ... 400))
-        chat.scrollAndSettle(by: 100_000)
+        chat.scroll(by: 100_000)
         let anchor = try XCTUnwrap(chat.shown.last), top = chat.top(anchor)
         chat.write { transaction in
             _ = transaction.addMessages((341 ... 360).map { message($0, in: anna) }, location: .Random)
@@ -919,7 +919,7 @@ extension ChatHistoryMediaModeTests {
             chat.chat.advanceReadMark(to: last)
             chat.assertReachesAndSettles("\(chat.ids)") { !chat.ids.isEmpty && chat.ids.allSatisfy { Int($0 % 2) == user } }
             let oldest = chat.ids[0]
-            chat.scroll(by: 100_000)
+            chat.scroll(by: 100_000, wait: false)
             XCTAssertTrue(oldest < 3 || chat.reach { chat.ids[0] < oldest })
             XCTAssertTrue(chat.ids.allSatisfy { Int($0 % 2) == user })
         }
@@ -1038,7 +1038,7 @@ extension ChatHistoryMediaModeTests {
         chat.seed([reader], (1 ... 200).map { message($0, in: reader) })
         chat.open(reader)
         func inserted() -> [UInt8] { chat.history.list.compactMap { ($0 as? ChatHistoryMessageRow)?.message?.adAttribute?.opaqueId.first } }
-        for _ in 0 ..< 12 where inserted().count < 2 { chat.scrollAndSettle(by: 700) }
+        for _ in 0 ..< 12 where inserted().count < 2 { chat.scroll(by: 700) }
         let before = inserted()
         XCTAssertGreaterThan(before.count, 1)
         chat.resize(width: 640, height: 700)

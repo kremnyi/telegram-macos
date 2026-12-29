@@ -45,8 +45,7 @@ extension ChatController {
         _ = withLoomSpinner(page, progress: LoomSpinnerBinding.current, window: context.window).saying(.post, in: context.window, while: canPresent).start(next: { page in
             guard canPresent?() != false else { return }
             binding(page)?.applyHiddenChatsCommentsFloor()
-            let navigation = context.bindings.rootNavigation()
-            if let canPresent { navigation.push(page, true, while: canPresent) } else { navigation.push(page) }
+            context.bindings.rootNavigation().push(page, while: canPresent ?? { true })
         })
     }
 
@@ -89,6 +88,7 @@ extension ChatController {
             if visit == nil, let current = binding(navigation.controller), current.newsRecommendationVisit == nil, chat.additional || context.isExternal, current.mode == chat.mode, chat.mode == .history || chat.mode.threadMode != nil,
                current.chatLocation.peerId == location.peerId, current.chatLocation.threadId == location.threadId {
                 if let analyticsContext { current.inheritAnalyticsContext(analyticsContext) }
+                if context.isExternal, chat.focus == nil, chat.action == nil, let search = current.genericView.header.searchResponder, context.window.focusTarget === search { return chat.opened(navigation.controller) }
                 if let focus = chat.focus { current.chatInteraction.focusMessageId(nil, focus, .CenterEmpty) } else { current.scrollup(force: true) }
                 current.chatInteraction.invokeInitialAction(action: chat.action)
                 current.endOpening(hold, acts: chat.action != nil)

@@ -463,7 +463,7 @@ extension ChatHistoryMediaModeTests {
     func testTextWrittenAfterTheClearingKeepsThePlaceInTheHistory() throws {
         let chat = try openAnna()
         chat.resize(width: 600, height: 400)
-        chat.scrollAndSettle(by: 1_000)
+        chat.scroll(by: 1_000)
         chat.typeAndLeave("typed on the Mac")
         let place = try XCTUnwrap(chat.storedScroll())
         chat.clear()
@@ -862,7 +862,7 @@ extension ChatHistoryMediaModeTests {
     func testFocusChangeAndClosingStoreThePlaceInTheHistory() throws {
         let chat = try openAnna(draft("old", at: longAgo))
         chat.resize(width: 600, height: 400)
-        chat.scrollAndSettle(by: 1_000)
+        chat.scroll(by: 1_000)
         chat.leaveWindow(keeping: "old")
         let place = try XCTUnwrap(chat.storedScroll())
         weak var closed = chat.chat.chatInteraction
