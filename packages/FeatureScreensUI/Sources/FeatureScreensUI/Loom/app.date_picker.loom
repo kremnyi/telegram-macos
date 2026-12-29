@@ -49,9 +49,8 @@ func momentOf(start, t) {
 func civilNoon(ts) = floor((ts + dateParts(ts).tzOffset) / 86400) * 86400 + 43200
 func localStart(noon) = app.dateMoment(noon - dateParts(noon).tzOffset, false).start
 func editedDay(t) {
-    if suggestedDay == nil { return localStart(pickedDay) }
     let today = app.dateMoment(app.now()).start
-    return momentOf(today, t) > app.now() ? today : localStart(suggestedDay)
+    return suggestedDay == nil ? localStart(pickedDay) : (momentOf(today, t) > app.now() ? today : localStart(suggestedDay))
 }
 func pickerWidth() = mode == "date" ? 135 : 120
 func dayWidth() = max(pickerWidth(), text.measure(day.title, ["size": 13], 1000, 1)[0] + 12)
