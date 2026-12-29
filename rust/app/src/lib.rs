@@ -5,6 +5,7 @@ mod blur;
 mod checkout;
 mod call_pixels;
 mod frame_pixels;
+mod frame_source;
 mod gift_pattern;
 mod html_preview;
 mod images;
@@ -318,6 +319,7 @@ loom_bridge::border! {
     fill telegram_call_backdrop_frame = call_pixels::backdrop_frame;
     fill telegram_call_backdrop_bitmap = call_pixels::backdrop_bitmap;
     fill telegram_frame_bgra = frame_pixels::bgra;
+    fill telegram_frame_source_mirror = frame_source::mirror;
 
     fill telegram_text_runs = text_runs::runs;
     fill telegram_shared_links_ranges = text_runs::shared_links_ranges;
@@ -344,6 +346,8 @@ loom_bridge::border! {
     answer telegram_sticker_key_paths = sticker::key_paths;
     answer telegram_formula_font = formulas::font;
     answer telegram_formula_draw = formulas::draw;
+    answer telegram_frame_source_open = frame_source::open;
+    answer telegram_frame_source_step = frame_source::step;
 }
 
 mod design_review;

@@ -8,6 +8,7 @@ import XCTest
 final class LottieRemoteBytesTests: XCTestCase {
     private final class Animation: LottieAnimationRendering {
         let lottieTiming: (start: Int32, end: Int32, fps: Int32) = (0, 30, 30)
+        let lottieSize: (width: Int32, height: Int32) = (64, 64)
         private var tint: UInt8 = 0
         func setColor(_ color: LottieColorValue) { tint = UInt8(color.red * 100) }
         func draw(_ batch: LottieFrameBatch, onto surface: AnyObject) -> Bool { false }

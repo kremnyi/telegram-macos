@@ -34,11 +34,15 @@ public final class LottieRenderPool {
     static let openAttempts = 2
 
     let client: LottieIsolatedClient
+    public let frameSource: LottieFrameSource
     var isMainThread: () -> Bool = { Thread.isMainThread }
     var timeout: TimeInterval = 5
     var policy: LottieRenderPolicy { client.policy }
 
-    init(client: LottieIsolatedClient) { self.client = client }
+    init(client: LottieIsolatedClient) {
+        self.client = client
+        self.frameSource = LottieFrameSource(client: client)
+    }
 
     public static var shared: LottieRenderPool? { installLock.withLock { installed } }
 
@@ -48,6 +52,7 @@ public final class LottieRenderPool {
             let pool = installed ?? LottieRenderPool(client: LottieIsolatedClient())
             pool.policy.log = log
             installed = pool
+            if FrameSource.shared == nil { FrameSource.install(pool.frameSource) }
             return pool
         }
     }
