@@ -274,6 +274,22 @@ final class WebappBrowserTests: WebPageTestCase {
         return (view, try XCTUnwrap(browser.window as? TestWindow))
     }
 
+    func testReloadAsksAgainForAMiniAppThatFailedToOpen() throws {
+        try show("one")
+        _ = accountHolder.swap([account: state])
+        browser.addConfirmed(.mainapp(bot: EnginePeer(bot), source: .generic), analyticsContext: nil)
+        try XCTUnwrap(answer).putError(.generic)
+        answer = nil
+        try press("cmdR")
+        wait { answer != nil }
+        let second = try XCTUnwrap(answer)
+        answer = nil
+        try press("cmdR")
+        XCTAssertNil(answer)
+        second.putNext((RequestWebViewResult(flags: [], queryId: nil, url: "https://shop.example/app", keepAliveSignal: nil), nil, nil))
+        wait { webViews.views.count == 2 }
+    }
+
     func testTheQuestionsOfAMiniAppWaitUntilTelegramIsUnlocked() throws {
         let (page, window) = try showMiniApp(), unlock = BrowserStateContext.hideAll()
         let answers = (0 ..< 2).map { number in page.ask(false) { .confirm("Sure \(number)?", $0) } }
