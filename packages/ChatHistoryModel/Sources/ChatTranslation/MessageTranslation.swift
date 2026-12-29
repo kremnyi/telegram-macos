@@ -2,6 +2,7 @@ import Postbox
 import TelegramCore
 
 public extension Message {
+    var audioTranscription: AudioTranscriptionMessageAttribute? { attributes.lazy.compactMap { $0 as? AudioTranscriptionMessageAttribute }.first }
     var summarizeAttribute: SummarizationMessageAttribute? { attributes.lazy.compactMap { $0 as? SummarizationMessageAttribute }.first }
 
     func translationAttribute(toLang: String) -> TranslationMessageAttribute? {
