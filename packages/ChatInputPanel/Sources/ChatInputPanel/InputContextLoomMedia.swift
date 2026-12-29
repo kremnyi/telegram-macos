@@ -196,7 +196,7 @@ final class InputContextLoomMedia: LoomSuggestionTarget {
         case .emoji where !completing && chatInteraction.context.isInGlobalSearch: break
         case .emoji, .hashtag, .quickSearchHashtag: replaceQuery(chatInteraction, entry: entry, cell: cell, text: replacement)
         case let .peer(peer): chatInteraction.movePeerToInput(peer)
-        case .command where completing: chatInteraction.updateInput(with: replacement)
+        case .command where completing: if textInputStateContextQueryRangeAndType(chatInteraction.presentation.effectiveInput, includeContext: false)?.1 == [.command] { replaceQuery(chatInteraction, entry: entry, cell: cell, text: replacement) } else { chatInteraction.updateInput(with: replacement) }
         case _ where completing: break
         case let .sticker(row):
             if let cell, row.results.indices.contains(cell) {

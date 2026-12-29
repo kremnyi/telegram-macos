@@ -191,3 +191,18 @@ final class InputContextLoomSessionTests: XCTestCase {
         CGRect(x: 0, y: offset + 220, width: 400, height: documentHeight)
     }
 }
+
+extension ChatHistoryMediaModeTests {
+    func testCompletingACommandKeepsTheRestOfTheDraft() throws {
+        UITestBootstrap.install()
+        let context = try sharedCardAccount()
+        let bot = makeChatTestUser(id: PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(332)), firstName: "Mock bot")
+        let interaction = ChatInteraction(chatLocation: .peer(bot.id), context: context)
+        interaction.update { $0.withUpdatedEffectiveInputState(ChatTextInputState(inputText: "/he keep these words", selectionRange: 3 ..< 3)) }
+        let session = InputContextLoomMedia(chatInteraction: interaction)
+        let entry = InputContextEntry.command(.init(peer: EnginePeer(bot), command: .init(text: "help", description: "")))
+        _ = session.prepare(.init(value: .list([]), kind: "command", entries: ["help": entry], peers: []), result: nil)
+        _ = session.choose("help", completing: true, replacement: "/help ")
+        XCTAssertEqual(interaction.presentation.effectiveInput.inputText, "/help  keep these words")
+    }
+}
