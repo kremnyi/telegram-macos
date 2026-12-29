@@ -47,10 +47,7 @@ public final class DesktopPasteboard: PlatformPasteboard {
         var links: DesktopClipboardLinks?
     }
 
-    private enum Owner {
-        case app(Copied)
-        case other(Offered)
-    }
+    private enum Owner { case app(Copied), other(Offered) }
 
     private static let linkLimit = 1 << 20
     private static let dataLimit = 1 << 28
@@ -66,14 +63,10 @@ public final class DesktopPasteboard: PlatformPasteboard {
 
     public init(bus: DesktopClipboardBus, encodePNG: @escaping (PlatformImage) -> Data?,
                 schedule: @escaping (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }) {
-        self.bus = bus
-        self.encodePNG = encodePNG
-        self.schedule = schedule
+        (self.bus, self.encodePNG, self.schedule) = (bus, encodePNG, schedule)
         observation = bus.observeOtherOwners { [weak self] in self?.taken($0) }
         let formats = bus.formats
-        lock.withLock {
-            if count == 0 { owner = .other(Offered(formats: formats)) }
-        }
+        lock.withLock { if count == 0 { owner = .other(Offered(formats: formats)) } }
     }
 
     deinit { observation?.cancel() }
@@ -166,23 +159,26 @@ public final class DesktopPasteboard: PlatformPasteboard {
 
     public func copyImage(_ image: PlatformImage) -> Bool { write(fileURLs: [], images: [image]) }
 
-    public func write(fileURLs: [URL], images: [PlatformImage]) -> Bool {
+    public func write(fileURLs: [URL], images: [PlatformImage]) -> Bool { prepareWrite(fileURLs: fileURLs, images: images)() }
+
+    public func prepareWrite(fileURLs: [URL], images: [PlatformImage]) -> () -> Bool {
         let files = fileURLs.filter(\.isFileURL)
         var copied = Copied(declared: files.isEmpty ? [] : [.fileURL], files: files)
         if let png = images.first.flatMap(encodePNG) { copied.set(png, for: .png) }
-        guard !copied.isEmpty else { return false }
-        _ = replace(copied)
-        return true
+        guard !copied.isEmpty else { return { false } }
+        return { [copied] in
+            _ = self.replace(copied)
+            return true
+        }
     }
 
     private func replace(_ copied: Copied) -> Int {
-        let count: Int = lock.withLock {
+        defer { scheduleOffer() }
+        return lock.withLock {
             owner = .app(copied)
-            self.count += 1
-            return self.count
+            count += 1
+            return count
         }
-        scheduleOffer()
-        return count
     }
 
     private func scheduleOffer() {
@@ -194,12 +190,11 @@ public final class DesktopPasteboard: PlatformPasteboard {
     }
 
     private func offer() {
-        let (copied, turn): (Copied?, Int) = lock.withLock {
+        let (source, turn) = lock.withLock {
             isScheduled = false
-            if case let .app(copied) = owner { return (copied, count) }
-            return (nil, count)
+            return (owner, count)
         }
-        guard let copied = copied else { return }
+        guard case let .app(copied) = source else { return }
         guard !copied.isEmpty else { return bus.release() }
         guard !bus.offer(copied.contents) else { return }
         let formats = bus.formats
