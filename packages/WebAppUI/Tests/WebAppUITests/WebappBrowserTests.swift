@@ -274,6 +274,18 @@ final class WebappBrowserTests: WebPageTestCase {
         return (view, try XCTUnwrap(browser.window as? TestWindow))
     }
 
+    func testTheCloseTabKeyAsksWhenTheMiniAppWantsIt() throws {
+        let (page, _) = try showMiniApp()
+        page.send(message("web_app_setup_closing_behavior", "{\"need_confirmation\":true}", from: "https://shop.example"))
+        browser.closeTab()
+        XCTAssertEqual(questions.count, 1)
+        XCTAssertEqual(tabs.count, 2)
+        browser.closeTab()
+        XCTAssertEqual(tabs.count, 2)
+        questions.last?.answer(true)
+        wait { tabs.count == 1 }
+    }
+
     func testTheQuestionsOfAMiniAppWaitUntilTelegramIsUnlocked() throws {
         let (page, window) = try showMiniApp(), unlock = BrowserStateContext.hideAll()
         let answers = (0 ..< 2).map { number in page.ask(false) { .confirm("Sure \(number)?", $0) } }
