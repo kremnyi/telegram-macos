@@ -55,7 +55,7 @@ enum SelectColorSource {
         case .account(let peer), .channel(let peer), .group(let peer): return peer
         }
     }
-    var peerId: PeerId { peer.id }
+    var peerId: EnginePeer.Id { peer.id }
 
     func nameColor(_ type: SelectColorType) -> PeerColor? {
         type == .name ? peer.nameColor : peer.profileColor.flatMap { .preset($0) }
@@ -184,11 +184,11 @@ struct SelectColorState: Equatable {
         .string(id.map(String.init) ?? "")
     }
 
-    func unownedNameGift(by peerId: PeerId) -> StarGift.UniqueGift? {
+    func unownedNameGift(by peerId: EnginePeer.Id) -> StarGift.UniqueGift? {
         selected_Gift.flatMap { $0.owner == .peerId(peerId) ? nil : $0 }
     }
 
-    func unownedStatusGift(by peerId: PeerId) -> StarGift.UniqueGift? {
+    func unownedStatusGift(by peerId: EnginePeer.Id) -> StarGift.UniqueGift? {
         guard emojiStatus != peer.emojiStatus, case let .starGift(id, _, _, _, _, _, _, _, _)? = emojiStatus?.content,
               let gift = emojiStatusGift, gift.id == id, (gift.owner?.peerId ?? gift.hostPeerId) != peerId else { return nil }
         return gift
@@ -231,7 +231,7 @@ final class SelectColorSession: LoomAppDataHost, LoomBoundLibrary {
     private let source: SelectColorSource
     private let destination: SelectColorType
     private let premiumConfiguration: AppConfiguration
-    private let peerId: PeerId
+    private let peerId: EnginePeer.Id
     private var state: SelectColorState
     private let giftCards: any SelectColorGiftCards
     private let avatars: any LoomPeerAvatarSource
@@ -679,7 +679,7 @@ final class SelectColorSession: LoomAppDataHost, LoomBoundLibrary {
         if let cached = previewCache, cached.rev == revision, cached.width == width, cached.themePtr == themePtr, cached.sample == sample {
             return cached.item
         }
-        let fakePeerId = PeerId(namespace: Namespaces.Peer.CloudGroup, id: ._internalFromInt64Value(0))
+        let fakePeerId = EnginePeer.Id(namespace: Namespaces.Peer.CloudGroup, id: ._internalFromInt64Value(0))
         let previewPeer: Peer?
         if let user = source.peer as? TelegramUser {
             previewPeer = TelegramUser(id: fakePeerId, accessHash: user.accessHash, firstName: user.firstName, lastName: user.lastName, username: user.username, phone: user.phone, photo: user.photo, botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: state.emojiStatus, usernames: [], storiesHidden: nil, nameColor: state.selected, backgroundEmojiId: state.backgroundEmojiId, profileColor: state.selected?.nameColor, profileBackgroundEmojiId: state.backgroundEmojiId, subscriberCount: nil, verificationIconFileId: nil)
@@ -689,12 +689,12 @@ final class SelectColorSession: LoomAppDataHost, LoomBoundLibrary {
             previewPeer = nil
         }
         guard let previewPeer else { return nil }
-        let peers = SimpleDictionary<PeerId, Peer>([previewPeer.id: previewPeer])
+        let peers = SimpleDictionary<EnginePeer.Id, Peer>([previewPeer.id: previewPeer])
         let fields: LoomRecord
         if case let .record(record) = sample { fields = record } else { fields = LoomRecord() }
-        let firstMessage = settingsPreviewMessage(0, id: MessageId(peerId: previewPeer.id, namespace: 0, id: 0), author: previewPeer, peers: peers, timestamp: Int32(fields["firstTime"]?.asInt ?? 0), text: fields["first"]?.text ?? "", incoming: fields["firstIncoming"]?.isTruthy == true, groupingKey: 0)
-        let media = TelegramMediaWebpage(webpageId: MediaId(namespace: 0, id: 0), content: .Loaded(TelegramMediaWebpageLoadedContent(url: "", displayUrl: "", hash: 0, type: "photo", websiteName: appName, title: fields["linkTitle"]?.text ?? "", text: fields["linkText"]?.text ?? "", embedUrl: nil, embedType: nil, embedSize: nil, duration: nil, author: nil, isMediaLargeByDefault: nil, imageIsVideoCover: false, image: nil, file: nil, story: nil, attributes: [], instantPage: nil)))
-        let secondMessage = settingsPreviewMessage(1, id: MessageId(peerId: previewPeer.id, namespace: 0, id: 1), author: previewPeer, peers: peers, timestamp: Int32(fields["secondTime"]?.asInt ?? 0), text: fields["second"]?.text ?? "", incoming: fields["secondIncoming"]?.isTruthy == true, replyTo: fields["secondRepliesToFirst"]?.isTruthy == true ? firstMessage : nil, media: [media], groupingKey: 0)
+        let firstMessage = settingsPreviewMessage(0, id: EngineMessage.Id(peerId: previewPeer.id, namespace: 0, id: 0), author: previewPeer, peers: peers, timestamp: Int32(fields["firstTime"]?.asInt ?? 0), text: fields["first"]?.text ?? "", incoming: fields["firstIncoming"]?.isTruthy == true, groupingKey: 0)
+        let media = TelegramMediaWebpage(webpageId: EngineMedia.Id(namespace: 0, id: 0), content: .Loaded(TelegramMediaWebpageLoadedContent(url: "", displayUrl: "", hash: 0, type: "photo", websiteName: appName, title: fields["linkTitle"]?.text ?? "", text: fields["linkText"]?.text ?? "", embedUrl: nil, embedType: nil, embedSize: nil, duration: nil, author: nil, isMediaLargeByDefault: nil, imageIsVideoCover: false, image: nil, file: nil, story: nil, attributes: [], instantPage: nil)))
+        let secondMessage = settingsPreviewMessage(1, id: EngineMessage.Id(peerId: previewPeer.id, namespace: 0, id: 1), author: previewPeer, peers: peers, timestamp: Int32(fields["secondTime"]?.asInt ?? 0), text: fields["second"]?.text ?? "", incoming: fields["secondIncoming"]?.isTruthy == true, replyTo: fields["secondRepliesToFirst"]?.isTruthy == true ? firstMessage : nil, media: [media], groupingKey: 0)
         var gradient = CGRect.zero
         let item = SelectColorHooks.makeChatPreviewItem(width, context, secondMessage, previewTheme) { gradient }
         _ = item.makeSize(max(1, width - CGFloat(fields["textInset"]?.asDouble ?? 0)), oldWidth: 0)

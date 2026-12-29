@@ -261,7 +261,7 @@ public enum OfflineAccountSeed {
         transaction.updatePeerChatListInclusion(id, inclusion: .ifHasMessagesOrOneOf(groupId: .root, pinningIndex: nil, minTimestamp: nil))
         let members: [GroupParticipant] = [.creator(id: selfId, rank: nil), .admin(id: friendId, invitedBy: selfId, invitedAt: timestamp - 7200, rank: nil),
                                            .member(id: secondFriendId, invitedBy: friendId, invitedAt: timestamp - 3600, rank: nil)]
-        transaction.updatePeerCachedData(peerIds: [id]) { _, _ in CachedGroupData().withUpdatedAbout(about).withUpdatedParticipants(CachedGroupParticipants(participants: members, version: 0)) }
+        transaction.updatePeerCachedData(peerIds: [id]) { _, _ in CachedGroupData().withUpdatedAbout(about).withUpdatedExportedInvitation(.link(link: "https://t.me/+LabGroupExample", title: nil, isPermanent: true, requestApproval: false, isRevoked: false, adminId: selfId, date: 1_699_999_900, startDate: nil, expireDate: nil, usageLimit: nil, count: 3, requestedCount: nil, pricing: nil)).withUpdatedParticipants(CachedGroupParticipants(participants: members, version: 0)) }
     }
 
     private static func populateGroup(transaction: Transaction, timestamp: Int32) {
@@ -314,7 +314,7 @@ public enum OfflineAccountSeed {
                                       subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)
         transaction.updatePeersInternal([channel], update: { _, updated in updated })
         transaction.updatePeerCachedData(peerIds: [channelId]) { _, _ in
-            CachedChannelData().withUpdatedAbout("Results from the lab").withUpdatedParticipantsSummary(.init(memberCount: 1_250, adminCount: nil, bannedCount: nil, kickedCount: nil))
+            CachedChannelData().withUpdatedAbout("Results from the lab").withUpdatedExportedInvitation(.link(link: "https://t.me/+LabChannelExample", title: nil, isPermanent: true, requestApproval: false, isRevoked: false, adminId: selfId, date: 1_699_999_900, startDate: 1_700_000_000, expireDate: nil, usageLimit: nil, count: 3, requestedCount: nil, pricing: nil)).withUpdatedParticipantsSummary(.init(memberCount: 1_250, adminCount: nil, bannedCount: nil, kickedCount: nil))
         }
         transaction.updatePeerChatListInclusion(channelId, inclusion: .ifHasMessagesOrOneOf(groupId: .root, pinningIndex: nil, minTimestamp: nil))
     }
