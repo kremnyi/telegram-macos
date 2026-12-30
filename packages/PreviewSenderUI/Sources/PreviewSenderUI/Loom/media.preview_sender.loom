@@ -26,6 +26,7 @@ import "./media.preview_toolbar.loom"
 import sizes from "telegram:sizes"
 
 state limits = nil from account.limits()
+state purchaseBlocked = nil from account.config("premium_purchase_blocked")
 state largePhotos = false from settings.get("media.send_large_photos")
 state includeDialogChrome = mediaSendDialog == 1
 state measuresControls = true
@@ -399,7 +400,7 @@ on sendReady() {
             ui.shake("sendButton")
         } else if !sessionSendsSeparateComment() && session.captionLength > sessionCaptionLimit() {
             app.trackMediaStep("blocked:captionLimit")
-            if limits != nil && limits.premium {
+            if limits != nil && limits.premium || purchaseBlocked != false {
                 ui.info(captionTooLongText())
             } else {
                 ui.choose("captionLimitChoice", captionTooLongText(), l10n("Premium.GetPremium.Double"))

@@ -452,7 +452,7 @@ test "the caption limit follows the Premium status" {
 }
 
 test "the same long text is limited as an album caption but sent as a separate comment" {
-    set(limits: ["premium": false, "current": ["captionLength": 1024]])
+    set(limits: ["premium": false, "current": ["captionLength": 1024]], purchaseBlocked: false)
     set(session: ["ready": true, "mode": "media", "totalCount": 2, "mediaCount": 2, "isCollage": true, "captionLength": 1100, "sendMode": "normal", "rows": []])
     tap("sendButton")
     handle("sendResult", args: ["ready", ""])
@@ -837,4 +837,34 @@ test "the badge of a message effect has a name for a screen reader" {
     set(session: ["ready": true, "rows": [], "effectId": "42", "composerHeight": 40])
     expect(element("effectBadge").exists)
     expect(effectBadgeName() == "Add an animation effect")
+}
+
+test "a long caption offers no Premium where it is not sold" {
+    set(limits: ["premium": false, "current": ["captionLength": 1024]], purchaseBlocked: true)
+    set(session: ["ready": true, "mode": "media", "totalCount": 2, "mediaCount": 2, "isCollage": true, "captionLength": 1100, "sendMode": "normal", "rows": []])
+    tap("sendButton")
+    handle("sendResult", args: ["ready", ""])
+    expectCall("ui.choose", count: 0)
+    expectCall("ui.info", count: 1)
+    expectCall("messages.sendAttachments", count: 0)
+}
+
+test "a long caption offers no Premium while the server names no setting" {
+    set(limits: ["premium": false, "current": ["captionLength": 1024]], purchaseBlocked: nil)
+    set(session: ["ready": true, "mode": "media", "totalCount": 2, "mediaCount": 2, "isCollage": true, "captionLength": 1100, "sendMode": "normal", "rows": []])
+    tap("sendButton")
+    handle("sendResult", args: ["ready", ""])
+    expectCall("ui.choose", count: 0)
+    expectCall("ui.info", count: 1)
+    expectCall("messages.sendAttachments", count: 0)
+}
+
+test "a long caption offers Premium where it is sold" {
+    set(limits: ["premium": false, "current": ["captionLength": 1024]], purchaseBlocked: false)
+    set(session: ["ready": true, "mode": "media", "totalCount": 2, "mediaCount": 2, "isCollage": true, "captionLength": 1100, "sendMode": "normal", "rows": []])
+    tap("sendButton")
+    handle("sendResult", args: ["ready", ""])
+    expectCall("ui.choose", count: 1)
+    expectCall("ui.info", count: 0)
+    expectCall("messages.sendAttachments", count: 0)
 }
