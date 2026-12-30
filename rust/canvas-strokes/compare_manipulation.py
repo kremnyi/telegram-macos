@@ -9,7 +9,7 @@ import struct
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-SOURCES = HERE.parents[1] / "packages" / "ImageCanvasUI" / "Sources" / "CanvasMetrics"
+REFERENCE = "c0be09177f:packages/ImageCanvasUI/Sources/CanvasMetrics/CanvasManipulation.swift"
 EXE = ".exe" if os.name == "nt" else ""
 OPERATIONS = ("apply", "edge handles", "resize handles", "tail handle", "outline", "minimum side", "moved",
               "turned", "resized", "magnified", "tail")
@@ -114,8 +114,10 @@ def main():
         rust = directory / "target" / "release" / "examples" / ("manipulation" + EXE)
         (directory / "main.swift").write_text(DRIVER, encoding="utf-8")
         (directory / "Viewport.swift").write_text(VIEWPORT, encoding="utf-8")
+        source = subprocess.run(["git", "show", REFERENCE], cwd=HERE, capture_output=True, check=True).stdout
+        (directory / "CanvasManipulation.swift").write_bytes(source)
         swift = directory / ("reference" + EXE)
-        subprocess.run(["swiftc", "-O", "-wmo", "main.swift", "Viewport.swift", SOURCES / "CanvasManipulation.swift",
+        subprocess.run(["swiftc", "-O", "-wmo", "main.swift", "Viewport.swift", "CanvasManipulation.swift",
                         "-o", swift], cwd=directory, check=True)
         if args.time:
             print("| Operation | Swift | Rust |")

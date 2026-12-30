@@ -407,6 +407,7 @@ TELEGRAM_RUST_ANSWER(telegram_emoji_glyphs_sequences);
 TELEGRAM_RUST_ANSWER(telegram_emoji_panel);
 TELEGRAM_RUST_RAW_FILL(telegram_canvas_strokes_arrow_head);
 TELEGRAM_RUST_RAW_FILL(telegram_canvas_strokes_marker_stamps);
+TELEGRAM_RUST_RAW_FILL(telegram_canvas_strokes_measure);
 TELEGRAM_RUST_RAW_ANSWER(telegram_model_wireframe_build);
 TELEGRAM_RUST_RAW_FILL(telegram_model_wireframe_meta);
 TELEGRAM_RUST_RAW_FILL(telegram_model_wireframe_part);

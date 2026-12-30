@@ -35,7 +35,6 @@ package = Package(
     ] + macPackages,
     targets: [
         .target(name: "CanvasMetrics", dependencies: [.product(name: "TelegramRust", package: "TelegramRust")]),
-        .testTarget(name: "CanvasMetricsTests", dependencies: ["CanvasMetrics"]),
         .target(name: "PhotoEditing", dependencies: [.product(name: "TelegramRust", package: "TelegramRust")]),
         .testTarget(name: "PhotoEditingTests", dependencies: ["PhotoEditing"]),
         .target(
@@ -62,7 +61,6 @@ package = Package(
 } else {
 package = Package(name: "ImageCanvasUI", dependencies: [.package(name: "TelegramRust", path: "../TelegramRust")], targets: [
     .target(name: "CanvasMetrics", dependencies: [.product(name: "TelegramRust", package: "TelegramRust")]),
-    .testTarget(name: "CanvasMetricsTests", dependencies: ["CanvasMetrics"]),
     .target(name: "PhotoEditing", dependencies: [.product(name: "TelegramRust", package: "TelegramRust")]),
     .testTarget(name: "PhotoEditingTests", dependencies: ["PhotoEditing"]),
 ])

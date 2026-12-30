@@ -2,8 +2,11 @@
 
 mod geometry;
 pub mod manipulation;
+mod measure;
+pub mod viewport;
 
 pub use geometry::{CanvasTransform, dense_points, mid_point, normalized_mid};
+pub use measure::measure;
 
 pub type Point = [f64; 2];
 

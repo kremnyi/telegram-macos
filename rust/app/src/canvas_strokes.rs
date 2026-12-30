@@ -1,9 +1,10 @@
 use loom_bridge::border;
-use telegram_canvas_strokes::{Point, arrow_head_by, marker_stamps_each};
+use telegram_canvas_strokes::{Point, arrow_head_by, marker_stamps_each, measure as measured};
 
 border! {
     fill telegram_canvas_strokes_arrow_head = arrow_head;
     fill telegram_canvas_strokes_marker_stamps = marker_stamps;
+    fill telegram_canvas_strokes_measure = measure;
 }
 
 fn read_f64(chunk: &[u8]) -> f64 {
@@ -39,7 +40,10 @@ pub fn arrow_head(_: u64, input: &[u8], output: &mut [u8]) -> bool {
     else {
         return false;
     };
-    for (dst, value) in output.chunks_exact_mut(8).zip([a[0], a[1], b[0], b[1], c[0], c[1]]) {
+    for (dst, value) in output
+        .chunks_exact_mut(8)
+        .zip([a[0], a[1], b[0], b[1], c[0], c[1]])
+    {
         dst.copy_from_slice(&value.to_ne_bytes());
     }
     true
@@ -67,6 +71,23 @@ pub fn marker_stamps(id: u64, input: &[u8], output: &mut [u8]) -> bool {
         return false;
     };
     header.copy_from_slice(&total.to_ne_bytes());
+    true
+}
+
+pub fn measure(operation: u64, input: &[u8], output: &mut [u8]) -> bool {
+    let (values, []) = input.as_chunks::<8>() else {
+        return false;
+    };
+    let values: Vec<f64> = values.iter().map(|value| read_f64(value)).collect();
+    let Some(found) = measured(operation, &values) else {
+        return false;
+    };
+    if output.len() != found.len() * 8 {
+        return false;
+    }
+    for (dst, value) in output.chunks_exact_mut(8).zip(found) {
+        dst.copy_from_slice(&value.to_ne_bytes());
+    }
     true
 }
 
@@ -103,5 +124,19 @@ mod tests {
         assert_eq!(read_f64(&raw[32..40]), 6.25);
         assert!(!marker_stamps(16.0f64.to_bits(), &[0u8; 8], &mut raw));
         assert!(!marker_stamps(16.0f64.to_bits(), &pts, &mut raw[..4]));
+    }
+
+    #[test]
+    fn measure_border_answers_and_validates() {
+        let input: Vec<u8> = [1920.0f64, 1080.0]
+            .iter()
+            .flat_map(|value| value.to_ne_bytes())
+            .collect();
+        let mut out = [0u8; 8];
+        assert!(measure(19, &input, &mut out));
+        assert_eq!(read_f64(&out), 1.0);
+        assert!(!measure(19, &input[..15], &mut out));
+        assert!(!measure(19, &input, &mut out[..4]));
+        assert!(!measure(99, &input, &mut out));
     }
 }
