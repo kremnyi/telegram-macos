@@ -3633,3 +3633,68 @@ test "the backdrop behind the call message composer says Close and closes it" {
     tap("message-overlay-backdrop")
     expect(!element("message-composer").exists)
 }
+
+test "a recording that ended during the question is not stopped again" {
+    fixture("confirm-in-call")
+    tap("recording-dot")
+    set(data: mergeRecord(data, ["isRecording": false]))
+    advance(100)
+    expectCall("calls.stopRecording", count: 0)
+    expectCall("ui.toast", count: 0)
+}
+
+test "a former manager does not get a recording stopped notice" {
+    fixture("confirm-in-call")
+    tap("recording-dot")
+    set(data: mergeRecord(data, ["canManageCall": false]))
+    advance(100)
+    expectCall("ui.toast", count: 0)
+}
+
+test "losing permission during the question keeps the screen picker closed" {
+    fixture("confirm-in-call")
+    tap("screen-btn")
+    set(data: mergeRecord(data, ["mutePermission": false]))
+    advance(100)
+    expectCall("ui.publish", args: [["shareScreencast", false]], count: 0)
+}
+
+test "permission to replace one presenter does not cover another with the same name" {
+    fixture("confirm-in-call")
+    tap("screen-btn")
+    set(data: mergeRecord(data, ["mainVideoMembers": [["peerId": "102", "compactTitle": "Ada", "presentationEndpoint": "other-screen"]]]))
+    advance(100)
+    expectCall("ui.publish", args: [["shareScreencast", false]], count: 0)
+}
+
+test "a reminder answer after the call starts has no announcement" {
+    fixture("scheduled-reply")
+    tap("speak-btn")
+    set(data: mergeRecord(data, ["scheduleTimestamp": nil]))
+    advance(100)
+    expectCall("ui.toast", count: 0)
+}
+
+test "a second tap waits for the reminder answer and a later tap can cancel it" {
+    fixture("scheduled-reply")
+    tap("speak-btn")
+    tap("speak-btn")
+    expectCall("calls.toggleReminder", count: 1)
+    set(data: mergeRecord(data, ["subscribedToScheduled": true]))
+    advance(100)
+    expectCall("ui.toast", count: 1)
+    tap("speak-btn")
+    expectCall("calls.toggleReminder", args: [false], count: 1)
+}
+
+test "a late reminder reply cannot announce success or unlock a retry" {
+    fixture("slow-reminder")
+    tap("speak-btn")
+    advance(30001)
+    expectCall("ui.info", count: 1)
+    tap("speak-btn")
+    advance(15000)
+    expectCall("ui.toast", count: 0)
+    tap("speak-btn")
+    expectCall("calls.toggleReminder", count: 2)
+}

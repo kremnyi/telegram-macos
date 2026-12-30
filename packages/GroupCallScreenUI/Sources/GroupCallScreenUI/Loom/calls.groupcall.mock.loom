@@ -484,3 +484,18 @@ scenario "error" {
 scenario "silent" {
     library("calls.removeParticipant", ["value": nil, "delayMs": 45000])
 }
+
+scenario "confirm-in-call" {
+    state(data: ["mode": "video", "isRecording": true, "canManageCall": true, "mainVideoMembers": [["peerId": "101", "compactTitle": "Ada", "presentationEndpoint": "ada-screen"]]])
+    library("ui.ask", ["delayMs": 100, "value": ["button": "ok", "ok": true]])
+}
+
+scenario "scheduled-reply" {
+    state(data: ["scheduleTimestamp": 1765800083, "clock": 1765800000])
+    library("calls.toggleReminder", ["delayMs": 100, "value": nil])
+}
+
+scenario "slow-reminder" {
+    state(data: ["scheduleTimestamp": 1765800083, "clock": 1765800000])
+    library("calls.toggleReminder", ["delayMs": 45000, "value": nil])
+}
