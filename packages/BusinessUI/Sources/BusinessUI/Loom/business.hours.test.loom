@@ -340,3 +340,31 @@ test "the switch of a day says which day it opens and closes" {
     tap("day.6.switch")
     expect(state("hours").days[6].open)
 }
+
+test "closing Tuesday again leaves no edit even when the closed day remembers a shift" {
+    set(hours: editable(["timezone": "UTC", "intervals": [[0, 1439]]]))
+    tap("day.1")
+    handle("dayOpened", args: [["open": true, "hours": [["id": 0, "from": 540, "to": 1080]]]])
+    expect(changed)
+    tap("day.1.switch")
+    handle("done")
+    expectCall("business.setHours", count: 0)
+    expect(!changed && !hasDraft())
+    tap("day.1.switch")
+    expect(changed && hasDraft())
+    handle("done")
+    expectCall("business.setHours", args: [["timezone": "UTC", "intervals": [[0, 1440], [1980, 2520]]]], count: 1)
+}
+
+test "replacing a shift or splitting it into adjoining shifts leaves the same week" {
+    set(hours: editable(["timezone": "UTC", "intervals": [[0, 1439], [1440, 1980], [2520, 2880]]]))
+    tap("day.1")
+    handle("dayOpened", args: [["open": true, "hours": [["id": 1, "from": 1080, "to": 1440]]]])
+    expect(changed)
+    handle("dayOpened", args: [["open": true, "hours": [["id": 2, "from": 0, "to": 540], ["id": 1, "from": 1080, "to": 1440]]]])
+    expect(!changed)
+    handle("dayOpened", args: [["open": true, "hours": [["id": 2, "from": 0, "to": 300], ["id": 3, "from": 300, "to": 540], ["id": 1, "from": 1080, "to": 1440]]]])
+    expect(!changed)
+    handle("zonePicked", args: ["Asia/Tashkent"])
+    expect(changed)
+}

@@ -55,16 +55,19 @@ func addDay(st, day, i) {
     return !day.open || st.invalid ? st : count(sets) == 0 ? ["invalid": false, "filled": st.filled, "intervals": st.intervals + [[i * 1440, i * 1440 + 1440]]] : reduce(sets, st, (s, r) => addSet(s, r))
 }
 func mergeIntervals(list) = reduce(list, [], (acc, cur) => count(acc) > 0 && last(acc)[1] >= cur[0] ? slice(acc, 0, count(acc) - 1) + [[last(acc)[0], cur[1]]] : acc + [cur])
+func week(days, tz) {
+    let st = reduce(slice(days, 0, 7), ["invalid": false, "filled": [], "intervals": []], (acc, day, i) => addDay(acc, day, i))
+    return st.invalid ? "invalid" : ["timezone": tz, "intervals": mergeIntervals(st.intervals)]
+}
 func schedule() {
     let tz = zoneId()
-    let st = !hours.enabled || tz == "" ? nil : reduce(slice(hours.days, 0, 7), ["invalid": false, "filled": [], "intervals": []], (acc, day, i) => addDay(acc, day, i))
-    return st == nil ? nil : st.invalid ? "invalid" : ["timezone": tz, "intervals": mergeIntervals(st.intervals)]
+    return !hours.enabled || tz == "" ? nil : week(hours.days, tz)
 }
 
 on edited() {
     let value = schedule()
-    let restored = hours.enabled && hours.saved != nil && zoneId() == hours.saved.timezone && hours.days == editable(hours.saved).days
-    changed = !restored && value != hours.saved
+    let restored = value != nil && value != "invalid" && hours.saved != nil && value == week(editable(hours.saved).days, hours.saved.timezone)
+    changed = value != hours.saved && !restored
     if saving != nil { saving = ["loading": saving.loading == true, "enabled": changed] }
 }
 on change(name) {
