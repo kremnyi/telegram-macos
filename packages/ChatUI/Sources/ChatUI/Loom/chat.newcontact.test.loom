@@ -191,3 +191,41 @@ test "a note of only spaces and empty lines is not saved with the contact" {
     handle("primary")
     expectCall("contacts.add", args: [peerId, "Anna", "", phoneNumber(), "", false, []], count: 1)
 }
+
+test "spaces around a name are not an unsaved change, a changed name is" {
+    set(person: ["id": "7", "kind": "user", "firstName": "Nora", "lastName": "Quinn"], initialized: false, note: "")
+    handle("change", args: ["person"])
+    set(firstName: " Nora ", lastName: "Quinn ")
+    expect(!hasDraft())
+    set(firstName: "Norah")
+    expect(hasDraft())
+    set(firstName: "", lastName: "")
+    expect(hasDraft())
+    set(firstName: "Quinn", lastName: "Nora")
+    expect(hasDraft())
+}
+
+test "a name that opens with spaces or without a part is not an unsaved change" {
+    set(person: ["id": "7", "kind": "user", "firstName": " Nora ", "lastName": " Quinn "], initialized: false, note: "")
+    handle("change", args: ["person"])
+    expect(!hasDraft())
+    set(firstName: "Nora", lastName: "Quinn")
+    expect(!hasDraft())
+    set(person: ["id": "7", "kind": "user", "firstName": "", "lastName": "Quinn"], initialized: false, note: "")
+    handle("change", args: ["person"])
+    expect(!hasDraft())
+    set(firstName: "Quinn", lastName: "")
+    expect(!hasDraft())
+    set(lastName: "Lee")
+    expect(hasDraft())
+    set(person: ["id": "7", "kind": "user", "firstName": "Nora"], initialized: false, note: "")
+    handle("change", args: ["person"])
+    expect(!hasDraft())
+    set(person: ["id": "7", "kind": "user"], initialized: false, note: "")
+    handle("change", args: ["person"])
+    expect(!hasDraft())
+    set(firstName: "  ")
+    expect(!hasDraft())
+    set(firstName: "Nora")
+    expect(hasDraft())
+}
