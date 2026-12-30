@@ -31,6 +31,8 @@ state menuPanel = false
 state width = 350
 state offset = 0
 state live = true
+state pictures = [:]
+state arrived = [:]
 state query = ""
 state searchFocused = false
 state category = nil
@@ -241,6 +243,8 @@ on change(name) {
             savedPosition = keepViewport(released.position) ? released.position : nil
             emit("clearScrollPin")
             live = false
+            pictures = [:]
+            arrived = [:]
             stickers.cancelSearch()
             if search != nil {
                 search = ["request": search.request, "loading": true]
@@ -510,19 +514,67 @@ on removePack(packId) {
     }
 }
 
-on willAppear() { stickerPanel.mediaVisibility("willAppear") }
+on willAppear() {
+    emit("showArrived")
+    stickerPanel.mediaVisibility("willAppear")
+}
 on willDisappear() { stickerPanel.mediaVisibility("willDisappear") }
-on hostWillAppear() { stickerPanel.mediaVisibility("hostWillAppear") }
+on hostWillAppear() {
+    emit("showArrived")
+    stickerPanel.mediaVisibility("hostWillAppear")
+}
 on hostWillDisappear() { stickerPanel.mediaVisibility("hostWillDisappear") }
 on prepare() { stickerPanel.mediaVisibility("prepare") }
 
+on stickerReady(cell, source, event) {
+    if event == "load" {
+        arrived[cell] = frameKey(source)
+        after(0.02) { emit("showArrived") }
+    }
+}
+on showArrived() {
+    if count(arrived) > 0 {
+        pictures = mergeRecord(pictures, arrived)
+        arrived = [:]
+    }
+}
+
+on stickerGone(cell) {
+    if pictures[cell] != nil { pictures[cell] = nil }
+}
+on stickerLeft(cell) {
+    if arrived[cell] != nil { arrived[cell] = nil }
+}
+
+func frameKey(source) = startsWith(source, "frames:") ? split(source, ":")[1] : source
+
+component StickerPicture(source, cell) {
+    TintedMedia(name: source, ink: "text")
+        .frame(width: cellSide(), height: cellSide())
+        .accessibility(role: "none")
+        .id(cell)
+}
+
 component StickerCell(section, item, column) {
     let media = cellMedia(section, item)
-    TintedMedia(name: app.rowContent(media, 0, cellSide()) ?? media, ink: "text")
-        .frame(width: cellSide(), height: cellSide())
+    let source = app.rowContent(media, 0, cellSide()) ?? media
+    let cell = section.cellPrefix + item.id
+    ZStack(alignment: .topLeading) {
+        if pictures[cell] == frameKey(source) {
+            StickerPicture(source: source, cell: cell).onDisappear { emit("stickerGone", cell) }
+        } else {
+            let sized = item.w >= 1 && item.h >= 1
+            Rect().fill("#748391@0.2")
+                .frame(width: sized ? cellFitted(item).w : cellSide(), height: sized ? cellFitted(item).h : cellSide())
+                .hitThrough().accessibility(role: "none").id("pending." + cell)
+            StickerPicture(source: source, cell: cell)
+                .onChange { emit("stickerReady", cell, source, newValue.event) }
+                .onDisappear { emit("stickerLeft", cell) }
+        }
+    }.frame(width: cellSide(), height: cellSide())
         .margin(leading: 5 + floor(max(width, 300) * column / gridColumns()) + (item.w >= 1 && item.w >= item.h ? 0 : floor((cellSide() - cellFitted(item).w) / 2)),
                 top: item.h >= 1 && item.h >= item.w ? 0 : floor((cellSide() - cellFitted(item).h) / 2))
-        .id(section.cellPrefix + item.id)
+        .id("press." + cell)
         .accessibility(item.label != "" ? item.label : l10n("VoiceOver.Common.Sticker"), role: "button")
         .pressScale(0.95).pressOpacity(1)
         .onTap { emit("tapCell", section, item) }

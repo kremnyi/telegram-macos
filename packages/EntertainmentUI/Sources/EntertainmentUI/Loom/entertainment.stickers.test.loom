@@ -597,3 +597,65 @@ test "removing a sticker pack is a dangerous row of its menu" {
     handle("tabMenu", args: ["1_7"])
     expectCall("ui.menu", args: ["tabMenuPicked", [["id": "remove", "title": l10n("Emoji.Context.Remove"), "icon": "menu_archive", "destructive": true]]], count: 1)
 }
+
+test "a sticker without its picture keeps a placeholder in the first row, Recent and its pack until it loads" {
+    set(width: 350, canCreate: false, packs: ["saved": [["id": "a", "w": 512, "h": 512, "premium": false]], "recent": [["id": "b", "w": 512, "h": 512, "premium": false]],
+        "installed": [["packId": "p", "title": "Lab", "items": [["id": "c", "w": 512, "h": 512, "premium": false]]]]])
+    expect(element("pending.cell.saved.a").exists && element("pending.cell.recent.b").exists && element("pending.cell.pack.p.c").exists)
+    handle("stickerReady", args: ["cell.recent.b", "stickerPanel:c:recent:b", "failed"])
+    handle("stickerReady", args: ["cell.pack.p.c", "stickerPanel:c:pack.p:c", "loop"])
+    advance(20)
+    expect(element("pending.cell.recent.b").exists && element("pending.cell.pack.p.c").exists)
+    handle("stickerReady", args: ["cell.saved.a", "stickerPanel:c:saved:a", "load"])
+    handle("stickerReady", args: ["cell.recent.b", "stickerPanel:c:recent:b", "load"])
+    expect(element("pending.cell.saved.a").exists && element("pending.cell.recent.b").exists)
+    advance(20)
+    expect(!element("pending.cell.saved.a").exists && !element("pending.cell.recent.b").exists)
+    expect(element("cell.saved.a").exists && element("pending.cell.pack.p.c").exists)
+    set(released: ["active": true, "position": nil])
+    handle("change", args: ["released"])
+    set(released: ["active": false])
+    handle("change", args: ["released"])
+    expect(element("pending.cell.saved.a").exists)
+}
+
+test "a sticker's picture is known by its frame source, not by its play mode" {
+    expect(frameKey("frames:one:loop:tint") == frameKey("frames:one:still:tint"))
+    expect(frameKey("frames:one:loop:tint") != frameKey("frames:two:loop:tint"))
+}
+
+test "a sticker that comes back to the view waits for its picture again" {
+    scenario("packs")
+    set(canCreate: false, packs: ["installed": [["packId": "a", "items": [["id": "s", "premium": false]]], ["packId": "b", "items": [["id": "s", "premium": false]]], ["packId": "c", "items": [["id": "s", "premium": false]]], ["packId": "d", "items": [["id": "s", "premium": false]]], ["packId": "e", "items": [["id": "s", "premium": false]]], ["packId": "f", "items": [["id": "s", "premium": false]]], ["packId": "g", "items": [["id": "s", "premium": false]]], ["packId": "h", "items": [["id": "s", "premium": false]]], ["packId": "i", "items": [["id": "s", "premium": false]]], ["packId": "j", "items": [["id": "s", "premium": false]]], ["packId": "k", "items": [["id": "s", "premium": false]]], ["packId": "l", "items": [["id": "s", "premium": false]]], ["packId": "m", "items": [["id": "s", "premium": false]]], ["packId": "n", "items": [["id": "s", "premium": false]]], ["packId": "o", "items": [["id": "s", "premium": false]]], ["packId": "p", "items": [["id": "s", "premium": false]]], ["packId": "q", "items": [["id": "s", "premium": false]]], ["packId": "r", "items": [["id": "s", "premium": false]]], ["packId": "s", "items": [["id": "s", "premium": false]]], ["packId": "t", "items": [["id": "s", "premium": false]]], ["packId": "u", "items": [["id": "s", "premium": false]]], ["packId": "v", "items": [["id": "s", "premium": false]]], ["packId": "w", "items": [["id": "s", "premium": false]]], ["packId": "x", "items": [["id": "s", "premium": false]]], ["packId": "y", "items": [["id": "s", "premium": false]]], ["packId": "z", "items": [["id": "s", "premium": false]]]]])
+    handle("stickerReady", args: ["cell.pack.a.s", "stickerPanel:c:pack.a:s", "load"])
+    advance(20)
+    expect(element("cell.pack.a.s").exists && !element("pending.cell.pack.a.s").exists)
+    expect(pictures["cell.pack.a.s"] != nil)
+    scroll(2200, id: "grid")
+    expect(!element("cell.pack.a.s").exists && pictures["cell.pack.a.s"] == nil)
+    scroll(to: 0, id: "grid")
+    expect(element("cell.pack.a.s").exists && element("pending.cell.pack.a.s").exists)
+    handle("stickerReady", args: ["cell.pack.a.s", "stickerPanel:c:pack.a:s", "load"])
+    advance(20)
+    expect(element("cell.pack.a.s").exists && !element("pending.cell.pack.a.s").exists)
+}
+
+test "a placeholder has the place of its sticker and leaves taps to it" {
+    set(width: 350, canCreate: false, packs: ["installed": [["packId": "p", "title": "Mixed", "items": [
+        ["id": "wide", "w": 512, "h": 256, "premium": false],
+        ["id": "tall", "w": 256, "h": 512, "premium": false],
+        ["id": "missing", "premium": false]
+    ]]]])
+    expect(element("pending.cell.pack.p.wide").frame.y == element("cell.pack.p.wide").frame.y && element("pending.cell.pack.p.wide").frame.height == 30)
+    expect(element("pending.cell.pack.p.tall").frame.x == element("cell.pack.p.tall").frame.x && element("pending.cell.pack.p.tall").frame.width == 30)
+    expect(element("pending.cell.pack.p.missing").frame == element("cell.pack.p.missing").frame)
+    expect(element("cell.pack.p.tall").frame.x == 90 && element("cell.pack.p.tall").frame.width == 60)
+    tap("press.cell.pack.p.tall")
+    expectCall("stickerPanel.sendSticker", count: 1)
+    handle("stickerReady", args: ["cell.pack.p.tall", "stickerPanel:c:pack.p:tall", "load"])
+    advance(20)
+    expect(!element("pending.cell.pack.p.tall").exists)
+    expect(element("cell.pack.p.tall").frame.x == 90 && element("cell.pack.p.tall").frame.width == 60)
+    tap("press.cell.pack.p.tall")
+    expectCall("stickerPanel.sendSticker", count: 2)
+}
