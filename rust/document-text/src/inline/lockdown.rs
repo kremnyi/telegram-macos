@@ -1,5 +1,5 @@
-use super::{LIMIT, Links, MOST, page::horizontal, unescape};
-use crate::letters::{contains, is_word, utf16_length};
+use super::{LIMIT, MOST, page::horizontal, unescape};
+use crate::letters::{contains, is_silent, is_word, utf16_length};
 use std::borrow::Cow;
 use telegram_characters::canonical;
 
@@ -9,14 +9,18 @@ pub struct Labels<'a> {
     pub image: &'a str,
 }
 
-pub(super) fn sanitize<'a>(input: &'a str, labels: Labels<'_>, links: &mut impl Links) -> Option<Cow<'a, str>> {
-    if labels.image.len() > 4096 || labels.image_with_alt.len() > 4096 {
+pub fn sanitize<'a>(
+    input: &'a str,
+    labels: Labels<'_>,
+    mut host: impl FnMut(&str) -> Option<String>,
+) -> Option<Cow<'a, str>> {
+    if labels.image.len() > 4096 || labels.image_with_alt.len() > 4096 || utf16_length(input.as_bytes()) > LIMIT {
         return None;
     }
     let mut text = Cow::Borrowed(input);
     for marker in ["<", "![", "]("] {
         if text.contains(marker)
-            && let Some(changed) = replace(&text, marker, labels, links)?
+            && let Some(changed) = replace(&text, marker, labels, &mut host)?
         {
             text = Cow::Owned(changed);
         }
@@ -24,14 +28,18 @@ pub(super) fn sanitize<'a>(input: &'a str, labels: Labels<'_>, links: &mut impl 
     Some(text)
 }
 
-fn mask(s: &str) -> Cow<'_, str> {
+pub fn mask(s: &str) -> Cow<'_, str> {
+    mask_backwards(s, s.char_indices().rev())
+}
+
+fn mask_backwards(s: &str, chars: impl Iterator<Item = (usize, char)>) -> Cow<'_, str> {
     let mut next = '\0';
     let mut written = '\0';
     let mut title = false;
     let mut after_quote = false;
     let mut opens: Option<i32> = None;
     let mut bytes = None;
-    for (i, c) in s.char_indices().rev() {
+    for (i, c) in chars {
         let closes = written == ')' || written == '"' && title;
         if c.is_whitespace() {
             opens = closes.then_some(i32::MIN);
@@ -70,6 +78,19 @@ fn mask(s: &str) -> Cow<'_, str> {
     match bytes {
         Some(bytes) => Cow::Owned(String::from_utf8(bytes).unwrap()),
         None => Cow::Borrowed(s),
+    }
+}
+
+#[test]
+fn unclosed_links_take_one_reverse_pass() {
+    for part in ["[a](", "[a](b", "[a](<", "[a](()", "[a](\\>", "[a](b \"", "](", "[a](b\\)", " ", "😀"] {
+        for count in [500, 1000, 2000] {
+            let input = format!("[a]({}", part.repeat(count));
+            let mut visits = 0;
+            let masked = mask_backwards(&input, input.char_indices().rev().inspect(|_| visits += 1));
+            assert_eq!(visits, input.chars().count());
+            assert_eq!(masked.len(), input.len());
+        }
     }
 }
 
@@ -144,7 +165,12 @@ fn has_host(label: &str, host: &str) -> bool {
     contains(name.as_bytes(), host.as_bytes())
 }
 
-fn replace(s: &str, mark: &str, labels: Labels<'_>, links: &mut impl Links) -> Option<Option<String>> {
+fn replace(
+    s: &str,
+    mark: &str,
+    labels: Labels<'_>,
+    host: &mut impl FnMut(&str) -> Option<String>,
+) -> Option<Option<String>> {
     let tag = mark == "<";
     let image = mark == "![";
     let text = if tag { Cow::Borrowed(s) } else { mask(s) };
@@ -178,7 +204,7 @@ fn replace(s: &str, mark: &str, labels: Labels<'_>, links: &mut impl Links) -> O
         let start = i;
         i += rest.chars().next()?.len_utf8();
         let replacement = if tag {
-            if !super::prefix(rest, "<img") || rest[4..].starts_with(is_word) {
+            if !super::prefix(rest, "<img") || rest[4..].starts_with(|c| is_word(c) || is_silent(c)) {
                 continue;
             }
             let Some(n) = rest[4..].find(['<', '>']) else { break };
@@ -205,7 +231,7 @@ fn replace(s: &str, mark: &str, labels: Labels<'_>, links: &mut impl Links) -> O
             let from = s.len() - after.len();
             let label = &s[from..from + n];
             let address_start = s.len() - suffix;
-            let host = links.host(&unescape(&s[address_start..address_start + len]));
+            let host = host(&unescape(&s[address_start..address_start + len]));
             i = s.len() - tail.len();
             if image {
                 let alt = label.trim_matches(horizontal);
