@@ -151,6 +151,7 @@ on clearAllConfirmed() {
     let request = pending
     if request.kind == "all" {
         pending = ["size": 0, "ids": [], "all": false]
+        if selectedBytes() != request.size { return }
         storageUsageScreen.clearAll(request.ids, request.all)
         unselected = []
         if request.size > 0 { ui.toast(clearedText(request.size)) }
@@ -166,6 +167,7 @@ on clearSelectedConfirmed() {
     let request = pending
     if request.kind == "selected" {
         pending = ["size": 0, "ids": [], "all": false]
+        if !data.selecting || data.selectedBytes != request.size { return }
         storageUsageScreen.clearSelected()
         if request.size > 0 { ui.toast(clearedText(request.size)) }
     }

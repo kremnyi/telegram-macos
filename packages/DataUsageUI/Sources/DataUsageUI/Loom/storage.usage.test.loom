@@ -224,3 +224,62 @@ test "a kind of data that is gone is no longer kept as excluded" {
     handle("clearAll")
     expectCall("ui.confirm", args: ["clearAllConfirmed", nil, "Media and documents will stay in the cloud and can be re-downloaded if you need them again.", "Clear Entire Cache"], count: 1)
 }
+
+test "a selection gone during confirmation reports no cleared bytes" {
+    set(data: [...data, "editing": true, "selecting": true, "selectedBytes": 4096])
+    handle("clearSelected")
+    set(data: [...data, "selecting": false, "selectedBytes": 0])
+    handle("clearSelectedConfirmed")
+    expectCall("ui.toast", count: 0)
+    expectCall("storageUsageScreen.clearSelected", count: 0)
+}
+
+test "a smaller selection needs fresh confirmation" {
+    set(data: [...data, "editing": true, "selecting": true, "selectedBytes": 4096])
+    handle("clearSelected")
+    set(data: [...data, "selectedBytes": 1024])
+    handle("clearSelectedConfirmed")
+    expectCall("storageUsageScreen.clearSelected", count: 0)
+}
+
+test "an emptied cache does not report its old size as cleared" {
+    set(data: [...data, "ready": true, "hasStats": true, "total": 4096, "categories": [["id": "photos", "bytes": 4096]]])
+    handle("clearAll")
+    set(data: [...data, "total": 0, "categories": []])
+    handle("clearAllConfirmed")
+    expectCall("ui.toast", count: 0)
+    expectCall("storageUsageScreen.clearAll", count: 0)
+}
+
+test "a changed amount consumes the confirmation even if the old size returns" {
+    set(data: [...data, "editing": true, "selecting": true, "selectedBytes": 4096])
+    handle("clearSelected")
+    set(data: [...data, "selectedBytes": 8192])
+    handle("clearSelectedConfirmed")
+    set(data: [...data, "selectedBytes": 4096])
+    handle("clearSelectedConfirmed")
+    expectCall("ui.confirm", count: 1)
+    expectCall("storageUsageScreen.clearSelected", count: 0)
+    expectCall("ui.toast", count: 0)
+    handle("clearSelected")
+    handle("clearSelectedConfirmed")
+    handle("clearSelectedConfirmed")
+    expectCall("storageUsageScreen.clearSelected", count: 1)
+    expectCall("ui.toast", count: 1)
+}
+
+test "a changed category size requires a fresh tap and unchanged confirmation clears once" {
+    set(data: [...data, "ready": true, "hasStats": true, "total": 4096, "categories": [["id": "photos", "bytes": 4096]]])
+    handle("clearAll")
+    set(data: [...data, "total": 1024, "categories": [["id": "photos", "bytes": 1024]]])
+    handle("clearAllConfirmed")
+    handle("clearAllConfirmed")
+    expectCall("ui.confirm", count: 1)
+    expectCall("storageUsageScreen.clearAll", count: 0)
+    expectCall("ui.toast", count: 0)
+    handle("clearAll")
+    handle("clearAllConfirmed")
+    handle("clearAllConfirmed")
+    expectCall("storageUsageScreen.clearAll", args: [["photos"], true], count: 1)
+    expectCall("ui.toast", count: 1)
+}
