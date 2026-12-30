@@ -11,6 +11,7 @@ import exceptions from "./notification.exceptions.loom"
 import tones from "./notification.tones.loom"
 import dates from "telegram:dates"
 import notifications
+import store
 import ui
 import "./settings.peer-title.shared.loom"
 
@@ -19,7 +20,7 @@ state category = "privateChats"
 state focus = ""
 state settings = ["ready": false, "loaded": false, "enabled": true, "storyMute": "default", "displayPreviews": true, "hideSender": "default", "exceptions": [], "automatic": []] from notifications.category(category)
 state appSounds = ["cloud": nil] from notifications.sounds(["kind": "app"])
-state previousTone = "default"
+state previousTone = "default" from store.watch("previousTone." + category, "default")
 state me = nil from account.me()
 state barTitle = ""
 state menuId = ""
@@ -71,11 +72,19 @@ func storyItems(e) = [
 func messageItems(e) = [mutedNow(e) ? ["title": l10n("ChatList.Context.Unmute"), "id": "unmute", "icon": "menu_unmuted"] : ["title": l10n("ChatList.Context.Mute"), "icon": "menu_mute", "items": muteItems()], ["title": menuHidesContent ? l10n("NotificationSettings.Exceptions.HidePreview") : l10n("NotificationSettings.Exceptions.ShowPreview"), "id": "previews", "icon": "menu_eye"]]
 func exceptionMenu(e) = (stories ? storyItems(e) : messageItems(e)) + [["title": l10n("NotificationSettings.Category.Sound"), "id": "sound", "icon": "menu_music"]] + (e.automatic ? [] : [["separator": true], ["title": l10n("NotificationSettings.Exceptions.Remove"), "id": "remove", "destructive": true, "icon": "menu_delete"]])
 
+func rememberTone() {
+    if separateSound() && settings.tone != nil && settings.tone != "none" && settings.tone != previousTone {
+        previousTone = settings.tone
+        store.set("previousTone." + category, previousTone)
+    }
+}
+
 on change(name) {
+    if name == "settings" || name == "previousTone" { rememberTone() }
     if name == "settings" && settings.category != nil { barTitle = categoryTitle(settings.category) }
 }
 
-on appear() { if focus != "" { ui.reveal(focus) } }
+on appeared() { if focus != "" { ui.reveal(focus) } }
 
 on menu(id) {
     let e = find(rows(), r => r.id == id)
@@ -137,7 +146,7 @@ on deleteAll() {
 on toggle(id) {
     if id == "enabled" { notifications.toggleCategory(category) }
     if id == "audible" && separateSound() && settings.enabled {
-        if settings.tone != "none" { previousTone = settings.tone }
+        rememberTone()
         notifications.setTone(["kind": "category", "category": category], settings.tone == "none" ? previousTone : "none")
     }
     if id == "important" { notifications.toggleImportant(category) }

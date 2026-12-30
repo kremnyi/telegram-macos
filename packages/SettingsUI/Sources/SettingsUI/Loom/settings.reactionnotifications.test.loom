@@ -64,3 +64,10 @@ test "a saved reaction tone uses its own file even if the device tone differs" {
     set(settings: [...settings, "sound": "default"])
     expect(soundTitle() == "Default (Device)")
 }
+
+test "a link reveals its reactions row once the page is on screen" {
+    set(focus: "sound")
+    expectCall("ui.reveal", count: 0)
+    handle("appeared")
+    expectCall("ui.reveal", args: ["sound"], count: 1)
+}

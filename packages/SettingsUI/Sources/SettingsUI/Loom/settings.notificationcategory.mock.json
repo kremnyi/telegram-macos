@@ -9,6 +9,7 @@
       "automatic": []}
   },
   "scenarios": {
+    "rememberedTone": {"state": {"category": "groupChats", "settings": {"ready": true, "loaded": true, "category": "groupChats", "enabled": true, "displayPreviews": true, "tone": "none", "appTone": "modern.1", "now": 1000, "exceptions": []}}, "libraries": {"store.watch": "modern.2"}},
     "off": {"state": {"settings": {"ready": true, "loaded": true, "enabled": false, "storyMute": "default", "displayPreviews": false, "hideSender": "default", "tone": "modern.2", "appTone": "modern.1", "defaultCloud": "", "file": null, "now": 1000, "exceptions": [], "automatic": []}}},
     "loading": {"theme": "dark", "state": {"settings": {"ready": true, "loaded": false, "enabled": true, "storyMute": "default", "displayPreviews": true, "hideSender": "default", "tone": "default", "appTone": "modern.1", "defaultCloud": "", "file": null, "now": 1000, "exceptions": [], "automatic": []}}},
     "notready": {"state": {"settings": {"ready": false, "loaded": false, "enabled": true, "storyMute": "default", "displayPreviews": true, "hideSender": "default", "exceptions": [], "automatic": []}}},

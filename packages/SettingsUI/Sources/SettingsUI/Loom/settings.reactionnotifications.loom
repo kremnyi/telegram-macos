@@ -13,7 +13,7 @@ state previousAudience = "contacts" from store.watch("previousAudience", "contac
 state appSounds = ["cloud": nil] from notifications.sounds(["kind": "app"])
 state focus = ""
 
-on appear() { if focus != "" { ui.reveal(focus) } }
+on appeared() { if focus != "" { ui.reveal(focus) } }
 func soundTitle() = tones.categoryTitle(settings.sound, settings.soundLegacy, settings, appSounds.cloud)
 func fromItem(id, key) = ["title": l10n(key), "id": id, "checked": settings.messages == id]
 func fromMenu() = [fromItem("everyone", "NotificationSettings.Reactions.Everyone"), fromItem("contacts", "NotificationSettings.Reactions.Contacts")]
