@@ -15,8 +15,10 @@ import chats
 import community
 import previews from "telegram:preview"
 import navigate
+import time
 import ui
 import counts from "telegram:counts"
+import "telegram:refusals"
 
 state communityId = ""
 state community = nil from community.view(communityId)
@@ -48,7 +50,10 @@ on change(name) {
 on toggle(id) {
     if id == "collapse" && community.title != nil {
         collapsing = true
-        try { await community.setCollapsed(communityId, !community.collapsed) } catch e { emit("communityViewFailed") }
+        try {
+            let late = await race(community.setCollapsed(communityId, !community.collapsed), time.sleep(saveReplyTimeout))
+            if late != nil { emit("communityViewUnanswered") }
+        } catch e { emit("communityViewFailed") }
         collapsing = false
     }
 }
@@ -107,7 +112,7 @@ on chatMenu(choice) {
         } else if choice[0] == "mute" && section(chat) == "joined" {
             chats.mute(id, choice[2])
         } else if choice[0] == "visibility" && community.admin {
-            try { await community.setLink(communityId, id, choice[2]) } catch e { emit("communityViewFailed") }
+            await setLink(id, choice[2])
         } else if choice[0] == "remove" && community.admin {
             removal = id
             ui.confirm("removeConfirmed", nil, l10n("CommunityView.RemoveChatConfirm"), l10n("CommunityView.Remove"))
@@ -119,8 +124,20 @@ on removeConfirmed() {
     let id = removal
     removal = ""
     if id != nil && community.admin && any(community.chats, chat => chat.id == id && section(chat) != "requestable") {
-        try { await community.setLink(communityId, id, nil) } catch e { emit("communityViewFailed") }
+        await setLink(id, nil)
     }
+}
+
+async func setLink(id, visible) {
+    try {
+        let late = await race(community.setLink(communityId, id, visible), time.sleep(saveReplyTimeout))
+        if late != nil { emit("communityViewUnanswered") }
+    } catch e { emit("communityViewFailed") }
+}
+
+on communityViewUnanswered() {
+    community.refresh(communityId)
+    emit("communityViewFailed")
 }
 
 on communityViewFailed() { ui.info(l10n("CommunityView.SomethingWentWrong")) }

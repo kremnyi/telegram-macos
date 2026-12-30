@@ -49,3 +49,47 @@ test "pending requests of a community have a thousands separator" {
     set(communityId: "9", community: ["title": "Community", "admin": true, "collapsed": false, "chats": [], "pending": 1234])
     expect(contains(element("requests").text, formatNumber(1234)) && count(formatNumber(1234)) > 4)
 }
+
+test "Show as One Chat that gets no answer can be tried again after 30 seconds" {
+    scenario("silent")
+    set(communityId: "9", community: ["title": "Community", "admin": true, "collapsed": false, "chats": []])
+    tap("collapse")
+    advance(29999)
+    expect(collapsing)
+    advance(1)
+    expect(!collapsing)
+    expectCall("ui.info", args: ["Something went wrong."], count: 1)
+    expectCall("community.refresh", args: ["9"], count: 1)
+    tap("collapse")
+    expectCall("community.setCollapsed", args: ["9", true], count: 2)
+    advance(1000)
+    expect(!collapsing)
+    advance(20000)
+    expectCall("ui.info", count: 1)
+}
+
+test "hiding a chat that gets no answer says so after 30 seconds" {
+    scenario("silent")
+    set(communityId: "9", community: ["title": "Community", "admin": true, "chats": [["id": "42", "title": "Team", "participation": 0, "visible": true]]])
+    handle("chatMenu", args: [["visibility", "42", false]])
+    advance(29999)
+    expectCall("ui.info", count: 0)
+    advance(1)
+    expectCall("ui.info", count: 1)
+    expectCall("community.refresh", args: ["9"], count: 1)
+    handle("chatMenu", args: [["visibility", "42", false]])
+    advance(31000)
+    expectCall("community.setLink", args: ["9", "42", false], count: 2)
+    expectCall("ui.info", count: 1)
+}
+
+test "removing a chat that gets no answer says so after 30 seconds" {
+    scenario("silent")
+    set(communityId: "9", community: ["title": "Community", "admin": true, "chats": [["id": "42", "title": "Team", "participation": 0, "visible": true]]])
+    handle("chatMenu", args: [["remove", "42"]])
+    handle("removeConfirmed")
+    advance(30000)
+    expectCall("community.setLink", args: ["9", "42", nil], count: 1)
+    expectCall("ui.info", count: 1)
+    expectCall("community.refresh", args: ["9"], count: 1)
+}

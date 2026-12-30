@@ -134,3 +134,48 @@ test "the community name is locked while it is being saved" {
     set(saving: true)
     expect(element("title").disabled)
 }
+
+test "removing a chat that gets no answer can be tried again after 30 seconds" {
+    scenario("silent")
+    set(communityId: "9")
+    handle("chatMenu", args: ["2"])
+    handle("removeConfirmed")
+    advance(29999)
+    expect(removing == ["2"])
+    expectCall("ui.info", count: 0)
+    advance(1)
+    expect(count(removing) == 0)
+    expectCall("ui.info", args: ["Something went wrong."], count: 1)
+    expectCall("community.refresh", args: ["9"], count: 1)
+    handle("chatMenu", args: ["2"])
+    handle("removeConfirmed")
+    expectCall("community.setLink", args: ["9", "2", nil], count: 2)
+    advance(1000)
+    expect(count(removing) == 0)
+    advance(20000)
+    expectCall("ui.info", count: 1)
+    expectCall("community.refresh", count: 1)
+}
+
+test "the photo row picks a photo, but not while one is being uploaded" {
+    handle("open", args: ["photo_row"])
+    expectCall("community.pickPhoto", count: 1)
+    set(data: ["community": ["id": "9", "title": "Makers", "photoCount": 1, "isCreator": true], "cached": nil, "upload": ["progress": 0.4], "limit": 100])
+    handle("open", args: ["photo_row"])
+    expectCall("community.pickPhoto", count: 1)
+    expectCall("community.cancelPhotoUpload", count: 0)
+    handle("open", args: ["photo"])
+    expectCall("community.cancelPhotoUpload", count: 1)
+}
+
+test "who can add chats is locked while the community is being deleted" {
+    scenario("silent")
+    tap("mode_admins")
+    expect(adminsOnly)
+    handle("deleteConfirmed")
+    tap("mode_all")
+    expect(adminsOnly)
+    advance(30000)
+    tap("mode_all")
+    expect(!adminsOnly)
+}
