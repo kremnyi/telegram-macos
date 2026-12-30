@@ -6,6 +6,7 @@ import names from "telegram:names"
 import searchField from "telegram:searchfield"
 import newsSettings
 import ui
+import "telegram:refusals"
 import "./news.settings.parts.loom"
 
 state selected = []
@@ -14,6 +15,7 @@ state excluded = []
 state picked = nil
 state settings = nil from newsSettings.state()
 state revision = 0
+state earlierPicks = []
 state query = ""
 state mark = nil
 
@@ -24,13 +26,20 @@ func chosen() = filter(picked ?? selected, code => !contains(excluded, code))
 on change(slot) {
     if slot == "settings" && multiple && settings != nil {
         let target = newsSettingsLanguage(settings)
-        if (target ?? "") != (excluded[0] ?? "") {
+        let changedTarget = (target ?? "") != (excluded[0] ?? "")
+        let incoming = newsSettingsExceptions(settings) ?? []
+        // A previous save can reach the settings stream while the next one is pending.
+        let olderSave = picked != nil && incoming != picked && contains(earlierPicks, incoming)
+        if changedTarget || (incoming != selected && !olderSave) {
             revision = revision + 1
             picked = nil
+            earlierPicks = []
+        }
+        if changedTarget {
             excluded = (target ?? "") == "" ? [] : [target]
             if count(excluded) == 0 { ui.done() }
         }
-        selected = newsSettingsExceptions(settings) ?? []
+        selected = incoming
     }
 }
 
@@ -51,14 +60,27 @@ on save(codes) {
     revision = revision + 1
     let request = revision
     let next = filter(codes, code => !contains(excluded, code))
+    if picked != nil { earlierPicks = earlierPicks + [picked] }
     picked = next
+    let limit = after(saveReplyTimeout / 1000) {
+        if request == revision {
+            // The write can still reach settings after the user retries.
+            if !contains(earlierPicks, next) { earlierPicks = earlierPicks + [next] }
+            picked = nil
+            ui.info(refusal("timeout"))
+        }
+    }
     try {
         await newsSettings.setTranslation(target, next)
         if request == revision { selected = next }
     } catch err {
-        if request == revision && err != "cancelled" { ui.info(l10n("UnknownError")) }
+        if request == revision && picked != nil && err != "cancelled" { ui.info(l10n("UnknownError")) }
     }
-    if request == revision { picked = nil }
+    limit.cancel()
+    if request == revision {
+        picked = nil
+        earlierPicks = []
+    }
 }
 
 func rows() = map(languages(), l => ["id": "lang_\(l.code)", "title": l.title, "code": l.code, "check": contains(chosen(), l.code)])

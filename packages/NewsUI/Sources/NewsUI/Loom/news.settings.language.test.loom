@@ -123,3 +123,97 @@ test "a language is found when its name is typed without accents" {
     key("return")
     expectCall("ui.done", args: [["fr"]], count: 1)
 }
+
+test "an unanswered exception rolls back and a late success still counts" {
+    scenario("slow")
+    tap("lang_es")
+    advance(29999)
+    expect(chosen() == ["de", "es"])
+    advance(1)
+    expect(chosen() == ["de"])
+    expectCall("ui.info", args: ["Please check your internet connection and try again."], count: 1)
+    advance(15000)
+    expect(chosen() == ["de", "es"])
+}
+
+test "a newer exception list for the same target survives a delayed save" {
+    scenario("slow")
+    tap("lang_es")
+    set(settings: ["forYouTranslateToLanguage": "en", "forYouDoNotTranslateLanguages": ["fr"]])
+    handle("change", args: ["settings"])
+    expect(chosen() == ["fr"])
+    advance(45000)
+    expect(chosen() == ["fr"])
+    expectCall("ui.info", count: 0)
+}
+
+test "changing the target retires the previous save and its timeout" {
+    scenario("slow")
+    tap("lang_es")
+    set(settings: ["forYouTranslateToLanguage": "de", "forYouDoNotTranslateLanguages": ["it"]])
+    handle("change", args: ["settings"])
+    advance(45000)
+    expect(chosen() == ["it"] && !element("lang_de").exists)
+    expectCall("ui.info", count: 0)
+}
+
+test "a cancelled save rolls back without a warning" {
+    scenario("cancelled")
+    tap("lang_es")
+    advance(30000)
+    expect(chosen() == ["de"])
+    expectCall("ui.info", count: 0)
+}
+
+test "the first exception update and reply cannot drop a second choice" {
+    scenario("overlap")
+    tap("lang_es")
+    tap("lang_fr")
+    set(settings: ["forYouTranslateToLanguage": "en", "forYouDoNotTranslateLanguages": ["de", "es"]])
+    handle("change", args: ["settings"])
+    expect(chosen() == ["de", "es", "fr"])
+    advance(2000)
+    expect(chosen() == ["de", "es", "fr"])
+    expectCall("ui.info", count: 0)
+}
+
+test "an unrelated settings update does not cancel a save or its retry" {
+    scenario("slow")
+    tap("lang_es")
+    set(settings: ["forYouTranslateToLanguage": "en", "forYouDoNotTranslateLanguages": ["de"], "excludeArchive": true])
+    handle("change", args: ["settings"])
+    expect(chosen() == ["de", "es"])
+    advance(30000)
+    tap("lang_fr")
+    expectCall("newsSettings.setTranslation", args: ["en", ["de", "fr"]], count: 1)
+    advance(15000)
+    expect(chosen() == ["de", "fr"] && selected == ["de"])
+}
+
+test "a timed out save reaching settings does not replace a pending retry" {
+    scenario("slow")
+    tap("lang_es")
+    advance(30000)
+    tap("lang_fr")
+    advance(15000)
+    set(settings: ["forYouTranslateToLanguage": "en", "forYouDoNotTranslateLanguages": ["de", "es"]])
+    handle("change", args: ["settings"])
+    expect(chosen() == ["de", "fr"])
+    set(settings: ["forYouTranslateToLanguage": "en", "forYouDoNotTranslateLanguages": ["de", "fr"]])
+    handle("change", args: ["settings"])
+    advance(30000)
+    expect(chosen() == ["de", "fr"])
+    expectCall("ui.info", count: 1)
+}
+
+test "a different settings change during a retry supersedes both saves" {
+    scenario("slow")
+    tap("lang_es")
+    advance(30000)
+    tap("lang_fr")
+    set(settings: ["forYouTranslateToLanguage": "en", "forYouDoNotTranslateLanguages": ["it"]])
+    handle("change", args: ["settings"])
+    advance(45000)
+    expect(chosen() == ["it"])
+    expectCall("ui.info", count: 1)
+}

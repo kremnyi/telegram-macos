@@ -11,6 +11,18 @@
       "width": 280, "height": 420,
       "state": {"multiple": true, "selected": ["de"], "excluded": ["en", "fr", "it"]}
     },
+    "slow": {
+      "state": {"multiple": true, "selected": ["de"], "excluded": ["en"]},
+      "libraries": {"newsSettings.setTranslation": {"delayMs": 45000, "value": null}}
+    },
+    "overlap": {
+      "state": {"multiple": true, "selected": ["de"], "excluded": ["en"]},
+      "libraries": {"newsSettings.setTranslation": {"sequence": [{"delayMs": 2000, "value": null}, {"delayMs": 500, "value": null}]}}
+    },
+    "cancelled": {
+      "state": {"multiple": true, "selected": ["de"], "excluded": ["en"]},
+      "libraries": {"newsSettings.setTranslation": {"error": "cancelled"}}
+    },
     "refused": {
       "state": {"multiple": true, "selected": ["de"], "excluded": ["en"]},
       "libraries": {"newsSettings.setTranslation": {"error": "failed"}}
