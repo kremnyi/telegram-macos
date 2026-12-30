@@ -59,3 +59,29 @@ test "the time field has a name beside the date" {
     expect(element("day").exists && element("time.picker").exists)
     expect(timeFieldName() == "Time")
 }
+
+test "Mute Until stays open when February 29 at 23:59 expires across midnight" {
+    scenario("afterMidnight")
+    set(day: ["start": 1709164800, "title": "Today"], moment: 1709251140)
+    handle("primary")
+    expectCall("ui.shakeWhole", args: ["time"], count: 1)
+    expectCall("ui.done", count: 0)
+    set(day: ["start": 1709251200, "title": "Today"], moment: 1709251320)
+    handle("primary")
+    expectCall("ui.done", args: [["date": 1709251320, "period": nil]], count: 1)
+}
+
+test "Mute Until needs time left even at the exact selected second" {
+    scenario("afterMidnight")
+    set(day: ["start": 1709251200, "title": "Today"], moment: 1709251260)
+    handle("primary")
+    expectCall("ui.shakeWhole", args: ["time"], count: 1)
+    expectCall("ui.done", count: 0)
+}
+
+test "an existing date from a previous day can still be confirmed" {
+    scenario("afterMidnight")
+    set(start: 1709251140, day: ["start": 1709164800, "title": "February 29"], moment: 1709251140)
+    handle("primary")
+    expectCall("ui.done", args: [["date": 1709251140, "period": nil]], count: 1)
+}
