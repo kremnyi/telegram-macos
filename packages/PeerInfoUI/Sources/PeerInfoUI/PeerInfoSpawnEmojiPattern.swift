@@ -17,7 +17,7 @@ final class PeerInfoSpawnEmojiPattern {
     }()
     private static let motion = LoomKeyframePlayer(document: document)
     private static let layout = Atomic(value: LoomLayoutPlan(document: document))
-    private var shown: (fileId: Int64, color: PlatformColor, still: Bool)?
+    private var shown: (fileId: Int64, color: PlatformColor)?
     private let resolve = MetaDisposable()
     private var registration: EmojiFrameRegistration?
     private var frames: EmojiFirstFrameRequest?
@@ -44,22 +44,21 @@ final class PeerInfoSpawnEmojiPattern {
     func set(fileId: Int64, color: PlatformColor, context: any AccountContextProtocol, animated: Bool) {
         let color: PlatformColor = prepare().layoutName("tint") == "black" ? .black : color
         self.patternColor = color
-        let still = context.isLite(.emoji) || Platform.current.accessibility.reduceMotion
-        if shown?.fileId != fileId || shown?.color != color || shown?.still != still {
-            shown = (fileId, color, still)
+        if shown?.fileId != fileId || shown?.color != color {
+            shown = (fileId, color)
             frames = nil
             let file = context.engine.stickers.resolveInlineStickers(fileIds: [fileId]) |> map { $0[fileId] } |> deliverOnMainQueue
             resolve.set(file.start(next: { [weak self] file in
-                if let file { self?.play(file, color: color, context: context, still: still) }
+                if let file { self?.draw(file, color: color, context: context) }
             }))
         }
         updateLayout(size: size, animated: animated)
     }
 
-    private func play(_ file: TelegramMediaFile, color: PlatformColor, context: any AccountContextProtocol, still: Bool) {
+    private func draw(_ file: TelegramMediaFile, color: PlatformColor, context: any AccountContextProtocol) {
         let paint = file.paintToText ? color : isDefaultStatusesPackId(file.emojiReference) ? theme.colors.accent : nil
         registration = EmojiFrames.register(file: file, context: context)
-        frames = registration.flatMap { EmojiFrames.firstFrame(key: $0.key, size: CGSize(width: 64, height: 64), repeats: !still) { [weak self] image in
+        frames = registration.flatMap { EmojiFrames.firstFrame(key: $0.key, size: CGSize(width: 64, height: 64)) { [weak self] image in
             guard let image else { return }
             let picture = paint.map { LoomImageTransform.tinted(image, color: $0.cgColor, space: LoomRasterSpace.sRGB) } ?? image
             DispatchQueue.main.async {
