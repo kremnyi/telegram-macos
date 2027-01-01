@@ -110,8 +110,8 @@ public final class LoomAnimatedEmoji: LoomHostedArtwork {
         sticker.isPlayable = false
     }
 
-    public convenience init(_ sticker: InlineStickerItemLayer, respectsLiteMode: Bool = true) {
-        self.init(sticker) { !respectsLiteMode || !isLite(.emoji) }
+    public convenience init(_ sticker: InlineStickerItemLayer) {
+        self.init(sticker) { !isLite(.emoji) }
     }
 
     private convenience init(emoji: TextInputTextCustomEmojiAttribute, size: CGSize, tint: LoomColor, context: any AccountContextProtocol,
@@ -124,21 +124,6 @@ public final class LoomAnimatedEmoji: LoomHostedArtwork {
         guard let fileId = Int64(id), size.width > 0, size.height > 0 else { return nil }
         return LoomAnimatedEmoji(emoji: .init(fileId: fileId, file: nil, emoji: ""), size: size, tint: tint, context: context,
                                  policy: animated ? .loop : .framesCount(1)) { !isLite(.emoji) }
-    }
-
-    public static func still(fileId: Int64, file: TelegramMediaFile?, size: CGSize, tint: LoomColor, context: any AccountContextProtocol) -> LoomAnimatedEmoji {
-        let color = PlatformColor(tint)
-        if let file, file.fileId.id == fileId {
-            return LoomAnimatedEmoji(InlineStickerItemLayer(account: context.account, file: file, size: size, playPolicy: .framesCount(1), textColor: color), respectsLiteMode: false)
-        }
-        return LoomAnimatedEmoji(InlineStickerItemLayer(account: context.account, inlinePacksContext: context.inlinePacksContext, emoji: .init(fileId: fileId, file: nil, emoji: clown), size: size, playPolicy: .framesCount(1), textColor: color), respectsLiteMode: false)
-    }
-
-    public static func make(_ item: InlineStickerItem, size: CGSize, tint: LoomColor, context: any AccountContextProtocol) -> LoomAnimatedEmoji? {
-        guard let emoji = item.customEmojiAttribute, size.width > 0, size.height > 0 else { return nil }
-        return LoomAnimatedEmoji(emoji: emoji, size: size, tint: tint, context: context, policy: item.playPolicy ?? .loop) {
-            [weak context] in context?.isLite(.emoji) == false
-        }
     }
 
     public override func playbackChanged() { sticker.isPlayable = isPlayable && canPlay() }
