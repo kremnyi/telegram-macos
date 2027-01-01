@@ -120,37 +120,6 @@ public extension HostProvider {
         let token = NotificationCenter.default.observe(LoomHostView.frameDidChangeNotification, of: host, changed)
         return { NotificationCenter.default.removeObserver(token) }
     }
-
-    func mountFilling(_ layer: LoomHostLayer, in slot: LoomHostLayer) -> SimpleLayer {
-        let container = SimpleLayer()
-        guard let mounted = layer.drawn, let place = slot.drawn else { return container }
-        container.frame = place.bounds
-        place.addSublayer(container)
-        container.addSublayer(mounted)
-        let end = container.bounds, size = mounted.bounds.size
-        mounted.position = CGPoint(x: end.minX + end.width * mounted.anchorPoint.x, y: end.minY + end.height * mounted.anchorPoint.y)
-        if size.width > 0, size.height > 0 { mounted.setAffineTransform(.init(scaleX: end.width / size.width, y: end.height / size.height)) }
-        return container
-    }
-
-    func frameOnScreen(_ layer: LoomHostLayer, in host: LoomHost) -> CGRect? {
-        guard let view = host as? PlatformHost, let window = view.hostWindow else { return nil }
-        #if os(macOS) && !LOOM_PORTABLE
-        guard let shown = layer.appKitLayer, let root = host.appKitView?.layer else { return nil }
-        return window.convertToScreen(view.rect(LoomLayerSnapshot.frame(of: shown, relativeTo: root), toHost: nil))
-        #else
-        guard var top = layer as? SimpleLayer else { return nil }
-        var frame = top.shownFrame
-        while let parent = top.superlayer {
-            let shown = parent.shownFrame, scale = parent.shownScale
-            frame = CGRect(x: shown.minX + (frame.minX - parent.bounds.minX) * scale.width, y: shown.minY + (frame.minY - parent.bounds.minY) * scale.height,
-                           width: frame.width * scale.width, height: frame.height * scale.height)
-            top = parent
-        }
-        guard let owner = top.hostView, owner.hostWindow === window else { return nil }
-        return window.convertToScreen(owner.rect(frame, toHost: nil))
-        #endif
-    }
 }
 
 private final class PageClipMask: SimpleLayer {}
