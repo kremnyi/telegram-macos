@@ -1,4 +1,4 @@
-import TelegramCore
+@_spi(Testing) import TelegramCore
 import SwiftSignalKit
 import Foundation
 import InAppSettings
@@ -244,6 +244,24 @@ public final class Reactions {
             current.focusIntentStatusEnabled = false
             return current
         }).startStandalone()
+        #if DEBUG || SAMPLE_ACCOUNT
+        if let user = peer as? TelegramUser {
+            let engine = self.engine
+            func reply(_ id: Int64?) -> Signal<Never, NoError> {
+                engine.messages.debugApplySampleUpdates { transaction in
+                    transaction.updatePeersInternal([user.withUpdatedEmojiStatus(id.map { PeerEmojiStatus(content: .emoji(fileId: $0), expirationDate: nil) })], update: { _, updated in updated })
+                }
+            }
+            let next = (ProcessInfo.processInfo.environment["TG_STATUS_NEXT"] ?? "").split(separator: ":")
+            if !shouldClear, next.count == 2, let id = Int64(String(next[0])), let delay = Double(String(next[1])) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [_interactiveStatus] in
+                    _ = _interactiveStatus.swap(.init(fileId: id, rect: fromRect))
+                    _ = reply(id).start()
+                }
+            }
+            return reply(shouldClear ? nil : file.fileId.id) |> castError(Void.self)
+        }
+        #endif
         let request = starGift.flatMap { shouldClear ? nil : engine.accountData.setStarGiftStatusWithResult(starGift: $0, expirationDate: expiryDate) }
             ?? engine.accountData.setEmojiStatusWithResult(file: shouldClear ? nil : file, expirationDate: shouldClear ? nil : expiryDate)
         return request |> mapError { [_interactiveStatus] _ in _ = _interactiveStatus.swap(nil) }
