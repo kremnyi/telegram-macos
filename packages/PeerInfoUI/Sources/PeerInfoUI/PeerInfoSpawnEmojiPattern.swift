@@ -22,16 +22,13 @@ final class PeerInfoSpawnEmojiPattern {
     private var registration: EmojiFrameRegistration?
     private var frames: EmojiFirstFrameRequest?
     private var picture: LoomPixelImage?
-
     let patternLayer = SimpleLayer()
 
     private var avatarPatternContentLayers:[SimpleLayer] = []
     private var patternColor: PlatformColor = .clear
-
     var alphaOverride: CGFloat? = nil
     var patternCenter: CGPoint?
     var size: CGSize
-
     var darkensCover: Bool = false
 
     init(size: CGSize) {
@@ -62,11 +59,12 @@ final class PeerInfoSpawnEmojiPattern {
     private func play(_ file: TelegramMediaFile, color: PlatformColor, context: any AccountContextProtocol, still: Bool) {
         let paint = file.paintToText ? color : isDefaultStatusesPackId(file.emojiReference) ? theme.colors.accent : nil
         registration = EmojiFrames.register(file: file, context: context)
-        frames = registration.flatMap { EmojiFrames.loop(key: $0.key, size: CGSize(width: 64, height: 64), still: still) { [weak self] image in
-            let image = paint.map { LoomImageTransform.tinted(image, color: $0.cgColor, space: LoomRasterSpace.sRGB) } ?? image
+        frames = registration.flatMap { EmojiFrames.firstFrame(key: $0.key, size: CGSize(width: 64, height: 64), repeats: !still) { [weak self] image in
+            guard let image else { return }
+            let picture = paint.map { LoomImageTransform.tinted(image, color: $0.cgColor, space: LoomRasterSpace.sRGB) } ?? image
             DispatchQueue.main.async {
-                self?.picture = image
-                self?.avatarPatternContentLayers.forEach { $0.contents = image }
+                self?.picture = picture
+                self?.avatarPatternContentLayers.forEach { $0.contents = picture }
             }
         } }
     }
@@ -74,7 +72,6 @@ final class PeerInfoSpawnEmojiPattern {
     var fraction: CGFloat = 0 {
         didSet { updateLayout(size: size) }
     }
-
     private(set) var scrollPaths: [(layer: LoomHostLayer, path: LoomScrollPath)] = []
     private var gathered: [Value] = []
 

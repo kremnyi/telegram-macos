@@ -117,19 +117,15 @@ public final class EmojiFirstFrameRequest: FrameSourceSink {
     }
 
     private func deliver(_ image: LoomPixelImage?) {
-        let next: (callback: ((LoomPixelImage?) -> Void)?, delay: Double)? = lock.withLock {
-            guard repeats, image != nil, count > 1, completion != nil else { return nil }
+        let next: Double? = lock.withLock {
+            guard repeats, image != nil, count > 1 else { return nil }
             index = (index + step) % count
-            return (completion, Double(step) / Double(rate))
+            return Double(step) / Double(rate)
         }
-        guard let next else {
-            finish()?(image)
-            return
-        }
-        next.callback?(image)
-        DispatchQueue.main.asyncAfter(deadline: .now() + next.delay) { [weak self] in
-            guard let self, self.lock.withLock({ self.completion != nil }) else { return }
-            self.request()
+        guard let next else { finish()?(image); return }
+        lock.withLock({ completion })?(image)
+        DispatchQueue.main.asyncAfter(deadline: .now() + next) { [weak self] in
+            if let self, self.lock.withLock({ self.completion != nil }) { self.request() }
         }
     }
 
@@ -146,32 +142,21 @@ public final class EmojiFirstFrameRequest: FrameSourceSink {
 }
 
 public enum EmojiFrames {
-    public static func loop(key: String, size: CGSize, still: Bool, source: FrameSourceProviding? = nil,
-                            frame: @escaping (LoomPixelImage) -> Void) -> EmojiFirstFrameRequest? {
-        guard !key.isEmpty, let provider = source ?? FrameSource.shared else { return nil }
-        let scale = max(1, System.backingScale)
-        let request = EmojiFirstFrameRequest(provider: provider, key: key, width: Int32(size.width * scale), height: Int32(size.height * scale)) { image in
-            if let image { frame(image) }
-        }
-        request.repeats = !still
-        request.start()
-        return request
-    }
-
-    public static func firstFrame(key: String, width: Int32, height: Int32, source: FrameSourceProviding? = nil,
+    public static func firstFrame(key: String, width: Int32, height: Int32, repeats: Bool = false, source: FrameSourceProviding? = nil,
                                   completion: @escaping (LoomPixelImage?) -> Void) -> EmojiFirstFrameRequest? {
         guard !key.isEmpty, width > 0, height > 0, let provider = source ?? FrameSource.shared else { return nil }
         let request = EmojiFirstFrameRequest(provider: provider, key: key, width: width, height: height, completion: completion)
+        request.repeats = repeats
         request.start()
         return request
     }
 
-    public static func firstFrame(key: String, size: CGSize, scale: CGFloat = System.backingScale, source: FrameSourceProviding? = nil,
+    public static func firstFrame(key: String, size: CGSize, scale: CGFloat = System.backingScale, repeats: Bool = false, source: FrameSourceProviding? = nil,
                                   completion: @escaping (LoomPixelImage?) -> Void) -> EmojiFirstFrameRequest? {
         let factor = max(1, scale)
         guard size.width > 0, size.height > 0 else { return nil }
         return firstFrame(key: key, width: Int32(max(1, (size.width * factor).rounded())),
-                          height: Int32(max(1, (size.height * factor).rounded())), source: source, completion: completion)
+                          height: Int32(max(1, (size.height * factor).rounded())), repeats: repeats, source: source, completion: completion)
     }
 
     public static func contentId(for fileId: Int64) -> String { "emoji/\(fileId)" }
