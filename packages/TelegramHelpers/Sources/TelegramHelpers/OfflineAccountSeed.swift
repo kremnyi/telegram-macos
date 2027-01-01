@@ -73,6 +73,11 @@ public enum OfflineAccountSeed {
     static func resource(_ item: Item, bytes: Int? = nil) -> LocalFileMediaResource { LocalFileMediaResource(fileId: item.id, size: bytes.map(Int64.init)) }
 
     private static func storeMedia(engine: TelegramEngineUnauthorized, fixtures: String, items: [Item]) {
+        for (index, text) in labStatuses.enumerated() {
+            if let data = Data(base64Encoded: text) {
+                engine.resources.storeResourceData(id: EngineMediaResource.Id(resource(Item(id: 9_201 + Int64(index), fixture: "sticker.tgs")).id), data: data, synchronous: true)
+            }
+        }
         for item in items {
             if let data = FileManager.default.contents(atPath: fixtures + "/" + item.fixture) {
                 if item.id == 9_007, ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_STRESS"] != nil {
@@ -96,7 +101,7 @@ public enum OfflineAccountSeed {
     }
 
     private static func populate(transaction: EngineTestTransaction, fixtures: String, folder: String?, pixelSize: (String) -> PixelDimensions?) {
-        transaction.updatePeersInternal([user(selfId, "Media", "Lab"), user(friendId, "Alice", "Cooper")], update: { _, updated in updated })
+        transaction.updatePeersInternal([user(selfId, "Media", "Lab").withUpdatedFlags([.isPremium]).withUpdatedEmojiStatus(PeerEmojiStatus(content: .emoji(fileId: 8_820_001), expirationDate: nil)), user(friendId, "Alice", "Cooper")], update: { _, updated in updated })
         if ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_TABS"] == "1" {
             var config = AppConfiguration.defaultValue
             config.data = .dictionary(["wallet_available": .bool(true), "news_feed": .string("enabled")])
@@ -203,6 +208,11 @@ public enum OfflineAccountSeed {
         _ = transaction.addMessages((2 ... 1000).map { line($0, from: $0 % 3 == 0 ? selfId : long.id, in: long.id, id: $0, date: (1000 - $0) * 30) }, location: .UpperHistoryBlock)
     }
 
+    private static let labStatuses = [
+        "H4sIAAAAAAAC/31S226DMAz9Fz9HyKEN0vIrFQ9puRTRFpRE2xDi32eHbIjL+kAux/bx8SEj+NqBlgI+QYNKVJKCgMqCzlBA04Omrevn6xdoJVMB97i/nlTzMFeqKIoipBrnSk+El1xQZCgtn8e/cPMqQjM/gD5HAiep3tmAt5Q+QseLCQUtwYiTABsxGTCi9CHO9Ei9StpPGZ8aTvymq6TLEHYq735RjCjm0yQCSxZpuHzi3H7V/pKqTPCHHDNvYm4dI90iftwLTDcrvpu+nF1hF6C2NH7jF8De2M8w6YaRFAqp8EAjzgrsCj2xb8FiC2FWZq8exH7bVCdSYHJWtHwosfi1/wUyElYLoWf9x5YdGIbvrNqPgP9Ice0uzZkNNOVRbA183LxlN7+f65NT8+kHOD0UjggDAAA=",
+        "H4sIAAAAAAAC/+1S227CMAz9Fz9HlROWTuuvoD4EWqAq0CqJtlWo/z47DYMGxqRpL5P2kJsvx/bJOYHfOiikgFcoQGc6UyBgY6HIUUDTQ0FH10/PNyi0VAJ28TweKGdvVpRRVVUINc7VngCXpSDPUFu+nz7dzbEKxfwAxVMEcJLynQ32lsJP0PFmQkJLZsRRgI02GWwE6YOf4ZFq1XQucr41HPhOT0mPIZyU3p2tGK1YjqMIKHmE4fSRY/tZ+aXSueCF7DMPfG7uo75FXFwLTDd1vDN9PbHCLMDW0viNvxjqPfMZJk0QFaEpxDs94tRB4LOGMBhDbRhqnYRmL1pgJuN2YeeWcBkRNxdEz90mxaWmIfU9evARMeXVr04e/KIV196EOZOYxjI2uwW+Jsp1k1pWh5Cd6FElelT/erzWo13/WI/z713gWaL2O4lKEuczK1T9ikIXuRK0/oxCy/EDyDLfzpgFAAA=",
+        "H4sIAAAAAAAC/+1S0Y6CMBD8l31uzBaBRH7F8FAFkaBCWuIdMfz77S49ParyeMklF4NtZ3en08ncoK8cZFrBFTJIVskqAgUHC1mKCuoOMlrabjp+QJboSMHRr5czzZzMjiaKopBW41zZE+E2V1QZSsv7271cXwq5rB8giz2B0zTvrOANtd+g5T8jAw3BiKMC6zEtGFH2Umd6pLtKWtcp72pu/KSjpsMgK4233yh6FPNxVMKSehoeH7m3m12/jZJU8YdcMws1N6+RbuU/vgtMOyk+mq6cXGEXoLL0/Lp/AHbPfspLQ0aNKo7xhUacFNgZumbfxGIL8lZmP5yIfR/wKvndfXq2Xnuiw4OoZ92BDJ0g2/HCKFyy6Fk6vpHimqc2ZwJozL3YCngbZNhNudmdZTpIZhQkM/pP5s9klqe3ydwQ22YhmeJn+UsxJL/+VAzz8Qtz9OrZhwUAAA==",
+    ]
     private static let stickerPackId = 8_800_001 as Int64, emojiPackId = 8_800_002 as Int64
 
     static func stickerFile(_ id: Int64, _ emoji: String, pack: StickerPackReference, premium: Bool = false, item: Item = items[6]) -> TelegramMediaFile {
@@ -213,7 +223,7 @@ public enum OfflineAccountSeed {
 
     private static func customEmojiFile(_ id: Int64, _ alt: String, pack: StickerPackReference, item: Item) -> TelegramMediaFile {
         file(item, id: id, mimeType: item.stickerMime, size: 4_096,
-                    attributes: [.CustomEmoji(isPremium: false, isSingleColor: false, alt: alt, packReference: pack), .ImageSize(size: PixelDimensions(width: 100, height: 100)), .FileName(fileName: item.fixture.replacingOccurrences(of: "sticker", with: "emoji"))])
+                    attributes: [.CustomEmoji(isPremium: false, isSingleColor: id == 8_820_003, alt: alt, packReference: pack), .ImageSize(size: PixelDimensions(width: 100, height: 100)), .FileName(fileName: item.fixture.replacingOccurrences(of: "sticker", with: "emoji"))])
     }
 
     private static func savedGif(_ id: Int64) -> TelegramMediaFile {
@@ -227,8 +237,8 @@ public enum OfflineAccountSeed {
         let faces = ["😀", "🎂", "👍", "🔥", "🎉", "❤️"] + Array(repeating: "😀", count: max(0, min(samples.count, 120) - 6))
         func sample(_ index: Int) -> Item { samples.indices.contains(index) ? samples[index] : items[6] }
         let files = faces.enumerated().map { stickerFile(8_810_001 + Int64($0.offset), $0.element, pack: stickerPack, premium: $0.offset == faces.count - 1, item: sample($0.offset)) }
-        let emojis = faces.prefix(4).enumerated().map { customEmojiFile(8_820_001 + Int64($0.offset), $0.element, pack: emojiPack, item: sample($0.offset)) }
-        if !Self.faces.isEmpty || ProcessInfo.processInfo.environment["TG_OFFLINE_SEED_STRESS"] != nil {
+        let emojis = faces.prefix(4).enumerated().map { customEmojiFile(8_820_001 + Int64($0.offset), $0.element, pack: emojiPack, item: $0.offset < labStatuses.count ? Item(id: 9_201 + Int64($0.offset), fixture: "sticker.tgs") : sample($0.offset)) }
+        do {
             for emoji in emojis {
                 transaction.storeMediaIfNotPresent(media: TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.CloudFile, id: emoji.fileId.id), partialReference: nil,
                     resource: emoji.resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: emoji.mimeType, size: emoji.size,
@@ -244,6 +254,7 @@ public enum OfflineAccountSeed {
         transaction.replaceOrderedItemListItems(collectionId: Namespaces.OrderedItemList.CloudSavedStickers, items: files.prefix(2).enumerated().compactMap { index, file in
             EngineCodableEntry(SavedStickerItem(file: file, stringRepresentations: [faces[index]])).map { EngineOrderedItemListEntry(id: RecentMediaItemId(file.fileId).rawValue, contents: $0) } })
         transaction.replaceOrderedItemListItems(collectionId: Namespaces.OrderedItemList.CloudRecentGifs, items: [8_830_001, 8_830_002].map(savedGif).compactMap(recent))
+        transaction.replaceOrderedItemListItems(collectionId: Namespaces.OrderedItemList.CloudRecentStatusEmoji, items: emojis.prefix(3).compactMap(recent))
     }
 
     static func group(_ id: EnginePeer.Id, title: String, about: String, created: Int32, transaction: EngineTestTransaction, timestamp: Int32) {
