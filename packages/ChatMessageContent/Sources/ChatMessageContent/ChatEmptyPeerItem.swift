@@ -151,7 +151,6 @@ public class ChatEmptyPeerItem: ChatHistoryEmptyCard {
                 fields["shortcut"] = .string(shortcut)
             case .welcomeMessages: fields["kind"] = "welcome"
             case .searchHashtag: fields["kind"] = "hashtag"
-            case .htmlDemo: fields["kind"] = "html"
             case .aiAssistant: fields["kind"] = "assistant"
             }
             if let note = contents.emptyNote {
