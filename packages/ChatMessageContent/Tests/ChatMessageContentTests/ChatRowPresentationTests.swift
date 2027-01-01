@@ -1,7 +1,7 @@
 import ChatModeTypes
 import Foundation
 import Localization
-import LoomCore
+import LoomApp
 import TelegramCore
 import XCTest
 @testable import ChatMessageContent

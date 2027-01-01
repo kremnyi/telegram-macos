@@ -1,6 +1,6 @@
 import ChatModeTypes
 import Foundation
-import LoomCore
+import LoomApp
 import TelegramCore
 import TelegramUtils
 import XCTest

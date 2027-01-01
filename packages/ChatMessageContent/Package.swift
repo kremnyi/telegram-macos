@@ -75,6 +75,7 @@ let package = Package(
             "ChatMessageContent",
             .product(name: "ChatModeTypes", package: "ChatModeTypes"),
             .product(name: "InputDataUI", package: "InputDataUI"),
+            .product(name: "LoomApp", package: "Loom"),
             .product(name: "LoomUI", package: "Loom"),
             .product(name: "InstantPageRendering", package: "InstantPageRendering"),
             .product(name: "SharedCore", package: "SharedCore"),
