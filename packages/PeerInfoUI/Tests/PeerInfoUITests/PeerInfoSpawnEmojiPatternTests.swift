@@ -5,7 +5,7 @@ import Cocoa
 import Foundation
 import LoomApp
 import PlatformServices; import Colors
-@testable import InlineStickerLayer
+@testable import PeerInfoUI
 
 final class PeerInfoSpawnEmojiPatternTests: XCTestCase {
     func testCoverPatternKeepsItsLayerBindingsAsTheRingsCollapse() throws {

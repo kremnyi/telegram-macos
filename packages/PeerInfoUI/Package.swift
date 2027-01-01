@@ -5,7 +5,7 @@ let portableOnly = Context.environment["LOOM_PORTABLE"] == "1"
 #else
 let portableOnly = true
 #endif
-let macOnlyTests = ["PeerInfoAvatarUploadWindowTests.swift", "PeerInfoHostedLayerTests.swift", "PeerMediaLoomRulesWindowTests.swift"]
+let macOnlyTests = ["PeerInfoAvatarUploadWindowTests.swift", "PeerInfoHostedLayerTests.swift", "PeerInfoSpawnEmojiPatternMacTests.swift", "PeerMediaLoomRulesWindowTests.swift"]
 let full = !portableOnly || Context.environment["TELEGRAM_ENGINE"]?.isEmpty == false
 let deps: [(String, String)] = [
     ("SharedCore", "../SharedCore"),

@@ -8,7 +8,6 @@ import CurrencyFormat
 import HostedRows
 import ImageDecodeXPC
 import InAppSettings
-import InlineStickerLayer
 import InputDataUI
 import InputView
 import LoomApp; import LoomCore
@@ -461,7 +460,7 @@ final class PeerInfoHeaderBinding<Context: AccountContextProtocol>: PeerInfoHead
             }()
             current.darkensCover = item.palette["patternDarkensCover"]?.isTruthy == true
             let settles = !coversProfile(item) || item.scrollHost?.coverPattern.pattern === current
-            current.set(fileId: emoji, color: PeerInfoHeaderInk.color(item.palette["emoji"]), context: item.context, inlinePacksContext: item.context.inlinePacksContext, animated: animated && settles)
+            current.set(fileId: emoji, color: PeerInfoHeaderInk.color(item.palette["emoji"]), context: item.context, animated: animated && settles)
         } else if let pattern = emojiSpawn {
             item.scrollHost?.hideProfilePattern(pattern, animated: animated)
             patternSlot.show(nil); emojiSpawn = nil

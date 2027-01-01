@@ -70,6 +70,8 @@ public final class EmojiFirstFrameRequest: FrameSourceSink {
     private let requestId: UInt64
     private let width, height: Int32
     private var completion: ((LoomPixelImage?) -> Void)?
+    fileprivate var repeats = false
+    private var count = 1, index = 0, step = 1, rate = 30
 
     fileprivate init(provider: FrameSourceProviding, key: String, width: Int32, height: Int32, completion: @escaping (LoomPixelImage?) -> Void) {
         (self.provider, self.key, self.width, self.height, self.completion) = (provider, key, width, height, completion)
@@ -82,12 +84,19 @@ public final class EmojiFirstFrameRequest: FrameSourceSink {
         provider.attach(self)
         provider.open(key)
         guard lock.withLock({ completion != nil }) else { return }
-        provider.frames(requestId, key: key, first: 0, count: 1, step: 1, width: width, height: height, cache: true)
+        request()
+    }
+
+    private func request() {
+        provider.frames(requestId, key: key, first: lock.withLock { index }, count: 1, step: 1, width: width, height: height, cache: true)
     }
 
     public func cancel() { _ = finish() }
 
-    public func opened(_ key: String, info: FrameSourceInfo) {}
+    public func opened(_ key: String, info: FrameSourceInfo) {
+        guard key == self.key else { return }
+        lock.withLock { (count, rate, step) = (info.frames ?? 1, max(1, Int(info.rate)), max(1, Int(info.rate) / 30)) }
+    }
 
     public func openFailed(_ key: String, reason: FrameSourceFailure) {
         guard key == self.key else { return }
@@ -107,7 +116,22 @@ public final class EmojiFirstFrameRequest: FrameSourceSink {
         deliver(nil)
     }
 
-    private func deliver(_ image: LoomPixelImage?) { finish()?(image) }
+    private func deliver(_ image: LoomPixelImage?) {
+        let next: (callback: ((LoomPixelImage?) -> Void)?, delay: Double)? = lock.withLock {
+            guard repeats, image != nil, count > 1, completion != nil else { return nil }
+            index = (index + step) % count
+            return (completion, Double(step) / Double(rate))
+        }
+        guard let next else {
+            finish()?(image)
+            return
+        }
+        next.callback?(image)
+        DispatchQueue.main.asyncAfter(deadline: .now() + next.delay) { [weak self] in
+            guard let self, self.lock.withLock({ self.completion != nil }) else { return }
+            self.request()
+        }
+    }
 
     private func finish() -> ((LoomPixelImage?) -> Void)? {
         let callback = lock.withLock {
@@ -122,6 +146,18 @@ public final class EmojiFirstFrameRequest: FrameSourceSink {
 }
 
 public enum EmojiFrames {
+    public static func loop(key: String, size: CGSize, still: Bool, source: FrameSourceProviding? = nil,
+                            frame: @escaping (LoomPixelImage) -> Void) -> EmojiFirstFrameRequest? {
+        guard !key.isEmpty, let provider = source ?? FrameSource.shared else { return nil }
+        let scale = max(1, System.backingScale)
+        let request = EmojiFirstFrameRequest(provider: provider, key: key, width: Int32(size.width * scale), height: Int32(size.height * scale)) { image in
+            if let image { frame(image) }
+        }
+        request.repeats = !still
+        request.start()
+        return request
+    }
+
     public static func firstFrame(key: String, width: Int32, height: Int32, source: FrameSourceProviding? = nil,
                                   completion: @escaping (LoomPixelImage?) -> Void) -> EmojiFirstFrameRequest? {
         guard !key.isEmpty, width > 0, height > 0, let provider = source ?? FrameSource.shared else { return nil }
