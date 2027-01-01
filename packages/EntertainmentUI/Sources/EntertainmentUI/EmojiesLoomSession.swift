@@ -6,6 +6,7 @@ import EmojiCatalog
 import Foundation
 import InAppSettings
 import FeatureNavigation
+import InlineStickers
 import InputDataUI
 import InputView
 import LoomApp

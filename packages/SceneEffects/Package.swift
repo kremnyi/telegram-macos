@@ -50,7 +50,7 @@ let package = Package(
                 .product(name: "PlatformServices", package: "PlatformServices"),
                 .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "ChatModeTypes", package: "ChatModeTypes"),
-                .product(name: "InlineStickerLayer", package: "InlineStickerLayer"),
+                .product(name: "InlineStickers", package: "InlineStickerLayer"),
                 .product(name: "LocalAnimations", package: "LocalAnimations"),
                 .product(name: "LottiePlayer", package: "LottiePlayer", condition: nil),
                 .product(name: "TelegramContext", package: "TelegramContext", condition: nil),
