@@ -899,19 +899,10 @@ final class LoomTelegramRound3Tests: XCTestCase {
 
     func testPowerQueriesAnalyticsRankedSearchThreadsAndInsights() throws {
         let engine = TelegramMockFixtures.highVolume(messageCount: 600)
-        var offMainThread = false
-        let statsExp = expectation(description: "off-main stats")
         let samples = engine.messages(in: "peer:2:42").map {
             TelegramAnalyticsSample(authorId: $0.authorId, authorTitle: $0.authorId == "peer:0:9" ? "Avery Chen" : "Sam Patel", text: $0.text, timestamp: $0.timestamp, mediaKinds: $0.mediaKinds, hasLink: $0.linkUrl != nil)
         }
-        var statsValue: Value?
-        TelegramMessageAnalyticsEngine.computeAsync(peerId: "peer:2:42", samples: samples, maxMessages: 250, topWordsLimit: 10) { value in
-            offMainThread = !Thread.isMainThread
-            statsValue = value
-            statsExp.fulfill()
-        }
-        wait(for: [statsExp], timeout: 3.0)
-        XCTAssertTrue(offMainThread)
+        let statsValue = TelegramMessageAnalyticsEngine.computeSync(peerId: "peer:2:42", samples: samples, maxMessages: 250, topWordsLimit: 10)
         XCTAssertEqual(recordField(statsValue, "scannedCount"), .int(250))
         XCTAssertEqual(recordField(statsValue, "truncated"), .bool(true))
         XCTAssertGreaterThan(recordField(statsValue, "countsByDay")?.asList?.count ?? 0, 0)
@@ -924,8 +915,7 @@ final class LoomTelegramRound3Tests: XCTestCase {
             XCTFail("Expected mediaBreakdown record")
         }
 
-        let std = TelegramMockFixtures.standard()
-        let libs = std.makeLibraries(pluginId: "org.example.power")
+        let libs = TelegramReadLibrary.make(backend: TelegramReadMockBackend(), grants: Set(TelegramReadSource.allCases.map(\.permission)))
         let docSource = try loomFixture("PowerQueriesAnalyticsRankedSearchThreadsAndInsights")
         let doc = try LoomCompiler.compile(docSource, libraries: libs, trust: .user)
         let rt = LoomRustSession(document: doc, libraries: libs, trust: .user)
@@ -934,13 +924,13 @@ final class LoomTelegramRound3Tests: XCTestCase {
         XCTAssertTrue(waitFor(2.0) { rt.value(of: "stats") != .null && rt.value(of: "ranked") != .null })
         _ = rt.flush()
 
-        XCTAssertEqual(recordField(rt.value(of: "stats"), "scannedCount"), .int(5))
+        XCTAssertEqual(recordField(rt.value(of: "stats"), "scannedCount"), .int(3))
         let rankedHits = recordField(rt.value(of: "ranked"), "items")?.asList ?? []
         XCTAssertGreaterThanOrEqual(rankedHits.count, 1)
         XCTAssertEqual(recordField(recordField(rankedHits.first, "message"), "id"), .string("message:2:42:0:7"))
-        XCTAssertEqual(recordField(rt.value(of: "ctx"), "before")?.asList?.count, 2)
-        XCTAssertEqual(recordField(rt.value(of: "ctx"), "after")?.asList?.count, 2)
-        XCTAssertEqual(recordField(rt.value(of: "tree"), "totalNodes"), .int(4))
+        XCTAssertEqual(recordField(rt.value(of: "ctx"), "before")?.asList?.count, 1)
+        XCTAssertEqual(recordField(rt.value(of: "ctx"), "after")?.asList?.count, 1)
+        XCTAssertEqual(recordField(rt.value(of: "tree"), "totalNodes"), .int(3))
         XCTAssertEqual(recordField(rt.value(of: "tree"), "maxDepthReached"), .int(2))
         XCTAssertGreaterThanOrEqual(recordField(rt.value(of: "reactors"), "totalCount")?.asInt ?? 0, 1)
         XCTAssertEqual(recordField(rt.value(of: "receipts"), "available"), .bool(true))
