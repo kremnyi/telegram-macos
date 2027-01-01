@@ -71,7 +71,7 @@ final class InlineStickerLayerLifecycleTests: XCTestCase {
 
         layer.isPlayable = false
         layer.isPlayable = true
-        pumpMainLoop()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         XCTAssertTrue(layer.testHasContextToken)
         XCTAssertEqual(InlineStickerItemLayer.testCachedContextCount, baseline + 1)
 
