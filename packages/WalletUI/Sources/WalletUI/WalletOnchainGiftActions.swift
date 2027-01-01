@@ -284,6 +284,11 @@ private func fundOnchainGiftPurchase(context: any AccountContextProtocol, window
             deposit()
             return
         }
+        guard !PendingPurchases.shared.run(.init(withdrawalFrom: context.account.id.int64), receive: { (_: Void?) in }) else {
+            form?.finishPreparation()
+            showGiftNotice("withdrawalUnknown", context: context, for: window)
+            return
+        }
         form?.close()
         showGiftNotice("useEarnings", ["amount": .int(Int(amount))], context: context, for: window, answered: { answer in
             guard case let .record(texts) = answer else {
@@ -294,30 +299,22 @@ private func fundOnchainGiftPurchase(context: any AccountContextProtocol, window
             var passwordClosed = false
             let check: (String) -> Signal<Never, String> = { password in
                 Signal { subscriber in
-                    guard wallet.stateValue.walletAddress == address,
-                          let operation = GiftOfferOperation(account: context.account.id.int64, scope: "earnings-withdrawal", timestamp: context.timestamp, defaults: .settings) else {
+                    guard wallet.stateValue.walletAddress == address else {
                         subscriber.putError("")
                         return EmptyDisposable
                     }
                     withdrawalPending = true
-                    let request = context.engine.payments.withdrawTonRevenueToWallet(password: password, amount: amount)
-                    |> timeout(60, queue: .mainQueue(), alternate: .fail(.outcomeUnknown))
-                    |> deliverOnMainQueue
-                    _ = request.startStandalone(error: { error in
-                        withExtendedLifetime(operation) {
-                            if error == .outcomeUnknown {
-                                operation.hold(until: Int32(clamping: Int64(context.timestamp) + 60))
-                                subscriber.putCompletion()
-                                form?.reopen()
-                                showGiftNotice("withdrawalUnknown", context: context, for: window)
-                            } else {
-                                withdrawalPending = false
-                                if passwordClosed { form?.reopen() }
-                                subscriber.putError(tonWalletWithdrawalPasswordError(error))
-                            }
+                    _ = PendingPurchases.shared.withdraw(context.account, context.engine.payments, password: password, amount: amount).startStandalone(error: { error in
+                        if error == .outcomeUnknown {
+                            subscriber.putCompletion()
+                            form?.reopen()
+                            showGiftNotice("withdrawalUnknown", context: context, for: window)
+                        } else {
+                            withdrawalPending = false
+                            if passwordClosed { form?.reopen() }
+                            subscriber.putError(tonWalletWithdrawalPasswordError(error))
                         }
                     }, completed: {
-                        operation.hold(until: Int32(clamping: Int64(context.timestamp) + 60))
                         subscriber.putCompletion()
                         let refresh = wallet.refreshBalance()
                         let confirmed = wallet.state

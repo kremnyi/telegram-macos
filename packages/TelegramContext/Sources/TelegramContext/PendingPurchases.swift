@@ -6,6 +6,10 @@ public final class PendingPurchases {
     public static let shared = PendingPurchases()
     private let lock = NSLock()
     private var active: [String: AnyObject] = [:]
+    private let withdrawals = ValuePromise<[String: Int64]>([:])
+    private var waiting: [String: (amount: Int64, work: DisposableSet)] = [:] {
+        didSet { withdrawals.set(waiting.mapValues { $0.amount }) }
+    }
 
     private final class Attempt<T> {
         var listeners: [(T?) -> Void] = []
@@ -18,6 +22,10 @@ public final class PendingPurchases {
 
         public init(_ account: Account, _ source: BotPaymentInvoiceSource, quantity: Int = 1) {
             self.init(accountID: account.id.int64, source, quantity: quantity)
+        }
+        public init(withdrawalFrom accountID: Int64) {
+            identity = "\(accountID)/ton-withdrawal"
+            selection = []
         }
         init(accountID: Int64, _ source: BotPaymentInvoiceSource, quantity: Int = 1) {
             var selection: [Int64] = []
@@ -42,6 +50,69 @@ public final class PendingPurchases {
             }
             identity = "\(accountID)/\(id)"
             self.selection = selection
+        }
+    }
+
+    public func withdrawing(_ key: Key) -> Signal<Int64?, NoError> {
+        withdrawals.get() |> map { $0[key.identity] } |> distinctUntilChanged
+    }
+
+    public func withdraw(_ account: Account, _ payments: TelegramEngine.Payments, password: String, amount: Int64) -> Signal<Void, WithdrawTonRevenueToWalletError> {
+        let peerId = account.peerId
+        return withdrawal(.init(withdrawalFrom: account.id.int64), amount: amount, unknown: .outcomeUnknown) {
+            let revenue = payments.peerStarsRevenueContext(peerId: peerId, ton: true)
+            let history = payments.peerStarsTransactionsContext(subject: .peer(peerId: peerId, ton: true), mode: .all)
+            let balanceRead = Signal<Void, NoError> { subscriber in
+                var cached = true
+                let disposable = revenue.state.start(next: { if !cached && $0.stats != nil { subscriber.putNext(()) } })
+                cached = false
+                revenue.reload()
+                return ActionDisposable { withExtendedLifetime(revenue) { disposable.dispose() } }
+            }
+            let historyRead = Signal<Void, NoError> { subscriber in
+                var loading = false
+                let disposable = history.state.start(next: {
+                    if $0.isLoading { loading = true } else if loading { subscriber.putNext(()) }
+                })
+                history.reload()
+                return ActionDisposable { withExtendedLifetime(history) { disposable.dispose() } }
+            }
+            return (payments.withdrawTonRevenueToWallet(password: password, amount: amount), balanceRead, historyRead)
+        }
+    }
+
+    func withdrawal<E: Equatable>(_ key: Key, amount: Int64, unknown: E, late: Signal<Void, NoError> = .single(()) |> delay(60, queue: .mainQueue()), _ make: @escaping () -> (send: Signal<Void, E>, balance: Signal<Void, NoError>, history: Signal<Void, NoError>)) -> Signal<Void, E> {
+        Signal { subscriber in
+            var started = false
+            self.run(key, receive: { (_: Void?) in }) { [self] finish in
+                started = true
+                let (send, balance, history) = make()
+                let read = combineLatest(queue: .mainQueue(), balance, history) |> take(1) |> deliverOnMainQueue
+                let work = DisposableSet(), request = MetaDisposable(), reading = MetaDisposable(), clock = MetaDisposable()
+                [request, reading, clock].forEach(work.add)
+                waiting[key.identity] = (amount, work)
+                let free = { [self] in
+                    guard waiting[key.identity]?.work === work else { return }
+                    work.dispose()
+                    finish(())
+                    waiting[key.identity] = nil
+                }
+                let readAgain = {
+                    reading.set(read.start(next: { _ in free() }))
+                    subscriber.putError(unknown)
+                }
+                request.set((send |> deliverOnMainQueue).start(error: { error in
+                    clock.dispose()
+                    if error == unknown { readAgain() } else { free(); subscriber.putError(error) }
+                }, completed: {
+                    free()
+                    subscriber.putNext(())
+                    subscriber.putCompletion()
+                }))
+                clock.set(late.start(next: { readAgain() }))
+            }
+            if !started { subscriber.putError(unknown) }
+            return EmptyDisposable
         }
     }
 

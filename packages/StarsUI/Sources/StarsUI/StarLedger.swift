@@ -3,6 +3,7 @@ import HiddenChats
 import LoomApp
 import LoomTelegramAPI
 import SwiftSignalKit
+import TelegramContext
 import TelegramCore
 import TelegramEngineBackend
 import TelegramTheme
@@ -12,12 +13,10 @@ final class StarLedger {
     let transactions: StarsTransactionsContext
     let revenue: StarsRevenueStatsContext
     let personalTon: Bool
-    let pending = ValuePromise<Int64?>(nil, ignoreRepeated: true)
     let enabled: ValuePromise<Bool>
     var wallet: Bool { didSet { enabled.set(wallet) } }
     var available: Int64?
     var restriction: RequestStarsRevenueWithdrawalError?
-    var withdrawing = false
     var purchasing = false
     var options: [String: StarsTopUpOption] = [:]
     var products: [String: (String, Int64)] = [:]
@@ -52,23 +51,13 @@ extension StarsScreenContext {
 
     func withdraw(_ amount: Int64, _ password: String) -> Signal<Void, WithdrawTonRevenueToWalletError> {
         Signal { [weak self] subscriber in
-            guard let self, active, let ledger, !ledger.withdrawing, ledger.wallet, amount > 0,
+            guard let self, active, let ledger, ledger.wallet, amount > 0,
                   let balance = ledger.available, balance >= amount else { subscriber.putError(.generic); return EmptyDisposable }
-            ledger.withdrawing = true
-            ledger.pending.set(amount)
-            let reset = { [weak ledger] in ledger?.withdrawing = false; ledger?.pending.set(nil) }
-            let request = context.engine.payments.withdrawTonRevenueToWallet(password: password, amount: amount)
-                |> timeout(60, queue: .mainQueue(), alternate: .fail(.outcomeUnknown)) |> deliverOnMainQueue
-            _ = request.startStandalone(next: { [weak ledger] in
-                ledger?.revenue.reload()
-                ledger?.transactions.reload()
-                subscriber.putNext($0)
-            }, error: { [weak ledger] error in
+            _ = PendingPurchases.shared.withdraw(context.account, context.engine.payments, password: password, amount: amount).startStandalone(next: subscriber.putNext, error: { [weak ledger] error in
                 if case .unavailable = error { ledger?.wallet = false }
                 if case .outcomeUnknown = error { ledger?.revenue.reload(); ledger?.transactions.reload() }
-                reset()
                 subscriber.putError(error)
-            }, completed: { reset(); subscriber.putCompletion() })
+            }, completed: subscriber.putCompletion)
             return EmptyDisposable
         }
     }
@@ -142,9 +131,13 @@ extension StarsScreenContext {
             })
             return (record, LoomAppDataNatives(items: [peers.map { $0._asPeer() }, LoomAppDataImages(images, webFiles: photos, files: videos)]))
         }
-        let sourceData = combineLatest(queue: .mainQueue(), account.state, media, ledger.revenue.state, prices, combineLatest(ledger.enabled.get(), ledger.pending.get()))
+        let withdrawing: Signal<Int64?, NoError> = ledger.personalTon ? PendingPurchases.shared.withdrawing(.init(withdrawalFrom: context.account.id.int64)) : .single(nil)
+        var waiting = false
+        let sourceData = combineLatest(queue: .mainQueue(), account.state, media, ledger.revenue.state, prices, combineLatest(ledger.enabled.get(), withdrawing))
         jobs.add(sourceData.start(next: { [weak self] state, media, revenue, prices, withdrawal in
             guard self?.active == true else { return }
+            if waiting && withdrawal.1 == nil { ledger.revenue.reload(); ledger.transactions.reload() }
+            waiting = withdrawal.1 != nil
             var record = media.0
             let stats = revenue.stats, balances = stats?.balances
             let amount = balances?.availableBalance.amount.value ?? 0
@@ -194,7 +187,7 @@ extension StarsScreenContext {
         case .giftStars: giftStars()
         case .starRevenue, .withdrawRevenue:
             if action.operation == .starRevenue && currency == .stars { revenue(ledger.revenue); break }
-            guard ledger.personalTon, !ledger.withdrawing, let amount = ledger.available else { break }
+            guard ledger.personalTon, let amount = ledger.available else { break }
             if action.operation == .starRevenue && ledger.wallet { destination(amount, call); break }
             if case .withdrawRevenue("wallet") = action.fields {
                 if ledger.wallet { wallet(amount, call) }
