@@ -65,12 +65,14 @@ final class ChatListHeaderTitle {
         }
         if let source, let flight = Self.flight, let overlay = screen?.platformView.presentWindowOverlay(flight, trust: .app) {
             overlay.view.onEmit = { [weak overlay] (_: String, _: [Value]) in
+                FileHandle.standardError.write(Data("FLIGHT landed \(fileId) \(ProcessInfo.processInfo.systemUptime)\n".utf8))
                 DispatchQueue.main.async {
                     overlay?.close()
                     play()
                     Platform.current.haptics.perform(.levelChange, performanceTime: .default)
                 }
             }
+            FileHandle.standardError.write(Data("FLIGHT start \(fileId) \(ProcessInfo.processInfo.systemUptime) \(source) \(target)\n".utf8))
             let places = [source, target].map { overlay.view.rect($0, fromHost: nil) }
             _ = overlay.view.handle("fly", [.string(String(fileId))] + places.map { .list([$0.minX, $0.minY, $0.width, $0.height].map { .double(Double($0)) }) })
         } else {
