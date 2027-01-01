@@ -224,3 +224,19 @@ test "an Apply with no answer gives Done back after 30 seconds and a late reply 
     expectCall("ui.done", count: 0)
     expectCall("ui.toast", count: 1)
 }
+
+test "a gift form with no answer gives Apply back and its late answer asks nothing after the second press" {
+    scenario("formLate")
+    handle("done")
+    advance(31000)
+    expect(!bar.loading && !saving)
+    expectCall("ui.toast", args: ["Please check your internet connection and try again."], count: 1)
+    expectCall("ui.ask", count: 0)
+    handle("done")
+    advance(50)
+    expectCall("selectColor.prepareBuy", count: 2)
+    expectCall("ui.ask", count: 1)
+    advance(20000)
+    expectCall("ui.ask", count: 1)
+    expectCall("selectColor.pay", count: 0)
+}

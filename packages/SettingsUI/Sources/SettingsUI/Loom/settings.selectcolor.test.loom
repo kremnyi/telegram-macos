@@ -743,3 +743,40 @@ test "a save with no answer gives Apply back after 30 seconds" {
     expectCall("ui.toast", args: ["Please check your internet connection and try again."], count: 1)
     expectCall("ui.done", count: 0)
 }
+
+test "a gift form with no answer gives Buy back and its late answer asks nothing after the second press" {
+    scenario("formLate")
+    set(data: ["ready": true, "source": "account", "isPremium": true, "selection": ["nameColor": "3"], "saved": ["nameColor": "5"], "resell": ["owned": false, "currency": "stars", "value": 500]])
+    tap("buy_button")
+    advance(30000)
+    expect(buying == "" && bar.enabled && !bar.loading)
+    expectCall("ui.toast", args: ["Please check your internet connection and try again."], count: 1)
+    expectCall("ui.ask", count: 0)
+    tap("buy_button")
+    advance(25)
+    expectCall("selectColor.prepareBuy", count: 2)
+    expectCall("ui.ask", count: 1)
+    advance(20000)
+    expectCall("ui.ask", count: 1)
+    expectCall("selectColor.pay", count: 0)
+}
+
+test "a gift form with no answer after Done gives Done back after 30 seconds" {
+    scenario("formLate")
+    set(data: ["ready": true, "source": "account", "isPremium": true, "selection": ["nameColor": "3"], "saved": ["nameColor": "5"], "resell": ["owned": false, "currency": "stars", "value": 500]])
+    handle("done")
+    advance(31000)
+    expect(buying == "" && !saving && bar.enabled && !bar.loading)
+    expectCall("ui.toast", args: ["Please check your internet connection and try again."], count: 1)
+    expectCall("ui.done", count: 0)
+}
+
+test "a gift form that answers in time is still offered" {
+    scenario("formSlow")
+    set(data: ["ready": true, "source": "account", "isPremium": true, "selection": ["nameColor": "3"], "saved": ["nameColor": "5"], "resell": ["owned": false, "currency": "stars", "value": 500]])
+    tap("buy_button")
+    advance(29500)
+    expectCall("ui.ask", count: 1)
+    expectCall("ui.toast", count: 0)
+    expect(buying == "")
+}

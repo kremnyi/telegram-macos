@@ -7,6 +7,8 @@
     "emptyCollection": {"width": 900, "height": 900, "state": {"data": {"ready": true, "source": "account", "destination": "name", "collections": [{"tab": 1, "title": "Stars", "peerColorAvailable": true}], "selectedCollectionId": 1, "resaleStatus": "loaded"}}},
     "pending": {"state": {"saving": true, "bar": {"title": "SelectColor.Apply", "enabled": false, "loading": true}}},
     "noAnswer": {"libraries": {"selectColor.apply": {"value": null, "delayMs": 45000}}},
+    "formSlow": {"libraries": {"selectColor.prepareBuy": {"value": {"gift": "Plush Pepe", "onlyTon": false, "prices": {"stars": {"currency": "stars", "value": 500}, "ton": {"currency": "ton", "value": 2500000000}}}, "delayMs": 29000}, "ui.ask": {"value": {"button": "cancel", "ok": false, "checked": false, "dismissed": false}}}},
+    "formLate": {"libraries": {"selectColor.apply": {"value": "gift"}, "selectColor.prepareBuy": {"sequence": [{"value": {"gift": "Plush Pepe", "onlyTon": false, "prices": {"stars": {"currency": "stars", "value": 500}, "ton": {"currency": "ton", "value": 2500000000}}}, "delayMs": 45000}, {"value": {"gift": "Plush Pepe", "onlyTon": false, "prices": {"stars": {"currency": "stars", "value": 500}, "ton": {"currency": "ton", "value": 2500000000}}}}]}, "ui.ask": {"value": {"button": "cancel", "ok": false, "checked": false, "dismissed": false}}}},
     "applyFails": {"libraries": {"selectColor.apply": {"error": "failed"}}},
     "applyNone": {"libraries": {"selectColor.apply": {"value": "none"}}},
     "applyGift": {"libraries": {"selectColor.apply": {"value": "gift"}, "ui.ask": {"value": {"button": "cancel", "ok": false, "checked": false, "dismissed": false}}}},

@@ -234,10 +234,12 @@ async func prepareBuy(control) {
     buyControl = control
     bar = doneBar()
     var loaded = nil
-    try { loaded = await selectColor.prepareBuy() } catch err { if err != "cancelled" { ui.toast(l10n("UnknownError")) } }
+    try { loaded = await race(selectColor.prepareBuy(), time.sleep(saveReplyTimeout)) } catch err { if err != "cancelled" { ui.toast(l10n("UnknownError")) } }
     buying = ""
     bar = doneBar()
-    if loaded != nil {
+    if loaded == true {
+        ui.toast(refusal("timeout"))
+    } else if loaded != nil {
         offer = loaded
         buyCurrency = loaded.onlyTon ? "ton" : "stars"
         let answer = await ui.ask(buyAsk(loaded, buyCurrency))

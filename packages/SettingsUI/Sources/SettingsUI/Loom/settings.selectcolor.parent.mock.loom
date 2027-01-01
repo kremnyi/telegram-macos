@@ -14,6 +14,12 @@ scenario "noAnswer" {
     library("selectColor.apply", ["value": nil, "delayMs": 45000])
 }
 
+scenario "formLate" {
+    library("selectColor.apply", ["value": "gift"])
+    library("selectColor.prepareBuy", ["sequence": [["delayMs": 45000, "value": ["gift": "Plush Pepe", "onlyTon": false, "prices": ["stars": ["currency": "stars", "value": 500], "ton": ["currency": "ton", "value": 2500000000]], "recipient": nil, "header": nil, "attributes": [], "value": nil]], ["value": ["gift": "Plush Pepe", "onlyTon": false, "prices": ["stars": ["currency": "stars", "value": 500], "ton": ["currency": "ton", "value": 2500000000]], "recipient": nil, "header": nil, "attributes": [], "value": nil]]]])
+    library("ui.ask", ["value": ["button": "cancel", "ok": false, "checked": false, "dismissed": false]])
+}
+
 scenario "lateApply" {
     library("selectColor.apply", ["sequence": [["delayMs": 300, "error": "failed"], ["value": nil]]])
 }
