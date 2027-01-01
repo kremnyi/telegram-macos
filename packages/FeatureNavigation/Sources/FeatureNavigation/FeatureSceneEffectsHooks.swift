@@ -31,10 +31,12 @@ public enum FeatureSceneEffectsHooks {
         let frames = EmojiFrames.register(fileId: fileId, context: context)
         overlay.view.overlayEffects = { [weak host = overlay.view] _, size in host.flatMap { reactionOverlay(fileId, size: size, over: $0, context: context) } }
         overlay.view.onEmit = { [weak overlay] name, _ in
+            if name == "landed" { FileHandle.standardError.write(Data("FLIGHT landed \(fileId) \(ProcessInfo.processInfo.systemUptime)\n".utf8)) }
             if name == "landed" { landed() }
             if name == "finished" { frames?.cancel(); overlay?.close() }
         }
         let value: (CGRect) -> Value = { .list([$0.minX, $0.minY, $0.width, $0.height].map { .double(Double($0)) }) }
+        FileHandle.standardError.write(Data("FLIGHT start \(fileId) \(ProcessInfo.processInfo.systemUptime) \(String(describing: origin)) \(target)\n".utf8))
         _ = overlay.view.handle("start", [.string(String(fileId)), .string(frames?.key ?? ""), origin.map { value(overlay.view.rect($0, fromHost: source)) } ?? .null, value(target), .bool(bursts)])
         return overlay
     }
