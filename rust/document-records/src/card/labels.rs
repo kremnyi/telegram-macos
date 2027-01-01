@@ -1,6 +1,6 @@
 use crate::card::property::Property;
 use crate::links::{host, percent_decoded};
-use crate::signs::{each, lower, split_once, starts_with};
+use crate::signs::{each, is_alone, lower, split_once, starts_with};
 use std::borrow::Cow;
 
 const HOME: &str = "_$!<Home>!$_";
@@ -51,7 +51,8 @@ pub(crate) fn of_a_place<'a>(property: &Property<'a>) -> &'a str {
 pub(crate) fn profile<'a>(value: Cow<'a, str>, property: &Property<'a>) -> (Cow<'a, str>, Cow<'a, str>) {
     let named = property.parameter("X-SERVICE-TYPE").or_else(|| property.parameter("SERVICE-TYPE"));
     let service = named.or_else(|| property.type_besides(&["PREF"])).unwrap_or_default();
-    let is_hidden = starts_with(&value, HIDDEN_LINK);
+    let is_hidden = value.get(..HIDDEN_LINK.len()).is_some_and(|scheme| scheme.eq_ignore_ascii_case(HIDDEN_LINK))
+        && is_alone(&value, 0..HIDDEN_LINK.len());
     let service = match &*lower(service) {
         "twitter" => "Twitter".into(),
         "facebook" => "Facebook".into(),
