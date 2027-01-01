@@ -484,9 +484,7 @@ impl Inlines {
                 title: &self.strings[target.title.clone()],
                 is_image: target.is_image,
             };
-            let parts = self.tokens[index..end]
-                .iter()
-                .filter(|token| end == index + 1 || token.style & (style::SOFT_BREAK | style::HARD_BREAK) == 0);
+            let parts = self.tokens[index..end].iter();
             let text: Vec<u8> = parts.flat_map(|token| &self.output[token.start..token.end]).copied().collect();
             let text = match text.is_empty() && target.is_image {
                 true => PICTURE,
