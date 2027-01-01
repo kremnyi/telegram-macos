@@ -1,6 +1,5 @@
 import FeatureNavigation
 import Foundation
-import InlineStickerLayer
 import InputDataUI
 import LoomCompilerXPC
 import LoomApp
@@ -69,7 +68,9 @@ final class SkinDrawer {
                 let picker = SettingsRootAccountPicker(accounts: accounts.accounts, current: context.account.id, support: context.isSupport,
                                                        hiddenChatsPrivate: false, premiumBlocked: context.premiumIsBlocked)
                 self.picker = picker
+                let shownStatus = self.peer?.emojiStatus?.fileId
                 self.peer = current?._asPeer() as? TelegramUser
+                if shownStatus != self.peer?.emojiStatus?.fileId, let page = self.drawer?.content { page.hostedLayers = page.hostedLayers }
                 self.avatarNames = ["skin.avatar": SettingsRootImages.avatarName(account: context.account.id.int64, peerId: context.peerId)]
                 if let peer = self.peer { self.avatars.avatars(for: context.account).update([peer]) }
                 let choices: [Value] = accounts.accounts.map { info in
@@ -101,7 +102,8 @@ final class SkinDrawer {
             return self.avatars.loadImage(avatar, size: size, scale: scale, update: update)
         }
         return LoomView(document: document, context: base, frame: .init(x: 0, y: 0, width: width, height: height), images: images, layers: { [weak self, weak context] element in
-            element.style.image != "skin.status" ? nil : self?.peer.flatMap { peer in context.map { LoomEmojiStatusLayer(peer: peer, account: $0.account, context: $0, isBig: false, selected: false) } }
+            guard element.style.image == "skin.status", let context, let fileId = self?.peer?.emojiStatus?.fileId else { return nil }
+            return LoomFrameEmoji(fileId, size: element.frame.size, ink: theme.colors.accent, context: context, still: context.isLite(.emoji) || Platform.current.accessibility.reduceMotion, twice: true)
         }, trust: .user)
     }
 

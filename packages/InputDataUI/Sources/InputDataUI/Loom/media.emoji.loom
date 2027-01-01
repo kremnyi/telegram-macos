@@ -25,7 +25,7 @@ func stickerSpec(raw) {
     let ratio = bounded ? 1 : min(raw.width / raw.pixelWidth, raw.height / raw.pixelHeight)
     let width = bounded ? raw.width : raw.pixelWidth * ratio
     let height = bounded ? raw.height : raw.pixelHeight * ratio
-    let mode = raw.still ? "still" : raw.once ? "once:end=last" : "loop"
+    let mode = raw.still ? "still" : raw.twice ? "once:count=2:end=first" : raw.once ? "once:end=last" : "loop"
     return ["source": "frames:" + raw.key + ":" + mode + ":rate=30:tint" + (playing ? "" : ":paused"),
         "w": width, "h": height, "x": floor((raw.width - width) / 2), "y": floor((raw.height - height) / 2)]
 }

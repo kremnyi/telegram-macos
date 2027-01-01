@@ -23,6 +23,8 @@ test "a file sticker retains its aspect, natural frame identity and first frame 
     handle("showSticker", args: [["key": "gift", "width": 120, "height": 60, "pixelWidth": 400, "pixelHeight": 200, "still": true, "fallback": true]])
     expect(stickerSpec(state("sticker")).source == "frames:gift:still:rate=30:tint")
     expect(stickerSpec(state("sticker")).w == 120 && stickerSpec(state("sticker")).h == 60)
+    handle("showSticker", args: [["key": "gift", "width": 16, "height": 16, "twice": true]])
+    expect(stickerSpec(state("sticker")).source == "frames:gift:once:count=2:end=first:rate=30:tint")
     set(failed: true)
     expect(element("fallback").exists && !element("sticker").exists)
 }

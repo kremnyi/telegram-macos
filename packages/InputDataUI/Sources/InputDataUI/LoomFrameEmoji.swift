@@ -12,7 +12,7 @@ public final class LoomFrameEmoji: LoomHostedArtwork {
     private var find: ((PlatformHost) -> Void)?
 
     public init?(_ fileId: Int64, file: TelegramMediaFile? = nil, size: CGSize, ink: PlatformColor, context: any AccountContextProtocol,
-                 tinted: Bool = false, once: Bool = false, still: Bool = false, ofScreen: Bool = false) {
+                 tinted: Bool = false, once: Bool = false, still: Bool = false, twice: Bool = false, ofScreen: Bool = false) {
         guard let document = Self.document, size.width > 0, size.height > 0 else { return nil }
         page = LoomLayerHost(document: document, size: size, trust: .app, startsSources: false, rendersInitially: false)
         let layer = SimpleLayer()
@@ -26,7 +26,7 @@ public final class LoomFrameEmoji: LoomHostedArtwork {
             let wide: Value = pixels.map { .int(Int($0.width)) } ?? .null, high: Value = pixels.map { .int(Int($0.height)) } ?? .null
             page.handle("showSticker", [.record([
                 "key": .string(frames?.key ?? ""), "width": .double(size.width), "height": .double(size.height), "pixelWidth": wide, "pixelHeight": high,
-                "inline": .bool(false), "once": .bool(once), "still": .bool(still), "fallback": .bool(false), "ink": .string(ink.loomSRGBHex()),
+                "inline": .bool(false), "once": .bool(once), "still": .bool(still), "twice": .bool(twice), "fallback": .bool(false), "ink": .string(ink.loomSRGBHex()),
             ])])
             page.updateNow()
         }
