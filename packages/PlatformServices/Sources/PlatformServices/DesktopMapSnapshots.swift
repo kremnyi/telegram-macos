@@ -167,3 +167,18 @@ private final class Snapshot {
         }
     }
 }
+
+private extension DesktopMapCamera {
+    static let deepest = 19.0
+
+    static func spanZoom(latitude: Double, centerY: Double, span: Double, width: Double, height: Double) -> Double {
+        let north = world(latitude: latitude + span / 2), south = world(latitude: latitude - span / 2)
+        let vertical = max(1e-9, 2 * max(centerY - north, south - centerY)), horizontal = max(1e-9, span / 360)
+        return log2(max(1, min(width / horizontal, height / vertical)) / tileSide)
+    }
+
+    static func world(latitude: Double) -> Double {
+        let degrees = max(-85.05112878, min(85.05112878, latitude))
+        return (1 - asinh(tan(degrees * .pi / 180)) / .pi) / 2
+    }
+}

@@ -1,7 +1,7 @@
 import Foundation
+import TelegramRust
 
 public struct DesktopMapCamera: Equatable {
-    public static let deepest = 19.0
     static let tileSide = 256.0
 
     public private(set) var x: Double
@@ -13,90 +13,50 @@ public struct DesktopMapCamera: Equatable {
     }
 
     public init(_ center: PlatformCoordinate, span: Double, in size: CGSize) {
-        (x, y) = Self.world(center)
-        zoom = Self.spanZoom(latitude: center.latitude, centerY: y, span: span, width: Double(size.width), height: Double(size.height))
-        self = kept(in: size)
+        self = Self().camera(0, size, center.latitude, center.longitude, span)
     }
 
-    static func spanZoom(latitude: Double, centerY: Double, span: Double, width: Double, height: Double) -> Double {
-        let north = world(latitude: latitude + span / 2), south = world(latitude: latitude - span / 2)
-        let vertical = max(1e-9, 2 * max(centerY - north, south - centerY)), horizontal = max(1e-9, span / 360)
-        return log2(max(1, min(width / horizontal, height / vertical)) / tileSide)
-    }
-
-    public var center: PlatformCoordinate? { Self.coordinate(x: x, y: y) }
+    public var center: PlatformCoordinate? { place(ask(1)) }
     var side: Double { Self.tileSide * exp2(zoom) }
-
-    static func world(latitude: Double) -> Double {
-        let degrees = max(-85.05112878, min(85.05112878, latitude))
-        return (1 - asinh(tan(degrees * .pi / 180)) / .pi) / 2
-    }
-
-    static func world(_ coordinate: PlatformCoordinate) -> (Double, Double) { ((coordinate.longitude + 180) / 360, world(latitude: coordinate.latitude)) }
-
-    static func coordinate(x: Double, y: Double) -> PlatformCoordinate? {
-        PlatformCoordinate(latitude: atan(sinh(.pi * (1 - 2 * min(1, max(0, y))))) * 180 / .pi, longitude: (x - floor(x)) * 360 - 180)
-    }
-
-    public func coordinate(at point: CGPoint, in size: CGSize) -> PlatformCoordinate? {
-        Self.coordinate(x: x + (Double(point.x) - Double(size.width) / 2) / side, y: y + (Double(point.y) - Double(size.height) / 2) / side)
-    }
-
-    public func point(of coordinate: PlatformCoordinate, in size: CGSize) -> CGPoint {
-        let (toX, toY) = Self.world(coordinate)
-        return CGPoint(x: Double(size.width) / 2 + Self.nearest(toX - x) * side, y: Double(size.height) / 2 + (toY - y) * side)
-    }
 
     static func nearest(_ distance: Double) -> Double { distance - distance.rounded() }
 
-    public func moved(by offset: CGPoint, in size: CGSize) -> DesktopMapCamera {
-        DesktopMapCamera(x: x - Double(offset.x) / side, y: y - Double(offset.y) / side, zoom: zoom).kept(in: size)
+    private func ask(_ question: UInt64, _ size: CGSize = CGSize(), _ a: Double = 0, _ b: Double = 0, _ c: Double = 0, _ d: Double = 0, count: Int = 3) -> [Double] {
+        let input = [x, y, zoom, Double(size.width), Double(size.height), a, b, c, d]
+        var output = [Double](repeating: .nan, count: count)
+        _ = telegram_map_camera(question, input, input.count * 8, &output, count * 8)
+        return output
     }
 
-    public func zoomed(by change: Double, around point: CGPoint, in size: CGSize) -> DesktopMapCamera {
-        let next = DesktopMapCamera(zoom: Self.limited(zoom + change, in: size)), (dx, dy) = (Double(point.x) - Double(size.width) / 2, Double(point.y) - Double(size.height) / 2)
-        return DesktopMapCamera(x: x + dx / side - dx / next.side, y: y + dy / side - dy / next.side, zoom: next.zoom).kept(in: size)
+    private func camera(_ question: UInt64, _ size: CGSize = CGSize(), _ a: Double = 0, _ b: Double = 0, _ c: Double = 0, _ d: Double = 0) -> DesktopMapCamera {
+        let answer = ask(question, size, a, b, c, d)
+        return DesktopMapCamera(x: answer[0], y: answer[1], zoom: answer[2])
     }
 
-    public func kept(in size: CGSize) -> DesktopMapCamera {
-        var result = DesktopMapCamera(x: x - floor(x), y: y, zoom: Self.limited(zoom, in: size))
-        let half = min(0.5, Double(size.height) / result.side / 2)
-        result.y = min(1 - half, max(half, y))
-        return result
+    private func place(_ answer: [Double]) -> PlatformCoordinate? { PlatformCoordinate(latitude: answer[0], longitude: answer[1]) }
+
+    public func coordinate(at point: CGPoint, in size: CGSize) -> PlatformCoordinate? { place(ask(2, size, Double(point.x), Double(point.y))) }
+
+    public func point(of coordinate: PlatformCoordinate, in size: CGSize) -> CGPoint {
+        let answer = ask(3, size, coordinate.latitude, coordinate.longitude)
+        return CGPoint(x: answer[0], y: answer[1])
     }
 
-    private static func limited(_ zoom: Double, in size: CGSize) -> Double {
-        let widest = log2(max(tileSide, Double(max(size.width, size.height))) / tileSide)
-        return zoom.isFinite ? min(max(deepest, widest), max(widest, zoom)) : widest
-    }
+    public func moved(by offset: CGPoint, in size: CGSize) -> DesktopMapCamera { camera(4, size, Double(offset.x), Double(offset.y)) }
 
-    func between(_ target: DesktopMapCamera, _ progress: Double) -> DesktopMapCamera {
-        let level = zoom + (target.zoom - zoom) * progress
-        let (from, to, now) = (exp2(-zoom), exp2(-target.zoom), exp2(-level))
-        let share = abs(to - from) < 1e-12 * max(from, to) ? progress : (now - from) / (to - from)
-        return DesktopMapCamera(x: x + Self.nearest(target.x - x) * share, y: y + (target.y - y) * share, zoom: level)
-    }
+    public func zoomed(by change: Double, around point: CGPoint, in size: CGSize) -> DesktopMapCamera { camera(5, size, Double(point.x), Double(point.y), change) }
+
+    public func kept(in size: CGSize) -> DesktopMapCamera { camera(6, size) }
+
+    func between(_ target: DesktopMapCamera, _ progress: Double) -> DesktopMapCamera { camera(7, CGSize(), target.x, target.y, target.zoom, progress) }
 
     func tiles(in size: CGSize) -> [(tile: DesktopMapTile, frame: CGRect)] {
-        guard size.width > 0, size.height > 0 else { return [] }
-        let level = Int(min(Self.deepest, max(0, zoom.rounded()))), count = 1 << level, length = side / Double(count)
-        let (left, top) = (x * side - Double(size.width) / 2, y * side - Double(size.height) / 2)
-        let right = (left + Double(size.width)).nextDown, bottom = (top + Double(size.height)).nextDown
-        let first = Int(floor(left / length)), last = Int(floor(right / length))
-        let topRow = max(0, Int(floor(top / length))), bottomRow = min(count - 1, Int(floor(bottom / length)))
-        guard first <= last, topRow <= bottomRow else { return [] }
-        let middleX = x * Double(count) - 0.5, middleY = y * Double(count) - 0.5
-        var found: [(tile: DesktopMapTile, frame: CGRect, distance: Double)] = []
-        for row in topRow ... bottomRow {
-            for column in first ... last {
-                let wrapped = (column % count + count) % count
-                let tile = DesktopMapTile(zoom: level, x: wrapped, y: row)
-                let origin = CGPoint(x: Double(column) * length - left, y: Double(row) * length - top)
-                let frame = CGRect(origin: origin, size: CGSize(width: length, height: length))
-                let dx = Double(column) - middleX, dy = Double(row) - middleY
-                found.append((tile: tile, frame: frame, distance: dx * dx + dy * dy))
-            }
+        var answer = ask(8, size, count: 3 + 64 * 4)
+        if answer[0] > 64 { answer = ask(8, size, count: 3 + Int(answer[0]) * 4) }
+        let side = CGSize(width: answer[2], height: answer[2])
+        return stride(from: 3, to: 3 + Int(answer[0]) * 4, by: 4).map { at in
+            let tile = DesktopMapTile(zoom: Int(answer[1]), x: Int(answer[at]), y: Int(answer[at + 1]))
+            return (tile, CGRect(origin: CGPoint(x: answer[at + 2], y: answer[at + 3]), size: side))
         }
-        return found.sorted { $0.distance < $1.distance }.map { ($0.tile, $0.frame) }
     }
 }

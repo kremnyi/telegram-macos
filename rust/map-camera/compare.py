@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs the Swift of the app beside the crate on the same made-up cases and compares the answers bit for bit.
+"""Runs the former Swift of the app beside the crate on the same made-up cases and compares the answers bit for bit.
 
 compare.py [CASES] [--record N]
 """
@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 CRATE = Path(__file__).resolve().parent
-SOURCE = CRATE.parent.parent / "packages/PlatformServices/Sources/PlatformServices/DesktopMapCamera.swift"
+SOURCE = "921d8b66681855eba92f3bc233cc725b101a9ffa:packages/PlatformServices/Sources/PlatformServices/DesktopMapCamera.swift"
 
 DRIVER = r'''
 public struct PlatformCoordinate: Equatable {
@@ -87,8 +87,10 @@ def case(r):
 def swift_program(folder):
     main = Path(folder) / "main.swift"
     main.write_text("import Foundation\n" + DRIVER)
+    source = Path(folder) / "DesktopMapCamera.swift"
+    source.write_bytes(subprocess.check_output(["git", "show", SOURCE], cwd=CRATE))
     program = Path(folder) / "swift-map"
-    subprocess.run(["swiftc", "-O", "-package-name", "p", str(SOURCE), str(main), "-o", str(program)], check=True)
+    subprocess.run(["swiftc", "-O", "-package-name", "p", str(source), str(main), "-o", str(program)], check=True)
     return program
 
 

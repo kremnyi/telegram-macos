@@ -555,6 +555,7 @@ TELEGRAM_RUST_ANSWER(telegram_images_heif_canvas_open);
 TELEGRAM_RUST_ANSWER(telegram_images_heif_canvas_draw);
 TELEGRAM_RUST_ANSWER(telegram_images_heif_canvas_pixels);
 TELEGRAM_RUST_RAW_FILL(telegram_drop_target_landing);
+TELEGRAM_RUST_RAW_FILL(telegram_map_camera);
 
 TELEGRAM_RUST_ANSWER(telegram_language_codes);
 TELEGRAM_RUST_ANSWER(telegram_sticker_key_paths);
