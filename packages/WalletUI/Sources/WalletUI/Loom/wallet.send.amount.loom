@@ -50,11 +50,11 @@ func amountNanograms(text, mode, rate, sep) {
 
 func amountAllowed(text, sep) = count(filter(amountChars(text), c => indexOf("0123456789" + sep, c) < 0)) == 0
 func amountMark(raw) = contains([".", ","], amounts.latinAmount(raw))
-func amountReplacement(raw, sep) = amountMark(raw) ? sep : amountNormalized(raw)
+func amountReplacement(raw, sep) = amountMark(raw) ? sep : replace(amountNormalized(raw), "٫", sep)
 func amountInRange(text, start, length) = start >= 0 && start <= count(text) && length >= 0 && length <= count(text) - start
 func amountJoined(text, start, length, replacement) = substring(text, 0, start) + replacement + substring(text, start + length)
-func amountShapeOK(joined, mode, sep) = amountAllowed(joined, sep) && amountOccurrences(joined, sep) <= 1
-    && (indexOf(joined, sep) < 0 || count(joined) - indexOf(joined, sep) - count(sep) <= (mode == "gram" ? 9 : 2))
+func amountShapeOK(joined, precision, sep) = amountAllowed(joined, sep) && amountOccurrences(joined, sep) <= 1
+    && (indexOf(joined, sep) < 0 || count(joined) - indexOf(joined, sep) - count(sep) <= precision)
 
 func amountShaped(joined, caret, replacement, sep) {
     let bare = joined == sep
@@ -73,18 +73,21 @@ func amountChecked(edit, mode, rate, sep) {
     return amount == nil ? nil : [...edit, "amount": amount]
 }
 
-func amountReplaceWith(text, start, length, replacement, mode, rate, sep) {
+func amountReplaceWith(text, start, length, replacement, d) {
     let joined = amountJoined(text, start, length, replacement)
-    return amountChecked(amountShapeOK(joined, mode, sep) ? amountShaped(joined, start + count(replacement), replacement, sep) : nil, mode, rate, sep)
+    let precision = d.mode == "gram" ? 9 : max(2, d.fiatDigits ?? 2)
+    let sep = d.decimalSeparator
+    let edit = amountShapeOK(joined, precision, sep) ? amountShaped(joined, start + count(replacement), replacement, sep) : nil
+    return amountChecked(edit, d.mode, d.rate, sep)
 }
 
-func amountReplace(text, start, length, raw, mode, rate, sep) = sep == "" || !amountInRange(text, start, length) ? nil
-    : amountReplaceWith(text, start, length, amountReplacement(raw, sep), mode, rate, sep)
+func amountReplace(text, start, length, raw, d) = d.decimalSeparator == "" || !amountInRange(text, start, length) ? nil
+    : amountReplaceWith(text, start, length, amountReplacement(raw, d.decimalSeparator), d)
 
 func amountIgnored(text, start, length, raw, sep) = text == "0" + sep && start == count(text) && length == 0 && (raw == sep || amountMark(raw))
 func amountEditResult(edit) = edit == nil ? ["result": "rejected"] : [...edit, "result": "accepted"]
-func amountEdit(text, start, length, raw, mode, rate, sep) = amountIgnored(text, start, length, raw, sep) ? ["result": "ignored"]
-    : amountEditResult(amountReplace(text, start, length, raw, mode, rate, sep))
+func amountEdit(text, start, length, raw, d) = amountIgnored(text, start, length, raw, d.decimalSeparator) ? ["result": "ignored"]
+    : amountEditResult(amountReplace(text, start, length, raw, d))
 
 func amountCanEdit(d) = d.decimalSeparator != "" && (d.mode == "gram" || (d.rate != nil && d.rate > 0))
 

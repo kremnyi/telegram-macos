@@ -526,9 +526,10 @@ func amountCommit(edit, inserted) {
 }
 
 func amountReplaceRange(start, length, raw) {
-    if !amountCanEdit(form()) { return }
+    let d = form()
+    if !amountCanEdit(d) { return }
     if raw == "" && length == 0 { return }
-    let edit = amountEdit(amountText, start, length, raw, mode, data.rate, locale.decimalSeparator)
+    let edit = amountEdit(amountText, start, length, raw, d)
     if edit.result == "rejected" {
         amountRefusals += 1
     } else if edit.result == "accepted" {
@@ -714,7 +715,7 @@ on amountKey(event) {
         amountEndIntro()
         amountReplaceRange(amountSel[0], amountSel[1] - amountSel[0], event.text)
     } else if event.kind == "set" {
-        let edit = amountReplace(amountText, 0, count(amountText), event.text, mode, data.rate, locale.decimalSeparator)
+        let edit = amountReplace(amountText, 0, count(amountText), event.text, form())
         if edit == nil { amountShow(amountText) } else { amountCommit(edit, event.text) }
     } else if event.kind == "select" {
         let nextSel = [min(event.start, count(amountText)), min(event.end, count(amountText))]

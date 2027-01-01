@@ -51,6 +51,19 @@ test "fiat amounts edit without spinning the diamond" {
     expectCall("payments.setTransferAmount", args: [1600000000, false])
 }
 
+test "a three-decimal fiat amount stays editable after switching from Grams" {
+    set(mode: "gram", locale: ["decimalSeparator": ".", "groupingSeparator": ","], data: [...data, "ready": true, "amount": 1234000000, "rate": 1, "fiatDigits": 3, "currency": "BHD"])
+    handle("toggleMode")
+    expect(amountText == "1.234")
+    handle("amountKey", args: [["kind": "select", "start": 0, "end": 1]])
+    handle("amountKey", args: [["kind": "insert", "text": "2"]])
+    expect(amountText == "2.234")
+    expectCall("payments.setTransferAmount", args: [2234000000, false], count: 1)
+    handle("amountKey", args: [["kind": "command", "name": "end", "shift": false]])
+    handle("amountKey", args: [["kind": "insert", "text": "5"]])
+    expect(amountText == "2.234" && amountRefusals == 1)
+}
+
 test "fiat amounts refuse edits until the rate is known" {
     set(mode: "fiat")
     set(locale: ["decimalSeparator": ".", "groupingSeparator": ","], data: ["rate": nil])
@@ -3025,6 +3038,17 @@ test "the amount to send stands in one piece from right to left too" {
 
 test "A no-break space is not counted in the text before an amount" {
     expect(txtPrefixCount("GRAM" + fromCodepoints([160])) == 4)
+}
+
+test "pasting an Arabic decimal amount in one go keeps the fraction" {
+    set(mode: "gram", locale: ["decimalSeparator": ".", "groupingSeparator": ","])
+    handle("amountKey", args: [["kind": "paste", "text": "٢٫٥"]])
+    expect(amountText == "2.5" && amountSel == [3, 3])
+    expectCall("payments.setTransferAmount", args: [2500000000, false], count: 1)
+    handle("amountKey", args: [["kind": "command", "name": "selectAll", "shift": false]])
+    handle("amountKey", args: [["kind": "paste", "text": "٢٫٥٫٦"]])
+    expect(amountText == "2.5" && amountRefusals == 1)
+    expectCall("payments.setTransferAmount", count: 1)
 }
 
 test "the decimal mark of another keyboard is typed as the one of the region" {
