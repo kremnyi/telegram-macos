@@ -116,6 +116,7 @@ mod tiff;
 mod video_thumbnail;
 mod video_trim;
 mod video_captions;
+mod video_message;
 mod screen_updates;
 mod text_reveal;
 mod reveal_plan;

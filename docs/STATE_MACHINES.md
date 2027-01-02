@@ -1049,7 +1049,8 @@ The lifecycle is Idle (paused, no microphone) → Recording (`!paused`, micropho
 
 #### MEDIA-M7. `VideoMessageMachine` (video message recording)
 **Files:**
-- `packages/MediaRecorder/Sources/VideoMessageRules/VideoMessageMachine.swift`: the pure machine, without a clock, files or a camera. `handle(event)` returns the effects.
+- `rust/video-message`: the pure machine, without a clock, files or a camera.
+- `packages/MediaRecorder/Sources/VideoMessageRules/VideoMessageMachine.swift`: holds that machine. `handle(event)` returns the effects.
 - `packages/MediaRecorder/Sources/MediaRecorder/VideoRecorderPipeline.swift`: runs the effects on `VideoRecorderPipeline.queue` and publishes `VideoRecordingStatus`.
 - `PlatformVideoMessageCapture` in `packages/PlatformServices`: camera, microphone, picture and movie file. `packages/PlatformMac` implements it with `MacVideoMessageCapture`, `MacVideoMessageRenderer` (Metal, Core Image on Macs without Metal) and `MacVideoMessageWriter`.
 

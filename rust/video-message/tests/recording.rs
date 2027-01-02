@@ -59,3 +59,39 @@ fn resume_recognizes_the_same_file_in_two_spellings() {
     assert!(m.original_take());
     assert_eq!(m.handle(Failure), [Publish(Phase::Paused), CloseCapture, NotStored { seconds: Some(2.), sent: false }]);
 }
+
+#[test]
+fn a_restored_take_opens_the_camera_only_to_go_on() {
+    let take = |seconds| Take { path: "a".into(), seconds };
+    for (seconds, phase) in [(0., Phase::Idle), (f64::NAN, Phase::Idle), (3., Phase::Paused), (60., Phase::Paused)] {
+        let mut m = Machine::new("a");
+        m.handle(Restore(vec![take(seconds)]));
+        assert_eq!(m.phase(), phase);
+        let resumed = m.handle(Resume("b"));
+        if seconds == 3. {
+            assert_eq!(resumed, [AbandonJoin, Publish(Phase::Starting), OpenCapture]);
+            assert_eq!(m.handle(Ready), [Publish(Phase::Recording), Begin("b".into())]);
+        } else {
+            assert!(resumed.is_empty());
+        }
+    }
+    let mut parts = Machine::new("a");
+    let joined = Join { id: 1, paths: vec!["a".into(), "a".into()], range: None, path: "a.joined0.mp4".into() };
+    assert_eq!(parts.handle(Restore(vec![take(3.), take(2.)])), [joined]);
+    assert!(parts.handle(Start).is_empty());
+    assert_eq!(parts.handle(Joined(1, None))[0], Publish(Phase::Failed));
+}
+
+#[test]
+fn a_step_refuses_a_message_it_cannot_read() {
+    let mut m = Machine::new("a");
+    for bad in
+        [&[][..], &[14], &[0, 0], &[4, 0], &[1, 1, 0, 0, 0], &[6, 0, 0, 0, 0, 0, 0, 0, 0, 2], &[8, 2, 0, 0, 0, 97]]
+    {
+        assert_eq!(m.step(bad), None, "{bad:?}");
+        assert_eq!(m.phase(), Phase::Idle);
+    }
+    let reply = m.step(&[0]).unwrap();
+    assert_eq!(reply[..2], [Phase::Starting as u8, 1]);
+    assert_eq!(reply[reply.len() - 7..], [2, 0, 0, 0, 6, Phase::Starting as u8, 0]);
+}

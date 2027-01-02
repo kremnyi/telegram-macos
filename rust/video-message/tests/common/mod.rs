@@ -42,7 +42,14 @@ pub fn answer(i: usize) -> String {
     for j in 0..prefix + 1 + next(16) {
         let p = paths[next(paths.len())];
         let s = times[next(times.len())];
-        let e = if j < prefix {
+        let e = if prefix == 0 && j == 0 && next(4) != 0 {
+            let seconds = [0.1, 0.4, 0.5, 3., 30., 59.9, 60., 61., 0., f64::NAN, f64::INFINITY];
+            Restore(
+                (0..next(4))
+                    .map(|_| Take { path: paths[next(paths.len())].into(), seconds: seconds[next(seconds.len())] })
+                    .collect(),
+            )
+        } else if j < prefix {
             match j {
                 0 => Start,
                 1 => Ready,
@@ -75,7 +82,7 @@ pub fn answer(i: usize) -> String {
             }
         };
         let effects = m.handle(e);
-        write!(out, "|{}", m.phase() as u8).unwrap();
+        write!(out, "|{}{}", m.phase() as u8, u8::from(m.ending())).unwrap();
         for (k, e) in effects.into_iter().enumerate() {
             if k != 0 {
                 out.push(';')
@@ -94,5 +101,8 @@ pub fn answer(i: usize) -> String {
         if m.trimming() { 'y' } else { 'n' }
     )
     .unwrap();
+    for t in m.segments() {
+        write!(out, "|{}:{}", t.path, t.seconds.to_bits()).unwrap();
+    }
     out.replace("\r\n", "~")
 }

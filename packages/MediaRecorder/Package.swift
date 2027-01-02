@@ -38,7 +38,7 @@ let package = Package(
             name: "MediaRecorder",
             dependencies: ["VideoMessageRules", "VoiceRecording", .product(name: "LoomApp", package: "Loom")] + opus + deps.map { .product(name: $0.0, package: $0.0, condition: nil) },
             swiftSettings: nativeOpus ? [.define("MEDIA_RECORDER_OPUS_PACKETS")] : nil),
-        .target(name: "VideoMessageRules"),
+        .target(name: "VideoMessageRules", dependencies: [.product(name: "TelegramRust", package: "TelegramRust")]),
         .testTarget(name: "VideoMessageRulesTests", dependencies: ["VideoMessageRules"]),
         .target(name: "VoiceRecording", dependencies: [.product(name: "PlatformServices", package: "PlatformServices"), .product(name: "TelegramRust", package: "TelegramRust")]),
         .target(name: "VoiceFixtures", dependencies: ["VoiceRecording"], path: "Tests/VoiceFixtures"),

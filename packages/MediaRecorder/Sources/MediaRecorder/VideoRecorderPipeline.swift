@@ -57,7 +57,7 @@ public final class VideoRecorderPipeline {
     public var encodedSide: Int { capture?.side ?? 0 }
     public var preview: AnyObject? { capture?.preview }
 
-    private var machine: VideoMessageMachine
+    private let machine: VideoMessageMachine
     private var capture: PlatformVideoMessageCapture?
     public private(set) var thumbnail: LoomPixelImage?
     private(set) var liveUploading: PreUploadManager?

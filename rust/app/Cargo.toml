@@ -100,6 +100,7 @@ telegram-agent-markup = { path = "../agent-markup" }
 telegram-quote-slices = { path = "../quote-slices" }
 telegram-selection-copy = { path = "../selection-copy" }
 telegram-video-trim = { path = "../video-trim" }
+telegram-video-message = { path = "../video-message" }
 telegram-duck-wire = { path = "../duck-wire" }
 telegram-png-pixels = { path = "../png-pixels" }
 telegram-png-writer = { path = "../png-writer" }

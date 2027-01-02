@@ -20,6 +20,8 @@ pub fn rules(id: u64, input: &[u8]) -> LoomBridgeAnswer {
         [19, message @ ..] => bytes(|| validator::request(message)),
         [20, message @ ..] => bytes(|| validator::reply(message)),
         [21, message @ ..] => bytes(|| validator::open_options(message)),
+        [32, path @ ..] => crate::video_message::open(path),
+        [33, event @ ..] => crate::video_message::step(id, event),
         [48, message @ ..] => model::request(message),
         [49, page @ ..] => model::page(id, page),
         [50, state @ ..] => model::next(state),

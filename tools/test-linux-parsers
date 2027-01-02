@@ -138,7 +138,7 @@ SUITES = [
     {"package": "DataUsageUI", "suite": "DataUsageRulesTests", "rust_bridge": True, "submodules": []},
     {"package": "GroupCallScreenUI", "suite": "GroupCallScreenUITests", "rust_bridge": True, "submodules": []},
     {"package": "HTMLBubbles", "suite": "HTMLBubblePolicyTests", "rust_bridge": True, "submodules": []},
-    {"package": "MediaRecorder", "suite": "VideoMessageRulesTests", "submodules": []},
+    {"package": "MediaRecorder", "suite": "VideoMessageRulesTests", "rust_bridge": True, "submodules": []},
     {"package": "MediaRecorder", "suite": "VoiceRecordingTests", "rust_bridge": True, "submodules": []},
     {"package": "TelegramMedia", "suite": "GIFTimingTests", "submodules": []},
     {"package": "TelegramMedia", "suite": "VideoTrimCoreTests", "rust_bridge": True, "submodules": []},
