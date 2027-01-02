@@ -9,6 +9,7 @@ pub mod markup;
 pub mod policy;
 pub mod recovery;
 pub mod stops;
+pub mod store;
 pub mod values;
 pub mod wheel;
 
