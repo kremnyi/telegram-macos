@@ -3,7 +3,6 @@
 import PackageDescription
 
 let deps: [(String, String)] = [
-    ("SharedCore", "../SharedCore"),
     ("LoomTelegramAPI", "../LoomTelegramAPI"),
     ("TelegramContext", "../TelegramContext"),
     ("TelegramUtils", "../TelegramUtils"),

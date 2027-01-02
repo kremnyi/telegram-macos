@@ -22,7 +22,6 @@ package = Package(name: "PreviewSenderUI", dependencies: loom, targets: rules)
 let deps: [(String, String)] = [
     ("LoomTelegramAPI", "../LoomTelegramAPI"),
     ("AppAnalytics", "../AppAnalytics"),
-    ("SharedCore", "../SharedCore"),
     ("TelegramTheme", "../TelegramTheme"),
     ("TelegramContext", "../TelegramContext"),
     ("TelegramUtils", "../TelegramUtils"),
@@ -65,7 +64,6 @@ package = Package(
             name: "PreviewSenderUITests",
             dependencies: [
                 "PreviewSenderRules", "PreviewSenderUI",
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "TelegramContext", package: "TelegramContext"),
                 .product(name: "TelegramTheme", package: "TelegramTheme"),
                 .product(name: "TelegramMediaImages", package: "TelegramMediaImages"),

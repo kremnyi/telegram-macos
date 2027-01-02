@@ -49,7 +49,7 @@ package = Package(
             path: "Sources/HiddenChats"),
         .testTarget(
             name: "HiddenChatsTests",
-            dependencies: ["HiddenChats", "HiddenSpace", .product(name: "AccountTestSupport", package: "TelegramContext"), .product(name: "SharedCore", package: "SharedCore")],
+            dependencies: ["HiddenChats", "HiddenSpace", .product(name: "AccountTestSupport", package: "TelegramContext")],
             path: "Tests/HiddenChatsTests"),
     ]
 )
