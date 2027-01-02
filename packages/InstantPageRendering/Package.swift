@@ -63,7 +63,6 @@ let rendering: [Target] = [
             "InstantPageCore",
             .product(name: "LoomApp", package: "Loom"), .product(name: "LoomCore", package: "Loom"), .product(name: "LoomUI", package: "Loom"),
             .product(name: "PlatformServices", package: "PlatformServices"),
-            .product(name: "SharedCore", package: "SharedCore"),
             .product(name: "TelegramContext", package: "TelegramContext"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
             .product(name: "ChatInputText", package: "InputView"),
@@ -78,7 +77,6 @@ let rendering: [Target] = [
         dependencies: [
             "InstantPageRendering",
             .product(name: "LoomCore", package: "Loom"), .product(name: "LoomUI", package: "Loom"),
-            .product(name: "SharedCore", package: "SharedCore"),
             .product(name: "ChatModeTypes", package: "ChatModeTypes"),
         ] + testServices,
         exclude: portableOnly ? [

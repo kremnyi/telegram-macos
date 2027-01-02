@@ -38,7 +38,7 @@ let package = Package(
         .target(name: "PeerMediaPaging", dependencies: pagingModules),
         .testTarget(name: "PeerMediaPagingTests", dependencies: ["PeerMediaPaging"] + pagingModules),
         .target(name: "SharedMediaRows", dependencies: ["SharedCore", .product(name: "MessageTypes", package: "ChatModeTypes"), .product(name: "LoomApp", package: "Loom"), "TelegramRust"]),
-        .testTarget(name: "SharedMediaRowsTests", dependencies: ["SharedMediaRows", "SharedCore", .product(name: "MessageTypes", package: "ChatModeTypes"), .product(name: "LoomApp", package: "Loom")]),
+        .testTarget(name: "SharedMediaRowsTests", dependencies: ["SharedMediaRows", .product(name: "MessageTypes", package: "ChatModeTypes"), .product(name: "LoomApp", package: "Loom")]),
         .target(
             name: "PeerMediaUI",
             dependencies: [
@@ -56,7 +56,6 @@ let package = Package(
             dependencies: [
                 "PeerMediaUI",
                 .product(name: "LoomCore", package: "Loom"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "TelegramTheme", package: "TelegramTheme"),
                 .product(name: "TelegramMediaImages", package: "TelegramMediaImages"),
                 .product(name: "ChatHistoryModel", package: "ChatHistoryModel", condition: nil),

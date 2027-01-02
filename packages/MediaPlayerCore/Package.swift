@@ -49,7 +49,7 @@ package = Package(
     ],
     dependencies: [
         .package(name: "PlatformServices", path: "../PlatformServices"),
-        .package(name: "SharedCore", path: "../SharedCore"), .package(name: "TelegramContext", path: "../TelegramContext"),
+        .package(name: "TelegramContext", path: "../TelegramContext"),
         .package(name: "LottiePlayer", path: "../LottiePlayer"),
         .package(name: "MediaDecodeXPC", path: "../MediaDecodeXPC"),
         .package(name: "Loom", path: "../Loom"),
@@ -60,7 +60,6 @@ package = Package(
             dependencies: [
                 "MediaPlayerAudio",
                 .product(name: "PlatformServices", package: "PlatformServices"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "LottiePlayer", package: "LottiePlayer"),
                 .product(name: "MediaDecodeXPC", package: "MediaDecodeXPC"),
                 .product(name: "LoomUI", package: "Loom"),
@@ -74,7 +73,6 @@ package = Package(
                 "MediaPlayerAudio", .product(name: "AccountTestSupport", package: "TelegramContext"),
                 .product(name: "PlatformServices", package: "PlatformServices"),
                 .product(name: "LottiePlayer", package: "LottiePlayer"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "MediaDecodeXPC", package: "MediaDecodeXPC"),
             ] + native,
             exclude: nativeTests),

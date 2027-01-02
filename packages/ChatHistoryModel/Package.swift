@@ -11,17 +11,15 @@ let chatTranslation: Target = .target(
     name: "ChatTranslation",
     dependencies: [
         .product(name: "TranslationLanguages", package: "OnDeviceSpeech"),
-        .product(name: "SharedCore", package: "SharedCore"),
     ])
 let chatTranslationTests: Target = .testTarget(
     name: "ChatTranslationTests",
-    dependencies: ["ChatTranslation", .product(name: "AccountTestSupport", package: "TelegramContext"), .product(name: "SharedCore", package: "SharedCore")])
+    dependencies: ["ChatTranslation", .product(name: "AccountTestSupport", package: "TelegramContext")])
 let chatHistoryRules: Target = .target(
     name: "ChatHistoryRules",
     dependencies: [
         .product(name: "PlatformServices", package: "PlatformServices"),
         .product(name: "RepliesPeerIds", package: "TelegramUtils"),
-        .product(name: "SharedCore", package: "SharedCore"),
         .product(name: "TelegramContext", package: "TelegramContext"),
     ])
 let chatHistoryRulesTests: Target = .testTarget(
@@ -29,9 +27,8 @@ let chatHistoryRulesTests: Target = .testTarget(
     dependencies: [
         "ChatHistoryRules",
         .product(name: "RepliesPeerIds", package: "TelegramUtils"),
-        .product(name: "SharedCore", package: "SharedCore"),
     ])
-let portablePackages: [Package.Dependency] = ["Loom", "OnDeviceSpeech", "PlatformServices", "SharedCore", "TelegramContext", "TelegramUtils"].map { .package(name: $0, path: "../" + $0) }
+let portablePackages: [Package.Dependency] = ["Loom", "OnDeviceSpeech", "PlatformServices", "TelegramContext", "TelegramUtils"].map { .package(name: $0, path: "../" + $0) }
 
 let hasEngine = Context.environment["TELEGRAM_ENGINE"]?.isEmpty == false
 let macPackages: [Package.Dependency] = portableOnly ? [] : [.package(name: "PlatformMac", path: "../PlatformMac")]
@@ -66,7 +63,7 @@ let package = Package(
                 .product(name: "ChatModeTypes", package: "ChatModeTypes", condition: nil),
                 .product(name: "TelegramMediaImages", package: "TelegramMediaImages", condition: nil),
                 .product(name: "ChatInputText", package: "InputView"), .product(name: "AppAnalytics", package: "AppAnalytics"),
-            ] + ["SharedCore", "MediaDecodeXPC", "HiddenChats", "InputDataUI", "LocalAnimations", "TelegramHelpers", "TelegramMedia"].map { .product(name: $0, package: $0) } + macPlatform,
+            ] + ["MediaDecodeXPC", "HiddenChats", "InputDataUI", "LocalAnimations", "TelegramHelpers", "TelegramMedia"].map { .product(name: $0, package: $0) } + macPlatform,
             path: "Sources/ChatHistoryModel",
             exclude: ["Loom"],
             plugins: [.plugin(name: "LoomScreensPlugin", package: "LoomTelegram")]),
@@ -75,7 +72,6 @@ let package = Package(
             dependencies: [
                 "ChatHistoryModel",
                 .product(name: "ChatModeTypes", package: "ChatModeTypes"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "TelegramContext", package: "TelegramContext"),
                 .product(name: "TelegramUtils", package: "TelegramUtils"), .product(name: "UITestSupport", package: "TelegramUtils"),
                 .product(name: "InputView", package: "InputView"),

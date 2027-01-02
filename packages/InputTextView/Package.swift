@@ -64,7 +64,6 @@ package = Package(
                 .product(name: "ChatModeTypes", package: "ChatModeTypes"),
                 .product(name: "AppAnalytics", package: "AppAnalytics", condition: nil),
                 .product(name: "OnDeviceSpeech", package: "OnDeviceSpeech"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "InlineStickerLayer", package: "InlineStickerLayer", condition: nil),
                 .product(name: "LottiePlayer", package: "LottiePlayer", condition: nil),
                 .product(name: "TelegramTheme", package: "TelegramTheme", condition: nil),

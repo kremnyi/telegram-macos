@@ -40,13 +40,11 @@ let chatDictationTests: Target = .testTarget(
     dependencies: [
         "ChatDictation",
         .product(name: "PlatformServices", package: "PlatformServices"),
-        .product(name: "SharedCore", package: "SharedCore"),
     ])
 
 let panelTests: Target = .testTarget(name: "ChatInputPanelTests", dependencies: [
     "ChatDictation", "ChatInputPanel", .product(name: "InputView", package: "InputView"), .product(name: "MediaRecorder", package: "MediaRecorder"), .product(name: "SharedCore", package: "SharedCore"),
     .product(name: "RichTextEditorCore", package: "RichTextEditor"), .product(name: "RichTextEditorViews", package: "RichTextEditorViews"),
-    .product(name: "LoomUI", package: "Loom"),
 ])
 
 let package = Package(

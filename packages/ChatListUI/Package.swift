@@ -13,7 +13,6 @@ let engine = Context.environment["TELEGRAM_ENGINE"] ?? ""
 let chatListRules: Target = .target(
     name: "ChatListRules",
     dependencies: [
-        .product(name: "LoomCore", package: "Loom"),
         .product(name: "LoomUI", package: "Loom"),
         .product(name: "PlatformServices", package: "PlatformServices"),
         .product(name: "SharedCore", package: "SharedCore"),
@@ -24,7 +23,6 @@ let chatListRulesTests: Target = .testTarget(
     dependencies: [
         "ChatListRules",
         .product(name: "PlatformServices", package: "PlatformServices"),
-        .product(name: "SharedCore", package: "SharedCore"),
     ])
 
 let package: Package

@@ -20,7 +20,6 @@ if portableOnly && !hasEngine {
 package = Package(name: "PeerModerationUI", products: [rulesProduct], targets: rules)
 } else {
 let deps: [(String, String)] = [
-    ("SharedCore", "../SharedCore"),
     ("HostedRows", "../HostedRows"),
     ("HiddenChats", "../HiddenChats"),
     ("LoomTelegramAPI", "../LoomTelegramAPI"),
@@ -63,7 +62,6 @@ package = Package(
             name: "PeerModerationUITests",
             dependencies: [
                 "PeerModerationUI",
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "InputDataUI", package: "InputDataUI"),
                 .product(name: "LoomUI", package: "Loom"), .product(name: "PlatformServices", package: "PlatformServices"),
                 .product(name: "ChatUI", package: "ChatUI"),

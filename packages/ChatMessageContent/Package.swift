@@ -7,7 +7,6 @@ let portableOnly = true
 #endif
 let standalone = portableOnly && (Context.environment["TELEGRAM_ENGINE"] ?? "").isEmpty
 let modules = standalone ? ["FoundationUtils", "PlatformServices", "Strings"] : ["PlatformServices"]
-let engineProducts: [Target.Dependency] = [.product(name: "SharedCore", package: "SharedCore")]
 let loom: Package.Dependency = .package(name: "Loom", path: "../Loom")
 let previewShared: [Target.Dependency] = standalone
     ? [.product(name: "FoundationUtils", package: "FoundationUtils"), .product(name: "Strings", package: "Strings")]
@@ -15,8 +14,8 @@ let previewShared: [Target.Dependency] = standalone
 let previewLayout: [Target.Dependency] = [.product(name: "LoomUI", package: "Loom"), .product(name: "PlatformServices", package: "PlatformServices")] + previewShared
 let previewLayoutTests: [Target.Dependency] = ["LinkPreviewLayout", .product(name: "LoomCore", package: "Loom")] + previewLayout
 let engineModules: [Target.Dependency] = modules.map { .product(name: $0, package: $0) }
-let emojiDependencies: [Target.Dependency] = standalone ? [.product(name: "PlatformServices", package: "PlatformServices")] : engineProducts + engineModules + [.product(name: "TelegramContext", package: "TelegramContext")]
-let emojiTestDependencies: [Target.Dependency] = standalone ? ["EmojiAnimations"] : ["EmojiAnimations", .product(name: "AccountTestSupport", package: "TelegramContext")] + engineProducts
+let emojiDependencies: [Target.Dependency] = standalone ? [.product(name: "PlatformServices", package: "PlatformServices")] : engineModules + [.product(name: "TelegramContext", package: "TelegramContext")]
+let emojiTestDependencies: [Target.Dependency] = standalone ? ["EmojiAnimations"] : ["EmojiAnimations", .product(name: "AccountTestSupport", package: "TelegramContext")]
 let modulePackages: [Package.Dependency] = modules.map { .package(name: $0, path: "../" + $0) }
 let linuxPackages: [Package.Dependency] = [loom] + modulePackages
 let moduleTargets: [Target] = [
@@ -61,7 +60,6 @@ let package = Package(
                 .product(name: "LoomCore", package: "Loom"),
                 .product(name: "LoomUI", package: "Loom"),
                 .product(name: "LoomTelegram", package: "LoomTelegram"), .product(name: "LottiePlayer", package: "LottiePlayer"), .product(name: "SceneEffects", package: "SceneEffects"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "TelegramContext", package: "TelegramContext"), .product(name: "TelegramLinks", package: "TelegramLinks"),
                 .product(name: "TelegramMedia", package: "TelegramMedia"),
                 .product(name: "TelegramTheme", package: "TelegramTheme"),
