@@ -36,8 +36,8 @@ pub fn answer(i: usize) -> String {
         }
         1 => {
             let mut h = Heights::default();
-            h.prepare(x, "2|b").unwrap();
-            let changed = h.show(x / 2., Some("1|a")).unwrap();
+            h.prepare(x, "2|b");
+            let changed = h.show(x / 2., Some("1|a"));
             format!("{changed} {}", h.expected((n % 4) as f64, Some("1|a"), 50., b).unwrap().to_bits())
         }
         2 => format!(

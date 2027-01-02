@@ -19,7 +19,6 @@ pub enum Fallback {
     SwiftText,
     UrlComponents,
     Width,
-    LayoutOrder,
 }
 
 fn ascii(text: &str) -> Result<&str, Fallback> {

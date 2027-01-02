@@ -1,6 +1,7 @@
 use loom_bridge::{LoomBridgeAnswer, bytes, find, keep};
 use telegram_html_preview::{has_markup, summarize};
 use telegram_html_widgets::guard::Guard;
+use telegram_html_widgets::heights::Sizes;
 use telegram_html_widgets::markup::contains_body;
 use telegram_html_widgets::store::Store;
 
@@ -8,10 +9,16 @@ pub fn rules(id: u64, input: &[u8]) -> LoomBridgeAnswer {
     match id {
         0 => plain_text(input),
         u64::MAX if input == [1] => keep(|_| 0, || Some(Guard::default())),
+        u64::MAX if input == [2] => keep(|_| 0, || Some(Sizes::default())),
         u64::MAX => keep(|_| 0, || Some(Store::default())),
-        _ => bytes(|| match find::<Store>(id) {
-            Some(store) => store.run(input),
-            None => find::<Guard>(id)?.run(input),
+        _ => bytes(|| {
+            if let Some(store) = find::<Store>(id) {
+                return store.run(input);
+            }
+            if let Some(sizes) = find::<Sizes>(id) {
+                return sizes.run(input);
+            }
+            find::<Guard>(id)?.run(input)
         }),
     }
 }
