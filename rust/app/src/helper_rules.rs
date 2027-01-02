@@ -51,6 +51,7 @@ pub fn rules(id: u64, input: &[u8]) -> LoomBridgeAnswer {
         [74, cuts @ ..] => bytes(|| preview::delete(cuts)),
         [operation @ 64..=72, message @ ..] => wallet::rules(id, *operation, message),
         [operation @ 75..=78, message @ ..] => bytes(|| call::answer(*operation, message)),
+        [79, message @ ..] => bytes(|| telegram_leftovers::answer(message)),
         _ => bytes(|| None),
     }
 }

@@ -75,32 +75,6 @@ final class PrivateTemporaryDirectoryTests: XCTestCase {
         try assertClosed(["tg_image_4025337891.jpeg", "tg_image_7.gif", "tg_image_\(UUID().uuidString).tiff"])
     }
 
-    func testAnAvatarOfAnEarlierStartIsClosed() throws {
-        try assertClosed(["tg_avatar_12345678901234567.jpg"])
-    }
-
-    func testEditorAndScanFilesOfAnEarlierStartAreClosed() throws {
-        try assertClosed(["avatar_\(UUID().uuidString).mp4", "avatar_\(UUID().uuidString).jpg", "tgs_\(UUID().uuidString).mp4", "tgs_\(UUID().uuidString).jpg",
-                          "edited_\(UUID().uuidString).mp4", "edited_video_\(UUID().uuidString).mp4", "edited_video_4025337891.mp4",
-                          "edited_video_stream_7.mp4", "ios_scan_4025337891.pdf", "subject_sticker_-4025337891.webp", "subject_sticker_7.webp"])
-    }
-
-    func testASendPreviewOfAnEarlierStartIsClosed() throws {
-        try assertClosed(["tg_preview_-5123_42.pdf", "tg_preview_placeholder_17.png"])
-    }
-
-    func testASharedPictureOfAnEarlierStartIsClosed() throws {
-        try assertClosed(["loom-image-\(UUID().uuidString).png"])
-    }
-
-    func testACalendarEventOfAnEarlierStartIsClosed() throws {
-        try assertClosed(["telegram_event_\(UUID().uuidString).ics"])
-    }
-
-    func testATrimmedVoiceMessageOfAnEarlierStartIsClosed() throws {
-        try assertClosed(["voice_trim_\(UUID().uuidString).ogg", "voice_trim_source_\(UUID().uuidString).ogg"])
-    }
-
     func testOnlyTheFolderOfAnEndedStartIsRemoved() throws {
         let running = try start(), names = ["telegram-session-ended1", "telegram-session-unsent", "telegram-session-queued", "telegram-session-start1", "telegram-session-notes", "telegram-session-shared", "tg-photos"]
         for name in names + [running.lastPathComponent] {

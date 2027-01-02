@@ -1,4 +1,5 @@
 import Foundation
+import TelegramRust
 #if os(Windows)
 import PlatformWindowsPathsNative
 import WinSDK
@@ -15,73 +16,37 @@ public enum PlatformFiles {
 
     public static let maximumLength = 16384
 
-    private static let unfinishedMark = ".writing-", queuedMark = ".queued", sessionPrefix = "telegram-session-"
+    private static let unfinishedMark = ".writing-", sessionPrefix = "telegram-session-"
 
-    private static let uuid = "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}"
+    #if os(Windows)
+    private static var user: String { "0" }
+    #else
+    private static var user: String { String(getuid()) }
+    #endif
 
-    private static let leftoverNames = [
-        "tg_image_[0-9]+\\.[A-Za-z0-9]+", "tg_image_\(uuid)\\.(jpeg|tiff)", "tg_avatar_[0-9]+\\.jpg",
-        "tg_preview_-?[0-9]+_[0-9]+\\.[^.]*", "tg_preview_placeholder_.+\\.png", "loom-image-\(uuid)\\.png",
-        "telegram_event_\(uuid)\\.ics", "voice_trim(_source)?_\(uuid)\\.ogg",
-        "(avatar|tgs)_\(uuid)\\.(mp4|jpg)", "edited_(video_)?\(uuid)\\.mp4", "edited_video_(stream_)?[0-9]+\\.mp4",
-        "ios_scan_[0-9]+\\.pdf", "subject_sticker_-?[0-9]+\\.webp", "tg_temp_archive_[0-9]+_[0-9]+",
-    ]
-
-    static func isTemporaryName(_ name: String) -> Bool {
-        name.range(of: "^(\(leftoverNames.joined(separator: "|")))$", options: .regularExpression) != nil
+    private static func leftovers(_ operation: UInt8, _ fields: String...) -> [UInt8]? {
+        let input = [79, operation] + Array(fields.joined(separator: "\0").utf8)
+        return telegram_helper_rules(0, input, input.count).bytes
     }
 
     public static func removeTemporary(_ path: String) {
-        let url = URL(fileURLWithPath: path), name = url.lastPathComponent
-        guard isTemporaryName(name), url.deletingLastPathComponent().path == URL(fileURLWithPath: NSTemporaryDirectory()).path else { return }
-        guard name.hasPrefix("tg_temp_archive_"), kind(url) == .directory else { return _ = remove(url) }
-        guard !hasQueuedArchive(url) else { return }
-        removeFiles(url)
-        try? FileManager.default.removeItem(at: url)
-    }
-
-    private static func removeFiles(_ url: URL) {
-        guard kind(url) == .directory else { return _ = remove(url) }
-        makeWritable(url)
-        entries(url)?.forEach { removeFiles(url.appendingPathComponent($0)) }
+        let url = URL(fileURLWithPath: path), parent = url.deletingLastPathComponent().path
+        guard parent == URL(fileURLWithPath: NSTemporaryDirectory()).path else { return }
+        _ = leftovers(0, url.path, parent, url.lastPathComponent)
     }
 
     public static func hasQueuedArchive(_ folder: URL) -> Bool {
-        let parent = folder.deletingLastPathComponent()
-        guard let names = entries(parent) else { return true }
-        return names.contains { $0.hasPrefix(folder.lastPathComponent + ".") && $0.hasSuffix(queuedMark) && kind(parent.appendingPathComponent($0)) == .file }
+        leftovers(1, folder.deletingLastPathComponent().path, folder.lastPathComponent) != [0]
     }
 
     public static func isArchiveFolder(_ folder: URL) -> Bool {
-        let parent = folder.deletingLastPathComponent(), own = FileManager.default.temporaryDirectory
-        guard kind(folder) == .directory, Platform.current.regularFiles.isOwnedDirectory(folder.path),
-              folder.lastPathComponent.range(of: "^tg_temp_archive_[0-9]+(_[0-9]+)?$", options: .regularExpression) != nil else { return false }
-        return parent.path == own.path || isSession(parent, beside: own)
-    }
-
-    private static func isSession(_ directory: URL, beside own: URL) -> Bool {
-        directory.deletingLastPathComponent().path == own.deletingLastPathComponent().path &&
-        directory.lastPathComponent.hasPrefix(sessionPrefix) && directory.lastPathComponent.utf8.count == sessionPrefix.utf8.count + 6 &&
-        kind(directory) == .directory && Platform.current.regularFiles.isOwnedDirectory(directory.path)
+        leftovers(2, user, folder.path, folder.lastPathComponent, folder.deletingLastPathComponent().path, FileManager.default.temporaryDirectory.path) == [1]
     }
 
     public static func queuedMarks(owner: String) -> [URL] {
-        let own = FileManager.default.temporaryDirectory, parent = own.deletingLastPathComponent()
-        var marks: [URL] = []
-        func collect(_ directory: URL) {
-            for name in entries(directory) ?? [] where name.contains(".\(owner).") && name.hasSuffix(queuedMark) {
-                if marks.count == 256 { return }
-                let parts = name.split(separator: ".", omittingEmptySubsequences: false)
-                if parts.count == 5, parts[1] == owner, parts[0].hasPrefix("tg_temp_archive_") { marks.append(directory.appendingPathComponent(name)) }
-            }
-        }
-        collect(own)
-        for name in entries(parent) ?? [] where name.hasPrefix(sessionPrefix) {
-            let session = parent.appendingPathComponent(name)
-            if marks.count == 256 { break }
-            if name != own.lastPathComponent && isSession(session, beside: own) { collect(session) }
-        }
-        return marks
+        let own = FileManager.default.temporaryDirectory
+        let marks = leftovers(3, user, own.path, own.lastPathComponent, owner) ?? []
+        return marks.split(separator: 0).map { URL(fileURLWithPath: String(decoding: $0, as: UTF8.self), isDirectory: false) }
     }
 
     public static func exists(_ url: URL) -> Bool { kind(url) != .missing }
@@ -148,12 +113,7 @@ extension PlatformFiles {
     }
 
     @discardableResult public static func usePrivateTemporaryDirectory() throws -> URL? {
-        let temporary = FileManager.default.temporaryDirectory, dayAgo = Date(timeIntervalSinceNow: -86_400)
-        for name in entries(temporary) ?? [] where isTemporaryName(name) {
-            let url = temporary.appendingPathComponent(name)
-            guard kind(url) == .file, let changed = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, changed < dayAgo else { continue }
-            remove(url)
-        }
+        _ = leftovers(5, FileManager.default.temporaryDirectory.path)
         return nil
     }
 
@@ -398,39 +358,13 @@ extension PlatformFiles {
             throw POSIXError(.ENOMEM)
         }
         keepFromCleaners(folder)
-        clean(present)
+        _ = leftovers(4, user, present.path)
         return folder
     }
 
     private static func keepFromCleaners(_ folder: URL) {
         let descriptor = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         if descriptor >= 0 { _ = flock(descriptor, LOCK_SH | LOCK_NB) }
-    }
-
-    private static func cleanSession(_ session: URL) {
-        guard let files = entries(session) else { return }
-        var kept = Set<String>()
-        for name in files where name.hasPrefix("tg_temp_archive_") && name.hasSuffix(queuedMark) {
-            let folder = String(name.prefix { $0 != "." })
-            if kind(session.appendingPathComponent(folder)) == .directory && kind(session.appendingPathComponent(name)) == .file { kept.formUnion([folder, name]) }
-        }
-        for name in files where !kept.contains(name) { try? FileManager.default.removeItem(at: session.appendingPathComponent(name)) }
-        if kept.isEmpty { removeDirectory(session) }
-    }
-
-    private static func clean(_ shared: URL) {
-        for name in entries(shared) ?? [] where name.hasPrefix(sessionPrefix) || isTemporaryName(name) {
-            let url = shared.appendingPathComponent(name), descriptor = open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
-            guard descriptor >= 0 else { continue }
-            defer { close(descriptor) }
-            var attributes = stat()
-            guard fstat(descriptor, &attributes) == 0, attributes.st_uid == getuid() else { continue }
-            if isTemporaryName(name), attributes.st_mode & S_IFMT == S_IFREG, attributes.st_nlink == 1 { _ = fchmod(descriptor, S_IRUSR | S_IWUSR) }
-            guard name.hasPrefix(sessionPrefix), name.utf8.count == sessionPrefix.utf8.count + 6, attributes.st_mode & (S_IFMT | 0o777) == S_IFDIR | S_IRWXU,
-                  let changed = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, changed.timeIntervalSinceNow < -60,
-                  flock(descriptor, LOCK_EX | LOCK_NB) == 0 else { continue }
-            cleanSession(url)
-        }
     }
 
     public static func withExclusiveLock<R>(at url: URL, _ body: () throws -> R) throws -> R {

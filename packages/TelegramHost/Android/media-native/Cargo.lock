@@ -1132,6 +1132,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "telegram-leftovers"
+version = "0.1.0"
+
+[[package]]
 name = "telegram-linux-mime"
 version = "0.1.0"
 dependencies = [
@@ -1371,6 +1375,7 @@ dependencies = [
  "telegram-images",
  "telegram-jpeg-writer",
  "telegram-language-model",
+ "telegram-leftovers",
  "telegram-linux-mime",
  "telegram-localized-format",
  "telegram-markdown-article",
