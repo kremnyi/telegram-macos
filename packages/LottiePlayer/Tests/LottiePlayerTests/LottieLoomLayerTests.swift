@@ -162,11 +162,11 @@ final class LottieLoomLayerTests: XCTestCase {
         let sticker = sticker()
         try host([sticker])
         XCTAssertGreaterThan(frames(of: sticker, for: 0.3).count, 3)
-        view?.playsHostedLayers = false
+        (view as? LoomView)?.playsHostedLayers = false
         run(0.1)
         XCTAssertEqual(frames(of: sticker, for: 0.3).count, 0)
         XCTAssertNotNil(image(of: sticker))
-        view?.playsHostedLayers = true
+        (view as? LoomView)?.playsHostedLayers = true
         XCTAssertGreaterThan(frames(of: sticker, for: 0.3).count, 3)
     }
 

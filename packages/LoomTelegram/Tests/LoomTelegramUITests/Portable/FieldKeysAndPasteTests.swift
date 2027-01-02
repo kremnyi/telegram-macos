@@ -76,9 +76,9 @@ final class FieldKeysAndPasteTests: XCTestCase {
         for native in [true, false] {
             let view = try makeView(native: native)
             XCTAssertNil(view.focusedFieldId)
-            XCTAssertTrue(view.focusField(id: "title"))
+            XCTAssertTrue(view.focusField(id: "title", selectAll: false))
             XCTAssertEqual(view.focusedFieldId, "title")
-            XCTAssertTrue(view.focusField(id: "task.1"))
+            XCTAssertTrue(view.focusField(id: "task.1", selectAll: false))
             XCTAssertEqual(view.focusedFieldId, "task.1")
             window?.makeFirstResponder(nil)
             XCTAssertNil(view.focusedFieldId)
@@ -90,7 +90,7 @@ final class FieldKeysAndPasteTests: XCTestCase {
         XCTAssertFalse(view.fieldKey("delete", send: false))
         XCTAssertEqual(log(view), [])
 
-        XCTAssertTrue(view.focusField(id: "task.1"))
+        XCTAssertTrue(view.focusField(id: "task.1", selectAll: false))
         XCTAssertTrue(view.fieldKey("delete", send: false))
         XCTAssertTrue(view.fieldKey("return", send: false))
         XCTAssertFalse(view.fieldKey("return", send: true))
@@ -98,7 +98,7 @@ final class FieldKeysAndPasteTests: XCTestCase {
 
         view.setAndUpdate("task", .string("x"))
         XCTAssertFalse(view.fieldKey("delete", send: false))
-        XCTAssertTrue(view.focusField(id: "title"))
+        XCTAssertTrue(view.focusField(id: "title", selectAll: false))
         XCTAssertFalse(view.fieldKey("delete", send: false))
         XCTAssertTrue(view.fieldKey("return", send: false))
         XCTAssertEqual(Array(log(view).suffix(3)), ["pass:delete:task.1:false", "pass:delete:title:false", "return:title"])
@@ -106,7 +106,7 @@ final class FieldKeysAndPasteTests: XCTestCase {
 
     func testPassedFieldKeyLeavesKeyToTheScreenHandler() throws {
         let view = try makeView()
-        XCTAssertTrue(view.focusField(id: "title"))
+        XCTAssertTrue(view.focusField(id: "title", selectAll: false))
         XCTAssertFalse(view.fieldKey("delete", send: false))
         XCTAssertFalse(view.handleTaking("key", [.string("delete")]))
         XCTAssertEqual(log(view), ["pass:delete:title:false", "key:delete"])
@@ -121,7 +121,7 @@ final class FieldKeysAndPasteTests: XCTestCase {
         on key(name) { if name == "delete" { log += [name] } else { ui.pass() } }
         TextField("A", text: $a).id("a")
         """)
-        XCTAssertTrue(view.focusField(id: "a"))
+        XCTAssertTrue(view.focusField(id: "a", selectAll: false))
         XCTAssertFalse(view.fieldKey("delete", send: false))
         XCTAssertFalse(view.paste("text"))
         XCTAssertTrue(view.handleTaking("key", [.string("delete"), .string("a"), .bool(false)]))
@@ -132,10 +132,10 @@ final class FieldKeysAndPasteTests: XCTestCase {
     func testPasteRunsBeforeTheFieldAndPassesWhenTheScreenDeclines() throws {
         let view = try makeView()
         XCTAssertFalse(view.paste("one\ntwo"))
-        XCTAssertTrue(view.focusField(id: "task.1"))
+        XCTAssertTrue(view.focusField(id: "task.1", selectAll: false))
         XCTAssertTrue(view.paste("one\ntwo"))
         XCTAssertEqual(log(view), ["paste:task.1:one\ntwo"])
-        XCTAssertTrue(view.focusField(id: "title"))
+        XCTAssertTrue(view.focusField(id: "title", selectAll: false))
         XCTAssertFalse(view.paste("three"))
         XCTAssertEqual(log(view), ["paste:task.1:one\ntwo"])
     }
@@ -144,7 +144,7 @@ final class FieldKeysAndPasteTests: XCTestCase {
         weak var weakView: (any LoomPageView)?
         try autoreleasepool {
             let view = try makeView()
-            XCTAssertTrue(view.focusField(id: "task.1"))
+            XCTAssertTrue(view.focusField(id: "task.1", selectAll: false))
             _ = view.fieldKey("delete", send: false)
             _ = view.paste("x")
             weakView = view

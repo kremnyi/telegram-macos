@@ -1121,7 +1121,7 @@ final class PageWiringTests: WiringTestCase {
         guard case var .record(item)? = child.initialState["items"]?.asList?.first else { return XCTFail("Missing reaction") }
         item["frameKey"] = .string("test")
         child.initialState["items"] = .list([.record(item)])
-        let bar = LoomPlatformView.openPage(document: child.document, context: try XCTUnwrap(child.context), initialState: child.initialState, frame: top.root.bounds, trust: child.trust)
+        let bar = LoomPlatformView.openPage(document: child.document, context: try XCTUnwrap(child.context), initialState: child.initialState, frame: top.root.bounds, trust: child.trust) as! LoomView
         child.configure?(bar)
         top.root.addSubview(bar)
         window.makeKeyAndOrderFront(nil)

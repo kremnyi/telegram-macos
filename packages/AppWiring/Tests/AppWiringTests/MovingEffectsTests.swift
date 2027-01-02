@@ -17,7 +17,7 @@ final class MovingEffectsTests: WiringTestCase {
     func testAChosenStatusFliesToTheNameAndBurstsThere() throws {
         let page = try settings()
         try XCTUnwrap(root).presentStatusFlight(fileId: "7", origin: .list([.double(200), .double(200), .double(30), .double(30)]))
-        let flight = try XCTUnwrap(newest(over: page))
+        let flight = try XCTUnwrap(newest(over: page) as? LoomView)
         XCTAssertEqual(flight.overlayEffectCount, 1)
         XCTAssertNil(burst(in: flight))
         waitUntil("The emoji has to burst where it landed") { burst(in: flight) != nil }
@@ -36,7 +36,7 @@ final class MovingEffectsTests: WiringTestCase {
         AppHooks.install { context }
         let page = try open("import effects\non react() { effects.play(\"effect:7\", \"face\", [\"size\": 80, \"duration\": 60]) }\nRect().frame(width: 40, height: 40).id(\"face\")", context)
         page.overlayEffects = { [weak page] _, size in page.flatMap { FeatureSceneEffectsHooks.reactionOverlay(7, size: size, over: $0, context: context) } }
-        page.handle("react")
+        try XCTUnwrap(page as? LoomView).handle("react")
         let place = try XCTUnwrap(burst(in: page)).frame, face = page.rect(of: try XCTUnwrap(page.element(withId: "face")))
         XCTAssertEqual([place.midX, place.midY, place.width], [face.midX, face.midY, 80])
     }
