@@ -3,6 +3,7 @@
 pub mod cache;
 pub mod feed;
 pub mod files;
+pub mod guard;
 pub mod heights;
 pub mod links;
 pub mod markup;

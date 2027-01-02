@@ -89,14 +89,6 @@ final class HTMLBubblePolicyTests: XCTestCase {
         XCTAssertTrue(HTMLBubbleLayoutPolicy.heightChanged(from: 100, to: 99.49))
     }
 
-    func testNextServiceBackoff() {
-        XCTAssertEqual(HTMLBubbleLayoutPolicy.nextServiceBackoff(current: 0), 10)
-        XCTAssertEqual(HTMLBubbleLayoutPolicy.nextServiceBackoff(current: 10), 20)
-        XCTAssertEqual(HTMLBubbleLayoutPolicy.nextServiceBackoff(current: 200), 300)
-        XCTAssertEqual(HTMLBubbleLayoutPolicy.nextServiceBackoff(current: 300), 300)
-        XCTAssertEqual(HTMLBubbleLayoutPolicy.nextServiceBackoff(current: 0, start: 1, limit: 5), 1)
-    }
-
     func testContentLinkFiltering() {
         XCTAssertEqual(HTMLBubbleLinks.contentLink("  HTTPS://example.com/x "), "HTTPS://example.com/x")
         XCTAssertNil(HTMLBubbleLinks.contentLink("http://example.com/x"))

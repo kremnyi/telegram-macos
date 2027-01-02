@@ -47,13 +47,7 @@ func answer(_ i:Int)->String{
     case 4:
         var g=HTMLBubbleUserActionGate()
         return (0..<6).map{g.allow(now:Double($0)*Double(n%11)/10,sinceInput:Double(n%6)/2) ? "1":"0"}.joined()
-    case 5:
-        var r=HTMLWidgetRecovery(hostStops:["gone"])
-        return (0..<7).map{ j in
-            let step=r.step(after:b ? "gone":"the widget engine process ended",restarting:j==n%8,at:Double(j*(n%24)))
-            return String(describing:step)
-        }.joined()
-    case 6, 7, 9, 10, 12, 16:
+    case 5, 6, 7, 9, 10, 12, 13, 15, 16:
         return ""
     case 8:
         var c=HTMLWidgetCache<Int,Int,Int>(capacity:n%7-1)
@@ -64,10 +58,6 @@ func answer(_ i:Int)->String{
         let z=[Double.nan, -0.0, .infinity, -.infinity, 0.5, 0.51, Double.greatestFiniteMagnitude][n%7]
         let a=HTMLBubbleLayoutPolicy.contentSafeArea(timestampWidth:z,timestampHeight:z,overlays:true,rightToLeft:b)
         return "\(a.bottom.bitPattern) \(HTMLBubbleLayoutPolicy.heightChanged(from:0,to:z))"
-    case 13:
-        var pause=HTMLServicePause()
-        for j in 0...n%9 {pause.trip(at:Double(j*(n%800)))}
-        return "\(pause.length.bitPattern) \(pause.isActive(at:x))"
     case 14:
         let wheel=HTMLBubbleWheel<Int>(), target=NSObject()
         var out="w"
@@ -76,10 +66,6 @@ func answer(_ i:Int)->String{
             wheel.route(j,single:b,starts:j==0,enabled:true,inside:j==0 || j%2==1,decide:{route},horizontalTarget:{target},deliver:{out+=String($0)+($1==nil ? "a":"b")})
         }
         return out
-    case 15:
-        let c=HTMLWidgetCrashes()
-        for j in 0...n%5 {if j==2 && b {c.reset(t)}; _=c.record(t)}
-        return String(c.reachedLimit(t))
     default:
         typealias R=HTMLTwidgetFeedWindow.Rect
         let r=R(x:0,y:x,width:1,height: -x*2)
@@ -104,14 +90,14 @@ if CommandLine.arguments.count==1 {
 with TemporaryDirectory() as tmp:
     main = Path(tmp) / "main.swift"
     main.write_text(swift)
-    files = sorted(str(f) for f in sources.glob("*.swift") if f.name != "HTMLPreview.swift")
+    files = sorted(str(f) for f in sources.glob("*.swift") if f.name not in ("HTMLPreview.swift", "HTMLWidgetRecovery.swift"))
     exe = Path(tmp) / "reference"
     check_call(["swiftc", "-O", "-package-name", "Bubbles", *files, main, "-o", exe])
     reference = check_output([exe]).splitlines()
     actual = check_output(["cargo", "run", "--release", "--example", "compare"], cwd=here).splitlines()
     if len(reference) != 200000 or len(actual) != 200000:
         raise SystemExit(f"expected 200000 replies each, got Swift {len(reference)} and Rust {len(actual)}")
-    errors = [i for i in range(len(actual)) if i % 18 not in (6, 12) and reference[i] != actual[i]]
+    errors = [i for i in range(len(actual)) if i % 18 not in (5, 6, 12, 13, 15) and reference[i] != actual[i]]
     print(len(actual), "cases,", len(errors), "differences")
     if errors:
         i = errors[0]

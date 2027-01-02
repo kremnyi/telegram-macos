@@ -57,9 +57,6 @@ public enum HTMLBubbleLayoutPolicy {
         return current > 0 && abs(current - previous) > heightChangeEpsilon
     }
 
-    public static func nextServiceBackoff(current: TimeInterval, start: TimeInterval = serviceBackoffStart, limit: TimeInterval = serviceBackoffLimit) -> TimeInterval {
-        return current == 0 ? start : min(current * 2, limit)
-    }
 }
 
 public enum HTMLBubbleLinks {

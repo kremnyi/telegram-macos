@@ -1,13 +1,18 @@
 use loom_bridge::{LoomBridgeAnswer, bytes, find, keep};
 use telegram_html_preview::{has_markup, summarize};
+use telegram_html_widgets::guard::Guard;
 use telegram_html_widgets::markup::contains_body;
 use telegram_html_widgets::store::Store;
 
 pub fn rules(id: u64, input: &[u8]) -> LoomBridgeAnswer {
     match id {
         0 => plain_text(input),
+        u64::MAX if input == [1] => keep(|_| 0, || Some(Guard::default())),
         u64::MAX => keep(|_| 0, || Some(Store::default())),
-        _ => bytes(|| find::<Store>(id)?.run(input)),
+        _ => bytes(|| match find::<Store>(id) {
+            Some(store) => store.run(input),
+            None => find::<Guard>(id)?.run(input),
+        }),
     }
 }
 
@@ -51,6 +56,15 @@ mod tests {
             b"\x03"
         );
         assert!(!markup(0, b"plain", &mut []));
+    }
+
+    #[test]
+    fn a_kept_guard_answers_until_it_is_freed() {
+        let guard = rules(u64::MAX, &[1]);
+        assert_eq!(guard.state, 0);
+        assert_eq!(answer_bytes(rules(guard.id, b"\x09chess")).unwrap(), b"\0");
+        assert!(loom_bridge::loom_bridge_free(guard.id));
+        assert!(answer_bytes(rules(guard.id, b"\x09chess")).is_none());
     }
 
     #[test]
