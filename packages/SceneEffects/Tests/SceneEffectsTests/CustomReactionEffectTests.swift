@@ -76,9 +76,9 @@ final class CustomReactionEffectTests: XCTestCase {
         }
     }
 
-    private func makeView(_ frame: CGRect, reaction: Value) throws -> any LoomPageView {
+    private func makeView(_ frame: CGRect, reaction: Value) throws -> LoomView {
         let document = try CustomReactionEffect.source.bundledDocument()
-        return LoomPlatformView.openPage(document: document, initialState: ["width": .int(Int(frame.width)), "height": .int(Int(frame.height)), "reaction": reaction], frame: frame, layers: { _ in nil }, trust: .app)
+        return try XCTUnwrap(LoomPlatformView.openPage(document: document, initialState: ["width": .int(Int(frame.width)), "height": .int(Int(frame.height)), "reaction": reaction], frame: frame, layers: { _ in nil }, trust: .app) as? LoomView)
     }
 
     private func formerSpringProgress(_ time: Double) -> Double {

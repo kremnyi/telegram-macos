@@ -81,7 +81,7 @@ final class SidebarUITests: XCTestCase {
         screen._frameRect = CGRect(x: 0, y: 0, width: 80, height: 700); screen.loadViewIfNeeded()
         let view = try XCTUnwrap(screen.platformView), window = FeatureTestWindow(CGSize(width: 80, height: 700))
         view.structuralAnimation = 0
-        window.contentView = screen.view
+        window.contentView?.addSubview(screen.view)
         defer { window.close() }
         let session = LeftSidebarSession(), work = filter(2), shared = filter(3, shared: true)
         func check(_ tabs: [ChatListFilter], _ selected: String, _ expected: ChatListFilter?) throws {
@@ -136,7 +136,7 @@ final class SidebarUITests: XCTestCase {
         let screen = try LoomScreenController(.bundled(id: "sidebar.folders", bundle: .module), environment: LoomUIEnvironment { context }, hostTextRegistry: LoomHostText())
         let session = screen.hostObject("foldersSidebar") { LeftSidebarSession(environment: navigation) }
         screen._frameRect = CGRect(x: 0, y: 0, width: 80, height: 700); screen.loadViewIfNeeded()
-        let view = try XCTUnwrap(screen.platformView)
+        let view = try XCTUnwrap(screen.platformView as? LoomView)
         func show(_ tabs: [ChatListFilter], selected: Int32) {
             session.state = SidebarState(tabs: tabs, selectedFilterId: selected)
             let rows: [Value] = tabs.map { ["id": .string(String($0.folderId)), "title": "Folder", "icon": "", "all": .bool($0.isAllChats), "iw": 36, "ih": 30, "unread": 0] }
@@ -144,7 +144,7 @@ final class SidebarUITests: XCTestCase {
         }
         func tap(_ id: Int32, alreadyOpen: Bool, line: UInt = #line) throws {
             (reported, navigation.opened) = ([], [])
-            let row = try XCTUnwrap(view.element(id: "folder.\(id)"), line: line)
+            let row = try XCTUnwrap(view.element(withId: "folder.\(id)"), line: line)
             view.runtime.perform(action: try XCTUnwrap(row.style.onTap, line: line), on: row)
             XCTAssertEqual(reported, [alreadyOpen], line: line); XCTAssertEqual(navigation.opened, [id], line: line)
         }
