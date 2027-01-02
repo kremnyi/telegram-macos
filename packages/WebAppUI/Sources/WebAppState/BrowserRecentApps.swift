@@ -18,12 +18,6 @@ public struct BrowserAppsState: Equatable {
     public let recentlyUsed: [WebappRecentlyUsed]
     public let recommended: [Recommended]
     public let recentUsedApps: [Recommended]
-
-    public var recentlyMenu: [BrowserTabData] {
-        recentlyUsed.compactMap { recent in
-            opened.contains(where: { $0.unique == recent.tabdata.unique }) ? nil : recent.tabdata
-        }
-    }
 }
 
 package struct BrowserAppSources {

@@ -30,10 +30,6 @@ public struct PlatformNowPlaying {
     public func advanced(by time: TimeInterval) -> PlatformNowPlaying {
         PlatformNowPlaying(title: title, artist: artist, kind: kind, state: state, duration: duration, elapsed: elapsed + max(0, time) * rate, rate: rate, artwork: artwork, trackIdentity: trackIdentity)
     }
-
-    public func differsOnlyInPosition(from other: PlatformNowPlaying) -> Bool {
-        trackIdentity == other.trackIdentity && title == other.title && artist == other.artist && kind == other.kind && state == other.state && duration == other.duration && rate == other.rate
-    }
 }
 
 public enum PlatformMediaCommand: Hashable {

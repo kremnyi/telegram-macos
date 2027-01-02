@@ -1,9 +1,8 @@
 use loom_bridge::{LoomBridgeAnswer, bytes};
-use telegram_source_diff::{Kind, edits as diff_edits, unified_ordered};
+use telegram_source_diff::unified_ordered;
 
 loom_bridge::border! {
     answer telegram_source_diff_unified = unified;
-    answer telegram_source_diff_edits = edits;
 }
 
 fn read_u32(rest: &mut &[u8]) -> Option<usize> {
@@ -21,24 +20,6 @@ fn read_bytes<'a>(rest: &mut &'a [u8]) -> Option<&'a [u8]> {
 
 fn read_str<'a>(rest: &mut &'a [u8]) -> Option<&'a str> {
     std::str::from_utf8(read_bytes(rest)?).ok()
-}
-
-fn read_lines<'a>(rest: &mut &'a [u8]) -> Option<Vec<&'a str>> {
-    let count = read_u32(rest)?;
-    if count > rest.len() / 4 {
-        return None;
-    }
-    let mut lines = Vec::with_capacity(count);
-    for _ in 0..count {
-        lines.push(read_str(rest)?);
-    }
-    Some(lines)
-}
-
-fn push_len(out: &mut Vec<u8>, len: usize) -> Option<()> {
-    let count = u32::try_from(len).ok()?;
-    out.extend_from_slice(&count.to_le_bytes());
-    Some(())
 }
 
 pub fn unified(_: u64, mut input: &[u8]) -> LoomBridgeAnswer {
@@ -68,29 +49,6 @@ pub fn unified(_: u64, mut input: &[u8]) -> LoomBridgeAnswer {
             entries.push((path, before, after));
         }
         input.is_empty().then(|| unified_ordered(entries).into_bytes())
-    })
-}
-
-pub fn edits(_: u64, mut input: &[u8]) -> LoomBridgeAnswer {
-    bytes(|| {
-        let old = read_lines(&mut input)?;
-        let new = read_lines(&mut input)?;
-        if !input.is_empty() {
-            return None;
-        }
-        let result = diff_edits(&old, &new);
-        let mut out = Vec::new();
-        for (kind, text) in result {
-            let tag = match kind {
-                Kind::Same => 0u8,
-                Kind::Removed => 1u8,
-                Kind::Added => 2u8,
-            };
-            out.push(tag);
-            push_len(&mut out, text.len())?;
-            out.extend_from_slice(text.as_bytes());
-        }
-        Some(out)
     })
 }
 
@@ -131,13 +89,10 @@ mod tests {
         bad_utf8.push(0xFF);
         bad_utf8.push(0);
         assert!(!is_done(unified(0, &bad_utf8)));
-        assert!(!is_done(edits(0, &[])));
-        assert!(!is_done(edits(0, &[0xFF, 0xFF, 0xFF, 0xFF])));
-        assert!(!is_done(edits(0, &[0, 0, 0, 0, 0, 0, 0, 0, 99])));
     }
 
     #[test]
-    fn unified_and_edits_round_trip() {
+    fn unified_round_trip() {
         let mut packet = 1u32.to_le_bytes().to_vec();
         pack_str(&mut packet, "documents/main.loom");
         packet.push(3);
@@ -146,14 +101,5 @@ mod tests {
         let answer = bytes_of(unified(0, &packet)).unwrap();
         let text = String::from_utf8(answer).unwrap();
         assert!(text.contains("-b\n+B"));
-
-        let mut pair = 2u32.to_le_bytes().to_vec();
-        pack_str(&mut pair, "a");
-        pack_str(&mut pair, "b");
-        pair.extend_from_slice(&2u32.to_le_bytes());
-        pack_str(&mut pair, "b");
-        pack_str(&mut pair, "a");
-        let edits_out = bytes_of(edits(0, &pair)).unwrap();
-        assert_eq!(edits_out[0], 1);
     }
 }

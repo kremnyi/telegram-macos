@@ -350,7 +350,6 @@ fn run_download_name(op: u64, mut input: &[u8]) -> Option<Vec<u8>> {
                 10 => is_danger_auto_download_extension(text, SystemKind::Linux),
                 11 => is_danger_auto_download_extension(text, SystemKind::Windows),
                 12 => is_document(text, cfg!(target_os = "windows")),
-                13 => is_risky_for_system(text, SystemKind::current()),
                 14 => is_risky_file_extension(text, SystemKind::current()),
                 _ => return None,
             };

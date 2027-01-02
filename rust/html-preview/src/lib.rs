@@ -21,62 +21,6 @@ fn bounded(bytes: &[u8]) -> Cow<'_, str> {
     }
 }
 
-fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
-    haystack.iter().position(|&byte| byte == needle)
-}
-
-fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    haystack.windows(needle.len()).position(|window| window == needle)
-}
-
-fn has_byte_tag(html: &[u8]) -> bool {
-    let mut cursor = 0;
-    'scan: while let Some(offset) = find_byte(&html[cursor..], b'<') {
-        let start = cursor + offset;
-        cursor = start + 1;
-        let rest = &html[cursor..];
-        if let Some(comment) = rest.strip_prefix(b"!--") {
-            return find_bytes(comment, b"-->").is_some();
-        }
-        let Some(&first) = rest.first() else { return false };
-        if !first.is_ascii_alphabetic() && first != b'!' && first != b'/' {
-            continue;
-        }
-        let Some(offset) = rest[1..].iter().position(|b| space(b) || matches!(b, b'/' | b'<' | b'>')) else {
-            return false;
-        };
-        let end = 1 + offset;
-        let tail = &rest[end..];
-        let mut quote = None;
-        for (index, &byte) in tail.iter().enumerate() {
-            if let Some(active) = quote {
-                if byte == active {
-                    quote = None;
-                }
-            } else {
-                match byte {
-                    b'"' | b'\'' => quote = Some(byte),
-                    b'>' => return true,
-                    b'<' => {
-                        cursor += end + index;
-                        continue 'scan;
-                    }
-                    _ => {}
-                }
-            }
-        }
-        return false;
-    }
-    false
-}
-
-pub fn has_markup(bytes: &[u8]) -> bool {
-    if bytes.len() < LIMIT {
-        return has_byte_tag(bytes);
-    }
-    next_tag(&bounded(bytes)).is_some()
-}
-
 pub fn summarize(bytes: &[u8]) -> Summary {
     let bounded = bounded(bytes);
     let mut html = bounded.as_ref();

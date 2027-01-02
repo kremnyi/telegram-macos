@@ -73,7 +73,6 @@ mod plugin_updates;
 mod file_check;
 mod host_names;
 mod app_manifest;
-mod picture_compression;
 
 mod draft_blocks;
 
@@ -280,7 +279,6 @@ loom_bridge::border! {
     fill telegram_document_records_units = document_records::units;
     fill telegram_document_records_safe_link = document_records::safe_link;
     fill telegram_document_records_plain_link = document_records::plain_link;
-    fill telegram_html_preview_has_markup = html_preview::markup;
 
     fill telegram_pixel_rows = pixel::rows;
     fill telegram_pixel_mirror = pixel::mirror;

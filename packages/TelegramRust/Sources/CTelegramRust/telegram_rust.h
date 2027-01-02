@@ -232,7 +232,6 @@ TELEGRAM_RUST_ANSWER(telegram_pdf_open);
 TELEGRAM_RUST_ANSWER(telegram_pdf_step);
 
 TELEGRAM_RUST_ANSWER(telegram_html_rules);
-TELEGRAM_RUST_FILL(telegram_html_preview_has_markup);
 TelegramRustAnswer telegram_pixel_open(uint64_t id, const void *_Nonnull input, size_t count);
 TELEGRAM_RUST_FILL(telegram_pixel_rows);
 TELEGRAM_RUST_FILL(telegram_pixel_mirror);
@@ -294,7 +293,6 @@ TELEGRAM_RUST_ANSWER(telegram_draft_expand);
 TELEGRAM_RUST_ANSWER(telegram_draft_fence);
 TELEGRAM_RUST_ANSWER(telegram_build_screens);
 TELEGRAM_RUST_ANSWER(telegram_source_diff_unified);
-TELEGRAM_RUST_ANSWER(telegram_source_diff_edits);
 TELEGRAM_RUST_FILL(telegram_plugin_update_source);
 TELEGRAM_RUST_FILL(telegram_plugin_release_asset);
 
@@ -305,14 +303,10 @@ TELEGRAM_RUST_ANSWER(telegram_loom_app_manifest);
 TELEGRAM_RUST_ANSWER(telegram_skin_folder_pack);
 TELEGRAM_RUST_ANSWER(telegram_skin_folder_split);
 
-TELEGRAM_RUST_ANSWER(telegram_lzw_expand);
-TELEGRAM_RUST_ANSWER(telegram_lzw_open);
 TELEGRAM_RUST_FILL(telegram_lzw_step);
 TELEGRAM_RUST_ANSWER(telegram_lzw_take);
-TELEGRAM_RUST_ANSWER(telegram_fax_open);
 TELEGRAM_RUST_FILL(telegram_fax_step);
 TELEGRAM_RUST_ANSWER(telegram_fax_take);
-TELEGRAM_RUST_ANSWER(telegram_fax_skip_end);
 
 TELEGRAM_RUST_ANSWER(telegram_draft_blocks);
 TELEGRAM_RUST_RAW_ANSWER(telegram_call_open);

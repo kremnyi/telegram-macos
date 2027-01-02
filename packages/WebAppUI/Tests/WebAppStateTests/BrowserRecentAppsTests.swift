@@ -27,16 +27,16 @@ final class BrowserRecentAppsTests: XCTestCase {
 
     func testTheLatestAppIsFirstAndListedOnce() throws {
         for id in [1, 2, 3, 1] as [Int64] { add(app(id)) }
-        XCTAssertEqual(try state().recentlyMenu.map(\.unique), [1, 3, 2].map { .webapp(personId($0).toInt64()) })
+        XCTAssertEqual(try state().recentlyUsed.map(\.tabdata.unique), [1, 3, 2].map { .webapp(personId($0).toInt64()) })
     }
 
     func testPagesOpenedByAButtonAndTheAgeCheckAreNotRemembered() throws {
         add(app(1, username: "age"))
         add(tab(.simple(bot: bot(2), url: nil, buttonText: "", source: .generic)))
         add(tab(.webapp(bot: bot(3), peerId: personId(3), buttonText: "", url: nil, payload: nil, threadId: nil, replyTo: nil, fromMenu: false)))
-        XCTAssertEqual(try state().recentlyMenu, [])
+        XCTAssertEqual(try state().recentlyUsed.count, 0)
         add(tab(.webapp(bot: bot(3), peerId: personId(3), buttonText: "", url: nil, payload: nil, threadId: nil, replyTo: nil, fromMenu: true)))
-        XCTAssertEqual(try state().recentlyMenu.count, 1)
+        XCTAssertEqual(try state().recentlyUsed.count, 1)
     }
 
     func testThePageStateIsKeptWithItsApp() {
@@ -48,10 +48,9 @@ final class BrowserRecentAppsTests: XCTestCase {
         XCTAssertNil(recents.getExternal(two.unique))
     }
 
-    func testAnOpenAppIsNotInTheRecentMenu() throws {
+    func testAnOpenAppStaysRecent() throws {
         add(app(1)); add(app(2))
         let state = try state(opened: [app(2)])
-        XCTAssertEqual(state.recentlyMenu.map(\.unique), [app(1).unique])
         XCTAssertEqual(state.opened, [app(2)])
         XCTAssertEqual(state.recentlyUsed.count, 2)
     }

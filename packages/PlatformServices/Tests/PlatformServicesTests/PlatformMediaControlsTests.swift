@@ -21,22 +21,11 @@ final class PlatformMediaControlsTests: XCTestCase {
         XCTAssertEqual(item(rate: 0).advanced(by: 10).elapsed, 12)
     }
 
-    func testOnlyThePositionMayDifferForTheSamePlayback() {
-        XCTAssertTrue(item(elapsed: 40).differsOnlyInPosition(from: item()))
-        for other in [item("Other"), item(state: .paused), item(duration: 61), item(rate: 1)] {
-            XCTAssertFalse(other.differsOnlyInPosition(from: item()))
-        }
-        XCTAssertFalse(PlatformNowPlaying(title: "Song", artist: "Artist", kind: .video, state: .playing, duration: 60, elapsed: 12, rate: 1.5).differsOnlyInPosition(from: item()))
-    }
-
     func testTrackIdentitySurvivesAdvancingAndDistinguishesIdenticalMetadata() {
         let identity = UUID()
         let original = item(trackIdentity: identity)
         let advanced = original.advanced(by: 10)
         XCTAssertEqual(advanced.trackIdentity, identity)
-        XCTAssertTrue(advanced.differsOnlyInPosition(from: original))
-        XCTAssertFalse(original.differsOnlyInPosition(from: item(trackIdentity: UUID())))
-        XCTAssertFalse(original.differsOnlyInPosition(from: item()))
     }
 
     func testMemoryControlsRefuseUnavailableCommandsAndStopAfterCancelling() {

@@ -2,11 +2,6 @@ import Dispatch
 import Foundation
 import PlatformServices
 
-public protocol WindowsParentWindow: AnyObject {
-    var windowHandle: UInt64 { get }
-    func observeClose(_ handler: @escaping () -> Void) -> PlatformObservation
-}
-
 public enum WindowsWorkspaceError: Error, Equatable {
     case invalidPath
     case recycleFailed

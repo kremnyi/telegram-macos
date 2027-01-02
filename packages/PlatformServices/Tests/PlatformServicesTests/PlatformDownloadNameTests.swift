@@ -19,13 +19,6 @@ final class PlatformDownloadNameTests: FolderTestCase {
         XCTAssertEqual(PlatformDownloadName.windowsComponent("CON\u{202E}.txt"), "CON_.txt")
         XCTAssertEqual(["CON", "notes"].map(PlatformDownloadName.isWindowsDeviceName), [true, false])
         XCTAssertEqual(["a//é.pdf", "a//é.exe"].map(PlatformDownloadName.isDocument), [true, false])
-        #if os(Windows)
-        XCTAssertEqual(["hta", "snap"].map(PlatformDownloadName.isRiskyForSystem), [true, false])
-        #elseif os(Linux)
-        XCTAssertEqual(["hta", "snap"].map(PlatformDownloadName.isRiskyForSystem), [false, true])
-        #else
-        XCTAssertEqual(["hta", "snap"].map(PlatformDownloadName.isRiskyForSystem), [false, false])
-        #endif
     }
 
     func testLeadingMarkDoesNotJoinTheFolderSeparator() throws {
