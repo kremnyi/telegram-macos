@@ -47,7 +47,6 @@ let package = Package(
             name: "SceneEffects",
             dependencies: models + [
                 .product(name: "PlatformServices", package: "PlatformServices"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "ChatModeTypes", package: "ChatModeTypes"),
                 .product(name: "LocalAnimations", package: "LocalAnimations"),
                 .product(name: "LottiePlayer", package: "LottiePlayer", condition: nil),
@@ -79,7 +78,6 @@ let package = Package(
 
 if portableOnly && hasEngine {
     package.dependencies.removeAll { ["PlatformMac", "LoomAppKit"].contains($0.name ?? "") }
-    package.targets.first { $0.name == "SceneEffects" }?.dependencies.append(.product(name: "LoomSignalBridge", package: "SharedCore"))
 } else if portableOnly {
     package.products = []
     package.dependencies = [.package(name: "Loom", path: "../Loom"), .package(name: "TelegramRust", path: "../TelegramRust")]

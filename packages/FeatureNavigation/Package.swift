@@ -13,7 +13,6 @@ let package = Package(
     platforms: [.macOS(.v10_13)],
     products: [.library(name: "FeatureNavigation", targets: ["FeatureNavigation"])],
     dependencies: [
-        .package(name: "SharedCore", path: "../SharedCore"),
         .package(name: "InputDataUI", path: "../InputDataUI"),
         .package(name: "TelegramContext", path: "../TelegramContext"),
         .package(name: "TelegramTheme", path: "../TelegramTheme"),
@@ -27,7 +26,6 @@ let package = Package(
     targets: [
         .target(name: "FeatureNavigation", dependencies: [
             .product(name: "LoomTelegramAPI", package: "LoomTelegramAPI"),
-            .product(name: "SharedCore", package: "SharedCore"),
             .product(name: "InputDataUI", package: "InputDataUI"),
             .product(name: "TelegramContext", package: "TelegramContext"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
@@ -38,7 +36,6 @@ let package = Package(
         ], exclude: ["Loom"], plugins: [.plugin(name: "LoomScreensPlugin", package: "LoomTelegram")]),
         .testTarget(name: "FeatureNavigationTests", dependencies: [
             "FeatureNavigation",
-            .product(name: "SharedCore", package: "SharedCore"),
             .product(name: "TelegramContext", package: "TelegramContext"),
             .product(name: "TelegramTheme", package: "TelegramTheme"),
             .product(name: "AppAnalytics", package: "AppAnalytics"),

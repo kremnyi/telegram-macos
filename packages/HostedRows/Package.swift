@@ -9,7 +9,6 @@ let package = Package(
     dependencies: [
         .package(name: "Loom", path: "../Loom"),
         .package(name: "LoomTelegram", path: "../LoomTelegram"),
-        .package(name: "SharedCore", path: "../SharedCore"),
         .package(name: "InputDataUI", path: "../InputDataUI"),
         .package(name: "TelegramTheme", path: "../TelegramTheme"), .package(name: "TelegramUtils", path: "../TelegramUtils"),
         .package(name: "PlatformServices", path: "../PlatformServices"),
@@ -20,7 +19,6 @@ let package = Package(
             dependencies: [
                 .product(name: "LoomApp", package: "Loom"),
                 .product(name: "LoomUI", package: "Loom"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "InputDataUI", package: "InputDataUI"),
                 .product(name: "TelegramTheme", package: "TelegramTheme"),
             ],
@@ -33,7 +31,6 @@ let package = Package(
                 "HostedRows",
                 .product(name: "LoomCore", package: "Loom"),
                 .product(name: "LoomUI", package: "Loom"),
-                .product(name: "SharedCore", package: "SharedCore"),
                 .product(name: "TelegramTheme", package: "TelegramTheme"), .product(name: "UITestSupport", package: "TelegramUtils"),
                 .product(name: "PlatformServices", package: "PlatformServices"),
             ]),

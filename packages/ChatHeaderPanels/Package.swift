@@ -66,7 +66,6 @@ package = Package(
             dependencies: [
                 "ChatHeaderPanels",
                 .product(name: "ChatCore", package: "ChatCore"),
-                .product(name: "SharedCore", package: "SharedCore"),
             ]
         ),
     ]
