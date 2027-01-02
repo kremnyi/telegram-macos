@@ -11,6 +11,9 @@ final class InstantPageInlineView: InstantPageInlineSurface {
     private let screen: LoomEmbeddedScreen
     private var applied: (page: InstantPage, theme: ObjectIdentifier, width: CGFloat, height: CGFloat)?
 
+    var canCopy = false {
+        didSet { if oldValue != canCopy { screen.set("canCopy", .bool(canCopy)); view.updateNow() } }
+    }
     var openUrl: ((String) -> Void)?
 
     var view: any LoomPageView { screen.platformView }
@@ -33,14 +36,16 @@ final class InstantPageInlineView: InstantPageInlineSurface {
         if let applied, applied.page == page, applied.theme == ObjectIdentifier(theme), applied.width == width {
             return applied.height
         }
+        if applied?.page != page { screen.set("expanded", .record([:])) }
+        applied = nil
         let source = InstantPageSource(page: page, webPage: TelegramMediaWebpage(webpageId: EngineMedia.Id(namespace: 0, id: 0), content: .Pending(0, nil)))
         let view = screen.platformView, host = view as PlatformHost
         host.frame.size = CGSize(width: width, height: max(1, host.frame.height))
-        screen.set("width", .int(Int(width)))
+        screen.set("width", .double(Double(width)))
         screen.set("page", .record(source.document(theme: theme, ring: .clear)))
         view.updateNow()
         let height = ceil(view.measurePage(in: CGSize(width: width, height: .infinity)).height)
-        guard height > 0 else { return nil }
+        guard height.isFinite, height > 0 else { return nil }
         host.frame.size = CGSize(width: width, height: height)
         view.updateNow()
         applied = (page, ObjectIdentifier(theme), width, height)

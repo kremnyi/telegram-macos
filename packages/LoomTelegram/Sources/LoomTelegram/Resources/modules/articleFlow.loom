@@ -1,0 +1,9 @@
+component ArticleFlowText(spans, font, ink, align, box = nil, selectable = false, lineHeight = 1.32, design = "default", blockId = nil) {
+    if box != nil {
+        ArticleRichParagraph(spans: spans, size: font.size, weight: font.weight, design: design, lineHeight: box.height, ink: ink, align: align)
+            .selectable(selectable).fillWidth().margin(top: box.top, bottom: box.bottom).id(blockId).onLink { emit("link", url) }
+    } else {
+        ArticleBodyText(spans: spans, size: font.size, lineHeight: lineHeight, ink: ink, align: align, design: design)
+            .selectable(selectable).fillWidth().onLink { emit("link", url) }
+    }
+}

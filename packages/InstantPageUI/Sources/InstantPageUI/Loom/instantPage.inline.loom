@@ -1,6 +1,7 @@
 import text
 import ui
 import "./instantPage.content.loom"
+import "telegram:articleFlow"
 
 meta background = "clear"
 meta structuralAnimation = 0
@@ -9,6 +10,7 @@ meta widthState = "width"
 state width = 320
 state page = ["rtl": false, "partial": false, "colors": [:], "fonts": [:], "blocks": [], "lists": []]
 state expanded = [:]
+state canCopy = false
 
 func fontMetrics(f, mono) = f.ascender != nil ? f
     : text.font(mono ? ["size": f.size, "name": "Menlo"] : (f.serif ? ["size": f.size, "name": "Georgia"] : ["size": f.size]))
@@ -68,13 +70,10 @@ on toggle(index, initial) {
     expanded["\(index)"] = !isOpen(expanded, index, initial)
 }
 
-component BodyText(spans, f, color, align) {
+component BodyText(spans, f, color, align, blockId = nil) {
     let box = lineBox(f, fontMetrics(f, false))
-    ArticleRichParagraph(spans: inlineSpans(spans, f), size: f.size, weight: f.weight, design: fontDesign(f, false),
-        lineHeight: box.height, ink: color, align: align)
-        .fillWidth()
-        .margin(top: box.top, bottom: box.bottom)
-        .onLink { emit("link", url) }
+    ArticleFlowText(spans: inlineSpans(spans, f), font: f, ink: color, align: align, box: box,
+        selectable: canCopy, design: fontDesign(f, false), blockId: blockId)
 }
 
 component ListBlock(b) {
@@ -106,10 +105,11 @@ component CodeBlock(b) {
             if trim(b.language) != "" {
                 ArticleCodeHeader(language: trim(b.language), accent: accent)
                     .id("\(b.id)_copy")
-                    .onTap { ui.copy(plainOf(b.runs), l10n("Share.Link.Copied")) }
+                    .onTap { if canCopy { ui.copy(plainOf(b.runs), l10n("Share.Link.Copied")) } }
             }
             ArticleCodeListing(spans: forced(inlineSpans(b.runs, f), ["mono": true]), size: f.size,
                 ink: page.fonts.paragraph.color, box: box)
+                .selectable(canCopy)
                 .onLink { emit("link", url) }
         }.fillWidth()
     }
@@ -196,7 +196,7 @@ component PullQuoteBlock(b) {
 component InlineBlock(b) {
     if b.kind == "text" {
         let f = page.fonts[textStyle(b.style, b.level)]
-        BodyText(spans: b.runs, f: f, color: f.color, align: textAlign()).id(b.id)
+        BodyText(spans: b.runs, f: f, color: f.color, align: textAlign(), blockId: b.id)
     } else if b.kind == "divider" {
         ArticleDivider(available: width, separator: page.colors.separator).id(b.id)
     } else if b.kind == "anchor" {
